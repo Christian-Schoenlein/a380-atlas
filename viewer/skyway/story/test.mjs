@@ -90,7 +90,8 @@ await test(async ({page, shot, width, height}) => {
   await visible('#film[open]')
   await back()
   await wait(() => !document.querySelector('#film').open)
-  await page.reload({waitUntil:'domcontentloaded'})
+  // Reload can restore the old scroll position after DOMContentLoaded.
+  await page.reload({waitUntil:'load'})
   await visible('#watch')
   await page.evaluate(() => {
     document.documentElement.style.scrollBehavior='auto'
@@ -98,7 +99,9 @@ await test(async ({page, shot, width, height}) => {
   })
   await visible('.scan-art[data-loaded] canvas')
   const canvas = page.locator('.scan-art canvas')
+  await canvas.scrollIntoViewIfNeeded()
   const rect = await canvas.boundingBox()
+  assert(rect.y + rect.height / 2 > 0 && rect.y + rect.height / 2 < height, 'drag must hit the visible aircraft')
   await page.mouse.move(rect.x+.09*rect.width,rect.y+rect.height*.5)
   await page.mouse.down()
   await page.mouse.move(rect.x+.88*rect.width,rect.y+rect.height*.5,{steps:10})
