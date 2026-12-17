@@ -56,7 +56,7 @@ for(const scenario of cases)await test(async({page,shot,errors})=>{
       const a=page.locator('noscript a')
       await a.waitFor()
       await shot('noscript')
-      assert.equal(await a.getAttribute('href'),'pdf/A380 Atlas.pdf')
+      assert.equal(await a.getAttribute('href'),'pdf/A380 Atlas.pdf?v=model-edges')
       return passed('direct illustrated edition')
     }
     if(scenario==='link'){

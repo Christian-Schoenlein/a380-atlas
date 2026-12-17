@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { inflateSync } from 'node:zlib'
 const out = 'qa/skyway/sections'
 await mkdir(out, { recursive: true })
-const assets = 'build/skyway/sections'
+const assets = resolve(process.env.FOLDER || 'build/skyway', 'sections')
 const bundle = (
   await build({
     entryPoints: ['viewer/skyway/sections/index.js', 'viewer/skyway/sections/geometry.js'],

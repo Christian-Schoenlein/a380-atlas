@@ -109,7 +109,7 @@ def build():
     write('fflate-license.txt', (ROOT / 'viewer/node_modules/fflate/LICENSE').read_bytes())
     start = raw.index(b'<script>const book=') + len(b'<script>const book=')
     book = json.loads(raw[start:raw.index(b'</script>', start)])
-    airbus = book.pop('airbus')
+    outlines = book.pop('outlines')
     for key, sheet in book['plates'].items():
         tiles('plates/' + key.lower(), sheet['tiles'])
     # The original book exported Stations using the camera target's X coordinate
@@ -120,9 +120,9 @@ def build():
         t['x'] -= 1
     for i in [0, 2]:
         stations['bounds'][i] -= 1
-    for key, view in airbus.items():
+    for key, view in outlines.items():
         packed('plates/' + key.lower(), view['trace'])
-    book['airbus'] = list(airbus)
+    book['outlines'] = list(outlines)
     scan = book.pop('scan')
     write('profile.webp', base64.b64decode(scan.pop('thumb')))
     packed('export', scan.pop('cad'))

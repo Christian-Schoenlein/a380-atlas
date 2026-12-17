@@ -55,7 +55,7 @@ export const markup = `
   <div id="divider" hidden role="slider" tabindex="0" aria-label="Show more of the model" aria-valuemin="0" aria-valuemax="100">
    <div>${svg('divider')}</div>
   </div>
-  </div><div id="sourceKey" hidden><span id="modelChip">Model</span><span id="cadChip">Airbus CAD</span></div>
+  </div><div id="sourceKey" hidden><span id="modelChip">Model</span><span id="cadChip">Model edges</span></div>
   <div id="partCard" class="glass" hidden>
    <div><small id="partParent"></small><strong id="partName"></strong></div>
    ${icon('partSeat', 'cube', 'Open this seat in 3D', 'hidden')}
@@ -87,7 +87,7 @@ export const markup = `
    </button>
   </section>
   <div id="primary">
-   <div id="modes" class="segmented glass" hidden>${group('mode', { model: 'Model', overlay: 'Overlay', split: 'Split', lines: 'CAD' })}</div>
+   <div id="modes" class="segmented glass" hidden>${group('mode', { model: 'Model', overlay: 'Overlay', split: 'Split', lines: 'Lines' })}</div>
    <div id="rowPick" class="segmented glass" hidden>${group('zoom', { all: 'All decks', Upper: 'Upper', Main: 'Main', Lower: 'Cargo' })}</div>
    <div id="frames" class="segmented glass" hidden>${group('focus', { all: 'All', A: 'Forward', B: 'Middle', C: 'Aft' })}</div>
   </div>
@@ -175,7 +175,7 @@ ${dialog(
   <p>Use [ and ] to step through the scan, E to export, M to measure, Shift to snap to an axis, + and − to zoom, arrows to pan and 0 to fit.</p>
  </details>
  <details><summary>Sources and accuracy</summary>
-  <p>Side, Front and Top compare the model with <a href="https://www.aircraft.airbus.com/en/customer-care/fleet-wide-care/airport-operations-and-aircraft-characteristics/autocad-3-view-aircraft-drawings" rel="noopener" target="_blank">Airbus’s 2012 three-view drawing</a> on the same metre grid. Drag the divider to compare.</p>
+  <p>The blue lines follow the silhouette and surface details of the Blender model. Drag the divider to compare them with the shaded view.</p>
   <p>The orthographic images are from a reconstruction of the Lufthansa A380-841. Equipment, fairings and seat locations are approximate. For visual study only.</p>
  </details>`,
   'right',

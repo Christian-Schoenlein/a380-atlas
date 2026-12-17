@@ -54,7 +54,7 @@
   <div id="divider" hidden role="slider" tabindex="0" aria-label="Show more of the model" aria-valuemin="0" aria-valuemax="100">
    <div><svg viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></div>
   </div>
-  <div class="key" id="sourceKey"><span id="modelChip">Model</span><span id="cadChip">Airbus CAD</span></div>
+  <div class="key" id="sourceKey"><span id="modelChip">Model</span><span id="cadChip">Model edges</span></div>
   <div id="partCard" hidden><div><span id="partParent"></span><strong id="partName"></strong></div><button id="unpick" class="icon" aria-label="Clear selected part"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
   <div id="wait" role="status">Loading drawing…</div>
   <div id="readout"><span id="readX"></span><span id="readY"></span></div>
@@ -67,7 +67,7 @@
  </div>
  <section class="actions" aria-label="Visible layers">
   <div class="opts" id="modes">
-   <button data-mode="model">Model</button><button data-mode="overlay">Overlay</button><button data-mode="split">Split</button><button data-mode="lines">CAD</button>
+   <button data-mode="model">Model</button><button data-mode="overlay">Overlay</button><button data-mode="split">Split</button><button data-mode="lines">Lines</button>
   </div>
   <div id="cuts" class="opts">
    <button data-view="Profile" aria-pressed="true">Exterior</button><button data-view="Section">Cabins</button><button data-view="Systems">Systems</button>
@@ -114,7 +114,7 @@
 <dialog id="about">
  <form method="dialog"><button class="icon" aria-label="Close information"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></form>
  <h1>Reading the drawings</h1>
- <p>The white aircraft is an orthographic render from the Blender model. The blue lines follow <a href="https://www.aircraft.airbus.com/en/customer-care/fleet-wide-care/airport-operations-and-aircraft-characteristics/autocad-3-view-aircraft-drawings" rel="noopener" target="_blank">Airbus’s 2012 three-view drawing</a>. Both use the same metre grid. Compare them with Overlay, or drag the divider in Split.</p>
+ <p>The blue lines follow the silhouette and surface details of the Blender model. Drag the divider to compare them with the shaded view.</p>
  <p>In Side, switch to Cabins or Systems to uncover the interior. Select Decks and enter a seat number to find its position in the model. Sections shows three short pieces of fuselage, looking aft.</p>
  <p>Scan moves the viewing plane along the aircraft. Drag the marker, press [ or ], or enter a seat, a frame number such as FR 42, or a distance from the nose in metres. The ruler uses the units you select.</p>
  <p>Cut lines trace where the plane intersects the model. Select an edge or a part from the list to locate it. The shaded view includes the next 2.30 m and a removable studio backdrop. The port side is on the right.</p>

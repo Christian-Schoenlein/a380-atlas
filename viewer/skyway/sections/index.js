@@ -72,7 +72,7 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
   const stage = $('sheet'),
     ctx = stage.getContext('2d', { alpha: true }),
     divider = $('divider')
-  const { dims, plates, airbus, seats } = book
+  const { dims, plates, outlines, seats } = book
   const options = (key) => Array.from(root.querySelectorAll('button[data-' + key + ']'))
   const geometry = {
     Scan: { title: 'Transverse scan', cx: 0, cy: 5.76, w: 12, h: 12, x: 'Y', y: 'Z' },
@@ -126,7 +126,7 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
     cache = new Map()
   const src = (k) => plates[k].sameAs || k
   const face = () => (plane === 'Profile' ? section : plane)
-  const exterior = () => airbus.includes(plane)
+  const exterior = () => outlines.includes(plane)
   const verticalDeck = () => rotated && plane === 'Decks'
   const stacked = () => plane === 'Stations' && H > W * 1.14
   const split = () => mode === 'split' && exterior()
@@ -314,8 +314,8 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
             : variable
               ? 'Drag the divider · Pinch or scroll to zoom'
               : mode === 'overlay'
-                ? 'Blue lines follow the Airbus drawing'
-                : 'Airbus A380-800 · May 2012'
+                ? 'Blue lines follow the model edges'
+                : 'Orthographic outlines from the 3D model'
     $('hint').textContent = override || hint
     hide('hint', !override && !inspecting)
     publish()

@@ -15,7 +15,7 @@ from reportlab.lib.utils import ImageReader
 root=Path(__file__).resolve().parents[1]
 os.chdir(root)
 sys.path.insert(0,str(root/'src'))
-import cad
+from model_lines import projection
 from outlines import MD,UD,CARGO
 from section import half,section
 
@@ -32,7 +32,6 @@ eyes=json.loads(Path('output/Seat views.json').read_text())
 seats=[items[i] for i in catalogue['scenes']['01']['items'] if items[i].get('props',{}).get('seat_id')]
 maps=Path(os.environ.get('MASKS','qa/maps9'))
 prints=Path('build/sheets')
-CD='https://www.aircraft.airbus.com/en/customer-care/fleet-wide-care/airport-operations-and-aircraft-characteristics/autocad-3-view-aircraft-drawings'
 AC='https://www.aircraft.airbus.com/sites/default/files/2025-12/AC_A380_20251201.pdf'
 LH='https://www.lufthansa.com/content/dam/lh/documents/discover-lufthansa/lufthansa-fleet/388/202603_A380_8-78-52-371.pdf'
 ink='#0d2942';grey='#425e73';rule='#a5b6c3';pale='#dbe4e9';frost='#f5f8fa'
@@ -159,8 +158,7 @@ def raster(name,x,y,k,wh,turn=0,toned=False):
         w,h=h,w
     matte=Image.new('RGB',im.size,paper)
     if toned:
-        # Keep the airframe's own rendering, then register the DWG as
-        # independent vector strokes. An external contour survives in detail.
+        # Use the same render for both the tinted plate and its vector edges.
         from PIL import ImageFilter
         alpha=im.getchannel('A')
         blue=ImageOps.colorize(ImageOps.grayscale(im),black='#769eb2',white='#e1ecf0')
@@ -173,13 +171,13 @@ def raster(name,x,y,k,wh,turn=0,toned=False):
     tile(matte,x-w*k/2,y-h*k/2,w*k,h*k)
 
 def geometry():
-    heading(1,'Airframe geometry','1 : 300   /   A2','The model is shaded blue. Fine navy lines trace the Airbus airport planning drawing.')
+    heading(1,'Airframe geometry','1 : 300   /   A2','The model is shaded blue. Navy lines follow the edges of the rendered model.')
     k=1000/300
     # Plan rotated clockwise so that the nose points up the page.
     cx=157.;top=91.;cy=top+36.4*k
     raster('Plan',cx,cy,k,(86,84),90,True)
     P=lambda x,y:(cx+y*k,top+x*k)
-    plot(cad.top,P,ink,.197)
+    plot(projection(prints,'Plan',print_scale=True),P,ink,.14)
     line(cx,top-5,cx,top+74.8*k,rule,.16,(4,2,.75,2))
     dim(*P(51.24,-39.876),*P(51.24,39.876),68-P(51.24,0)[1],'79.75 m')
     label('Top view',cx,358,'centre')
@@ -187,22 +185,22 @@ def geometry():
     x0=322.;z0=170.5
     E=lambda x,z:(x0+x*k,z0-z*k)
     raster('Profile',*E(36.4,12.05),k,(79,28),toned=True)
-    plot(cad.side,E,ink,.22)
+    plot(projection(prints,'Profile',print_scale=True),E,ink,.15)
     dim(*E(0,4.79),*E(72.73,24.10),67.-E(0,4.79)[1],'72.73 m')
     dim(*E(72.73,24.10),*E(72.73,0),575.-E(72.73,0)[0],'24.10 m','y')
     line(x0-3,z0,573,z0,rule,.23)
     label('Port elevation',444,187.5,'centre')
     x1=442.8;base=318.
-    F=lambda y,z:(x1-y*k,base-z*k)
+    F=lambda y,z:(x1+y*k,base-z*k)
     raster('Front',*F(0,12.05),k,(85,28),toned=True)
-    plot(cad.front,F,ink,.21)
+    plot(projection(prints,'Front',print_scale=True),F,ink,.14)
     line(x1,225,x1,328,rule,.17,(4,1,.5,1))
     line(315,base,571,base,rule,.22)
     label('Front elevation',444,337,'centre')
     for x,s,title in [(21,'72.73 m','Overall length'),(165,'79.75 m','Wingspan'),(318,'24.10 m','Height at the fin'),(460,'7.14 m','Maximum fuselage width')]:
         text(title,x,373.2,12.6,'Body',grey)
         text(s,x,384.3,24,'Display')
-    foot('Airbus  /  A380-800 three-view drawing, May 2012','Dimensions in metres. The parked model includes antennae and small fittings omitted from the planning views. This is a visual reconstruction.',CD,k)
+    foot('A380 Atlas  /  Orthographic projections','Dimensions in metres. All three views show the reconstructed aircraft at rest. The outlines include surface details and changes in paint.',None,k)
 
 
 

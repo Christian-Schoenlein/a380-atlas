@@ -12,7 +12,7 @@ Extract **A380 Light.zip** and open **Start here.html**. It links to the local v
 - **Explore A380.html** runs from disk in a WebGL 2 browser. Keep the adjacent media folders. **Inside A380.html** is a smaller stand-alone gallery with 11 sliding cutaways.
 - **Portable/Orbit.html** is a compact, single-file 3D viewer with 12 photographs. Both portable HTML editions use simpler shading and a reduced model.
 - **A380 Pocket.html** is the single-file edition. It contains the same 36 photographs as the gallery plus a reduced 3D assembly with a parts menu. Select any of 60 groups. For 24 of them the file includes higher-detail close-ups. The gallery stays available on browsers without WebGL 2.
-- **A380 Drawings.html** works as a standalone file. Compare the three model projections with Airbus CAD, find a seat or scan all 267 cross sections. Each cut can be saved as a full-size, layered DXF in millimetres or printed as an A3 SVG at its marked scale.
+- **A380 Drawings.html** works as a standalone file. Compare the three model projections with their outlines, find a seat or scan all 267 cross sections. Each cut can be saved as a full-size, layered DXF in millimetres or printed as an A3 SVG at its marked scale.
 - **A380 Sections.blend** offers the same 267 positions and a freely adjustable camera. Keep it beside **A380.blend**, which provides the geometry and materials.
 - **A380.glb** carries the parked airframe with 19 animation clips. Play one clip at a time. **A380 Atlas.glb** carries the assembly animation. **Portable/Departure.glb** has the 24-second flight sequence. The exported materials approximate Cycles. The three USDZ models in **Quick Look** use reduced geometry for portable viewing.
 - **pdf/A380 Atlas.pdf** contains four A2 sheets with plan, elevation, section and seating details. **pdf/A380 Cutaway.pdf** is an A0 poster with 40 clickable details. Print at actual size for the marked scales.
@@ -42,7 +42,7 @@ Use the timeline for still-view markers, Space for animations and F12 for a Cycl
 
 ## Inspect the geometry
 
-In **A380 Drawings.html**, drag the divider to compare the rendered silhouette with Airbus's three-view drawing. **Cabins** and **Systems** open up the side elevation. The **Decks** tab locates any seat. Try **71A**, then **See section**. In **Scan**, enter a seat code, a frame such as **FR 42**, or metres from the nose. The closest sampled position is displayed. The square bracket keys move one cut at a time.
+In **A380 Drawings.html**, drag the divider to compare the shaded aircraft with outlines generated from the same model. **Cabins** and **Systems** open up the side elevation. The **Decks** tab locates any seat. Try **71A**, then **See section**. In **Scan**, enter a seat code, a frame such as **FR 42**, or metres from the nose. The closest sampled position is displayed. The square bracket keys move one cut at a time.
 
 **Model** shows a 2.30 m slab looking aft, with the aircraft's port side on the right. **Cut lines** traces precisely where the front plane of that slab crosses the model. Select a line or an item in the parts list. Press E or use the download arrow to save the complete cut or just that item. DXF layers correspond to assembly groups. In the DXF and SVG, horizontal position is −Y and vertical position is Z. Zero height is the runway. The DXF stores the source part ID and station in its A380_ATLAS extended data. An SVG should be printed on A3 without rescaling.
 

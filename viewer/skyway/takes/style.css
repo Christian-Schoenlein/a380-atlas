@@ -166,3 +166,8 @@ h1 small{font-size:.54em;letter-spacing:.015em;font-variant-numeric:tabular-nums
   #stage.ready #sky,#stage.ready #films{animation:none}
   #status i{animation-duration:2.4s}
 }
+
+footer .legal{display:flex;justify-content:center;gap:20px;color:var(--dim);margin-top:5px}
+footer .legal a{min-height:30px;padding:0;font-size:13px;letter-spacing:0}
+footer .legal a:hover{text-decoration:underline;text-underline-offset:4px;color:white}
+@media(max-height:520px){footer .legal{margin-top:0}footer .legal a{min-height:24px;font-size:12px}}

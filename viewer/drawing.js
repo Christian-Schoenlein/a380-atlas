@@ -2,7 +2,7 @@
 // three separated decks and barrel samples have an additional display offset.
 const $=q=>document.getElementById(q)
 const stage=$('sheet'),ctx=stage.getContext('2d',{alpha:true}),divider=$('divider')
-const {dims,plates,airbus,seats}=book
+const {dims,plates,outlines,seats}=book
 const options=(key)=>Array.from(document.querySelectorAll('button[data-'+key+']'))
 const geometry={
  Scan:{title:'Transverse scan',cx:0,cy:5.76,w:12,h:12,x:'Y',y:'Z'},
@@ -26,7 +26,7 @@ let pending=false,dividerTouch=null,one=null,two=null,tap=null
 const pointers=new Map(),loaded=new Map(),cache=new Map()
 const src=k=>plates[k].sameAs||k
 const face=()=>plane==='Profile'?section:plane
-const exterior=()=>plane in airbus
+const exterior=()=>plane in outlines
 const visible=()=>plane==='Decks'?decks.map(d=>d[0]):exterior()&&mode==='lines'?[]:[src(face())]
 const split=()=>mode==='split'&&exterior()
 const toScreen=([x,y])=>[W/2+(x-cx)*scale,H/2-(y-cy)*scale]
@@ -94,7 +94,7 @@ function refresh(){
  plane==='Scan'?scanner.hint():
  plane==='Decks'?'Enter a seat number or select a seat':
  plane==='Stations'?'Looking aft · Stations measured from the nose':
- variable?'Drag the divider · Pinch or scroll to zoom':mode==='overlay'?'Blue lines follow the Airbus drawing':'Airbus A380-800 · May 2012'
+ variable?'Drag the divider · Pinch or scroll to zoom':mode==='overlay'?'Blue lines follow the model edges':'Orthographic outlines from the 3D model'
  $('hint').textContent=override||hint
  stage.setAttribute('aria-label',title+'. '+$('hint').textContent)
  stage.dataset.sheet=plane;stage.dataset.mode=mode;stage.dataset.layer=face()
@@ -188,7 +188,7 @@ function grid(){
  }
 }
 function lines(key,over){
- if(!cache.has(key))cache.set(key,new Path2D(airbus[key].trace))
+ if(!cache.has(key))cache.set(key,new Path2D(outlines[key].trace))
  const p=cache.get(key)
  ctx.save();ctx.translate(W/2-cx*scale,H/2+cy*scale);ctx.scale(scale,-scale)
  ctx.lineJoin='round';ctx.lineCap='round'

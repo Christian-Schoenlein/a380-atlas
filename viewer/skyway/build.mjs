@@ -1,3 +1,4 @@
+import {legal} from './legal.mjs'
 import * as esbuild from 'esbuild'
 import {fileURLToPath} from 'node:url'
 import fs from 'node:fs/promises'
@@ -37,10 +38,11 @@ if(!(process.env.RUSHES||process.env.PROOF)){
   const {makeFinder}=await import('./search-build.mjs')
   const {icon}=await import('./symbols.js')
   if(target===work)await connect()
+  const notices=await legal(target)
   let html=await fs.readFile(path.join(here,'index.html'),'utf8')
-  html=html.replace(/\{\{([a-z]+)\}\}/g,(_,name)=>icon(name))
+  html=html.replace('<!-- legal -->',notices).replace(/\{\{([a-z]+)\}\}/g,(_,name)=>icon(name))
   const css=await esbuild.transform(await fs.readFile(path.join(here,'ui.css'),'utf8'),{loader:'css',minify:options.minify})
-  const chooser=(await fs.readFile(path.join(here,'takes/index.html'),'utf8')).replace(/\{\{([a-z]+)\}\}/g,(_,name)=>icon(name))
+  const chooser=(await fs.readFile(path.join(here,'takes/index.html'),'utf8')).replace('<!-- legal -->',notices).replace(/\{\{([a-z]+)\}\}/g,(_,name)=>icon(name))
   const takesCSS=await esbuild.transform(await fs.readFile(path.join(here,'takes/style.css'),'utf8'),{loader:'css',minify:options.minify})
   const [bundle]=await Promise.all([
     esbuild.build({...options,entryPoints:{app:path.join(here,'app.js'),takes:path.join(here,'takes/app.js')},format:'esm',splitting:true,

@@ -34,6 +34,7 @@ export function mountDirectory(dlg,{navigate,exit,share,fullscreen}){
     <div id="cards"></div>
     <div id="matches" hidden></div>
   </div>`
+  dlg.append(document.querySelector('body > .legal').cloneNode(true))
   const get=id=>dlg.querySelector('#'+id)
   const tabs=get('tabs'),cards=get('cards'),shelves=get('shelves'),matches=get('matches')
   const lookup=get('lookup'),field=lookup.querySelector('input'),find=get('find')

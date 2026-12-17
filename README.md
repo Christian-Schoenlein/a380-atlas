@@ -41,11 +41,15 @@ Open [localhost:8080](http://127.0.0.1:8080/) in a WebGL 2 browser. After editin
 python3 scripts/flight7.py --code-only
 ```
 
-Already have an extracted Flight 7 site? Replace the download command with this one, pointing to the folder containing `index.html`.
+Already have a current Flight 7 site with matching checksums? Replace the download command with this one, pointing to the folder containing `index.html`.
 
 ```bash
 python3 scripts/flight7.py --from-folder "/path/to/A380 Flight 7"
 ```
+
+### Publishing a viewer
+
+Local builds link to the original site's public notices. For a deployment, review [the German notice template](viewer/skyway/legal.mjs) for your hosting and data practices. Set `A380_OPERATOR_FILE` to an absolute path outside the repository containing a JSON object with string fields `name`, `business`, `street`, `city`, `country`, `email` and `vat`. The build puts these details in two public HTML pages. Keep the input file outside the upload directory. Check the [artwork terms](NOTICE.md) before publishing media.
 
 ## Where to start in the code
 
