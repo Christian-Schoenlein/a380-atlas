@@ -35,6 +35,7 @@ export async function connect(){
 export async function licenses(dest){
   const files=['three/LICENSE','meshoptimizer/LICENSE.md','fflate/LICENSE']
   const content=await Promise.all(files.map(async file=>file.split('/')[0]+'\n\n'+await fs.readFile(path.join(repo,'viewer/node_modules',file),'utf8')))
+  content.push(await fs.readFile(path.join(repo,'docs/Octicons.txt'),'utf8'))
   await fs.writeFile(path.join(dest,'Notices.txt'),content.join('\n\n'))
   const sections=await Promise.all([process.env.FLIGHT7_ASSETS==='1'?path.join(repo,'SOURCES.md'):path.join(offline,'Sources.md'),path.join(source,'inflight/References.md')].map(file=>fs.readFile(file,'utf8')))
   await fs.writeFile(path.join(dest,'References.txt'),sections.join('\n\n'))
