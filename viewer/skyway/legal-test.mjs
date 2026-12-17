@@ -42,6 +42,11 @@ await test(async ({page}) => {
   await page.click('#explore')
   await page.locator('body[data-view=tour]').waitFor()
   await page.locator('body>.legal').waitFor({state:'hidden'})
+  // Let the tour start and exit through its own controls. Navigating away
+  // mid-decode makes WebKit report cancelled artwork as a failed load.
+  await page.waitForFunction(()=>Number(document.getElementById('time').value)>2,null,{timeout:60000})
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('body[data-ready=flight]')
   await page.goto(home+'takes.html',{waitUntil:'domcontentloaded'})
   await page.waitForSelector('#list button')
   await links('footer')
