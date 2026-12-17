@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>A380 • D-AIMK</title>
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#172e43">
+<style>/*STYLE*/</style>
+</head><body data-mode="model">
+<main id="stage">
+  <img id="image" alt="Airbus A380-841" draggable="false" hidden>
+  <div id="shellMask" hidden><img id="shellImage" alt="" draggable="false"></div>
+  <div id="splitGrip" class="chrome" role="slider" aria-label="Reveal the interior" aria-valuemin="0" aria-valuemax="100" aria-valuenow="52" tabindex="0" hidden>
+    <span><svg viewBox="0 0 22 22" aria-hidden="true"><path d="m8 6-5 5 5 5m6-10 5 5-5 5"/></svg></span>
+  </div>
+  <canvas id="aircraft" aria-label="Interactive A380 model. Drag to orbit and scroll to zoom." tabindex="0"></canvas>
+  <canvas id="sphere" hidden aria-label="Panorama. Drag to look around." tabindex="0"></canvas>
+</main>
+<span id="pin" hidden></span>
+<div id="marks" class="chrome" hidden aria-hidden="true">
+  <svg><path id="guides"/><path id="leader"/><circle id="pointA" r="4.3"/><circle id="pointB" r="4.3"/></svg>
+  <span id="callout" hidden></span>
+</div>
+<div id="wash" aria-hidden="true"></div>
+<header class="chrome">
+  <button id="home" aria-label="Return to the A380 exterior"><strong>A380</strong><span>D-AIMK</span></button>
+  <nav aria-label="View mode" id="modes">
+    <button data-mode="model" data-icon="cube" aria-pressed="true"><span>3D model</span></button>
+    <button data-mode="walk" data-icon="walk" aria-pressed="false" aria-label="Walk through the cabins" title="Walk through the cabins (W)"><span>Walk</span></button>
+    <button data-mode="atlas" data-icon="atlas" aria-label="Explore the cutaway atlas" title="Explore the cutaway atlas (A)" aria-pressed="false"><span>Atlas</span></button>
+    <button data-mode="photo" data-icon="picture" aria-pressed="false"><span>Gallery</span></button>
+    <button data-mode="pano" data-icon="pano" aria-pressed="false"><span>360°</span></button>
+  </nav>
+  <div class="rail">
+    <button id="find" data-icon="search" aria-label="Find a view, seat or part" title="Find a seat, view or part (/)"><span>Find</span><kbd>/</kbd></button>
+    <button id="help" class="icon" data-icon="help" aria-label="Controls and information" title="Controls and information (?)"></button>
+    <button id="full" class="icon" data-icon="full" aria-label="Full screen" title="Full screen (F)"></button>
+  </div>
+</header>
+<section id="walker" class="chrome" aria-label="Cabin walk" hidden>
+  <div id="walkHelp">
+    <span class="walkKeycaps"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to move</span><span class="walkTouch">Use the stick to move</span><span class="dot">·</span>Drag to look
+  </div>
+  <button id="leaveWalk" class="icon" data-icon="close" title="Leave walk (Esc)" aria-label="Leave cabin walk"></button>
+  <div id="walkPad" role="group" aria-label="Hold and drag to walk"><span id="padKnob" data-icon="walk"></span></div>
+  <div id="walkTools">
+    <div id="walkLabel"><small id="walkingDeck">Main deck</small><span id="walkingPlace">Boarding</span></div>
+    <div class="walkActions">
+      <button id="stairs" data-icon="steps" title="Use the nearest staircase"><span>Go upstairs</span></button>
+      <button id="walkSeat" data-icon="seat" title="Choose any seat" aria-label="Seat map"><span>Seats</span></button>
+    </div>
+    <div id="walkMap">
+      <div id="deckToggle" aria-label="Change deck">
+        <button id="walkUpper" aria-pressed="false">Upper</button>
+        <button id="walkMain" aria-pressed="true">Main</button>
+      </div>
+      <div id="walkPlan" tabindex="0" role="slider" aria-label="Move along the cabin, nose on the left" aria-valuemin="0" aria-valuemax="100">
+        <canvas id="walkDrawing" width="1060" height="144" aria-hidden="true"></canvas>
+        <span id="walkPointer"><i></i></span>
+      </div>
+    </div>
+    <div id="walkTimeline">
+      <button id="walkPlay" aria-label="Play cabin tour" title="Play the whole route (Space)"></button>
+      <input id="walkSeek" type="range" min="0" value="0" aria-label="Cabin tour position" step="1">
+      <output id="walkTime" for="walkSeek">0:00</output>
+    </div>
+  </div>
+</section>
+<div id="loadtrack" role="progressbar" aria-label="Loading model" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+<div id="status" role="status"><span>Loading aircraft</span></div>
+<div id="notice" role="alert" hidden></div>
+<button id="rest" class="chrome" hidden aria-pressed="false"></button>
+<label id="conditions" class="chrome" hidden title="Choose airport, daylight, dusk or night">
+  <span id="weatherIcon"></span><span id="weatherName"></span><span data-icon="hide"></span>
+  <select id="lighting" aria-label="Flight and cabin lighting">
+    <option value="airfield">At the gate</option>
+    <option value="cruise">Day flight</option>
+    <option value="twilight">Twilight</option>
+    <option value="night">Night flight</option>
+  </select>
+</label>
+<div class="chrome" id="workshop" role="group" aria-label="Aircraft panel controls" hidden>
+  <div id="accessControls">
+    <button id="accessPlay" title="Play or pause selected mechanisms" aria-label="Play selected mechanisms" aria-pressed="false"></button>
+    <input id="accessRange" type="range" min="0" max="1000" value="1000" aria-label="Open or close panels">
+    <output id="accessLevel" for="accessRange">100%</output>
+  </div>
+  <label id="accessChoice"><span id="accessLabel">All panels</span><span data-icon="hide"></span>
+    <select id="accessTarget" aria-label="Choose mechanisms"><option value="">All panels</option></select>
+  </label>
+</div>
+<div class="chrome" id="assembly" role="group" aria-label="Exploded view controls" hidden>
+  <div id="spread">
+    <button id="splitPlay" title="Play or pause assembly" aria-label="Play assembly" aria-pressed="false"></button>
+    <input id="splitRange" type="range" min="0" max="1000" value="1000" aria-label="Separate the aircraft">
+    <output id="splitAmount" for="splitRange">100%</output>
+  </div>
+  <label id="splitFilter"><span id="splitLabel">All parts</span><span data-icon="hide"></span>
+    <select id="splitTarget" aria-label="Show an assembly">
+      <option value="">All parts</option>
+    </select>
+  </label>
+</div>
+<div class="chrome" id="legs" role="group" aria-label="Landing gear movement" hidden>
+  <button id="legPlay" title="Play or pause landing gear travel" aria-label="Play gear movement" aria-pressed="false"></button>
+  <input id="legPosition" min="1" max="241" value="1" type="range" aria-label="Landing gear position">
+  <output id="legPhase" for="legPosition">Down</output>
+</div>
+<div class="chrome" id="shafts" role="group" aria-label="Engine rotation" hidden>
+  <button id="rotate" aria-pressed="false" title="Start or pause the three shafts"></button>
+  <div id="speeds" hidden>
+    <button aria-pressed="true" data-shaft="LP" title="Turn the low-pressure shaft" aria-label="Low pressure">LP</button>
+    <button aria-pressed="true" data-shaft="IP" title="Turn the intermediate-pressure shaft" aria-label="Intermediate pressure">IP</button>
+    <button aria-pressed="true" data-shaft="HP" title="Turn the high-pressure shaft" aria-label="High pressure">HP</button>
+  </div>
+</div>
+<aside id="tape" class="glass chrome" aria-label="Model measurements" hidden>
+  <small id="metricLabel">Distance on model</small>
+  <button id="endMeasure" class="close icon" data-icon="close" title="Close ruler (Esc)" aria-label="Close ruler"></button>
+  <div id="reading" aria-live="polite">
+    <h2 id="readout">Pick two points</h2>
+    <div id="millimetres" hidden></div>
+    <div id="points"></div>
+  </div>
+  <div id="intervals" role="group" aria-label="Aircraft dimensions">
+    <button data-dim="Span" aria-pressed="false">Span</button>
+    <button data-dim="Length" aria-pressed="false">Length</button>
+    <button data-dim="Height" aria-pressed="false">Height</button>
+  </div>
+  <div id="adjust">
+    <button id="units">Show feet</button>
+    <button id="undoPoint" disabled>Undo</button>
+    <button id="clearPoints" disabled>Clear</button>
+  </div>
+</aside>
+<aside id="part" class="glass chrome" hidden>
+  <div><small id="partPath"></small><h2 id="partName"></h2></div>
+  <button id="clearPart" class="icon close" data-icon="close" aria-label="Back to view"></button>
+  <div class="inline"><button id="context" class="primary" data-icon="cube">Isolate</button>
+    <button id="sit" data-icon="pano">Sit here</button>
+    <button id="moreParts" data-icon="search">Find another</button>
+  </div>
+</aside>
+<aside id="motion" class="glass chrome" aria-label="Moving parts" hidden>
+  <div class="motionHead"><h2>Moving parts</h2>
+    <button id="resetPose" aria-label="Reset all parts" title="Reset all parts" data-icon="reset">Reset</button>
+    <button id="endMotion" class="icon" data-icon="close" aria-label="Close moving parts"></button></div>
+  <div id="dials"></div>
+  <div class="motionFoot"><button id="playDemo" data-icon="play">Play tour</button>
+    <input id="seekDemo" type="range" min="1" max="1320" value="1" aria-label="Motion tour position">
+    <output id="demoTime" for="seekDemo">0:00</output></div>
+</aside>
+<aside id="section" class="glass chrome" hidden>
+  <div class="inline"><h2>Section</h2><button id="endSlice" class="icon close" data-icon="close" aria-label="Close section"></button></div>
+  <div class="inline"><div id="axes" class="chips">
+    <button data-axis="0">Length</button><button data-axis="1">Width</button><button data-axis="2">Height</button>
+  </div>
+  <button id="reverse" class="icon" data-icon="reverse" aria-label="Keep the opposite side" title="Keep the opposite side"></button></div>
+  <div class="inline"><input id="plane" aria-label="Section position" type="range" min="0" max="1000" step="1" value="500"><output for="plane" id="offset"></output></div>
+</aside>
+<footer id="navigation" class="chrome">
+  <div class="line">
+    <div id="caption"><div id="where"><span id="chapter">Aircraft</span> <span id="ordinal"></span></div><h1 id="shot">Port quarter</h1></div>
+    <div class="steps">
+      <button id="back" class="icon" data-icon="back" aria-label="Previous view" title="Previous view (←)"></button>
+      <button id="next" class="icon" data-icon="next" aria-label="Next view" title="Next view (→)"></button>
+    </div>
+    <div class="space"></div>
+    <div id="tools">
+      <button id="grid" aria-label="All views" data-icon="grid" title="Browse all views (G)"><span>All views</span></button>
+      <button id="seat" data-icon="seat" title="Seat map (S)" aria-label="Seat map"><span>Seats</span></button>
+      <button id="animate" data-icon="controls" title="Moving parts (M)" aria-pressed="false" aria-label="Moving parts"><span>Motion</span></button>
+      <button id="clip" data-icon="section" title="Section through model (C)" aria-pressed="false" aria-label="Section through model"><span>Section</span></button>
+      <button id="compare" data-icon="compare" title="Drag across the aircraft to look inside" aria-label="Compare exterior and cutaway" aria-pressed="false" hidden><span>Compare</span></button>
+      <button id="measure" class="icon" data-icon="ruler" title="Measure on model (D)" aria-label="Measure on model" aria-pressed="false"></button>
+      <div class="divider"></div>
+      <a id="open" class="icon" data-icon="save" download aria-label="Save image" title="Save image" hidden></a>
+      <button id="out" class="icon" data-icon="minus" aria-label="Zoom out" title="Zoom out (−)"></button>
+      <button id="in" class="icon" data-icon="plus" aria-label="Zoom in" title="Zoom in (+)"></button>
+      <button id="reset" class="icon" data-icon="reset" aria-label="Reset camera" title="Reset camera (R)"></button>
+      <button id="hide" class="icon" data-icon="hide" aria-label="Hide controls" title="Hide controls (H)"></button>
+    </div>
+  </div>
+  <div id="film"><div id="strip" role="navigation" aria-label="Aircraft locations"></div>
+    <button id="pageBack" class="icon edge" data-icon="back" aria-label="Earlier locations" hidden></button>
+    <button id="pageNext" class="icon edge" data-icon="next" aria-label="More locations"></button>
+  </div>
+</footer>
+<button id="show" class="icon" data-icon="show" title="Show controls (H)" aria-label="Show controls" hidden></button>
+<dialog id="panel" aria-labelledby="heading">
+  <div class="panelTop">
+    <h2 id="heading">Find</h2>
+    <button class="icon" id="dismiss" data-icon="close" aria-label="Close"></button>
+  </div>
+  <section id="searchBox" hidden>
+    <div class="searchField"><i data-icon="search"></i><input placeholder="Seat 71A, landing gear, cockpit…" autocomplete="off" spellcheck="false" aria-label="Find a seat, view or part" id="query"><button id="clearQuery" class="icon" data-icon="close" aria-label="Clear search" hidden></button></div>
+    <div class="chips" id="filter"><button data-filter="all">All</button><button data-filter="views">Views</button><button data-filter="seats">Seats</button><button data-filter="parts">Parts</button></div>
+  </section>
+  <div id="mapNav" hidden>
+     <div class="chips"><button data-deck="Main">Main deck</button><button data-deck="Upper">Upper deck</button></div>
+     <button id="goSeat" data-icon="search">Find seat</button>
+  </div>
+  <div id="inside" tabindex="-1"></div>
+</dialog>
+<dialog id="atlasPlate" aria-labelledby="plateTitle">
+  <canvas id="platePicture" tabindex="0" aria-label="Aircraft cutaway. Drag to pan, scroll or pinch to zoom. Select a part to inspect it."></canvas>
+  <svg id="plateRules" aria-hidden="true"></svg>
+  <div id="plateStops" aria-label="Visible landmarks"></div>
+  <span id="plateTip" hidden></span>
+  <div id="plateHud">
+    <div id="plateHead">
+      <h2 id="plateTitle"><strong>A380</strong><span>Nose to tail</span></h2>
+      <div class="plateSide">
+        <button id="plateLabels" data-icon="eye" aria-label="Show labels" aria-pressed="true" title="Show labels (L)"><span>Labels</span></button>
+        <button id="plateIndex" data-icon="index" aria-label="Landmark index" aria-controls="plateList" aria-expanded="false" title="Landmark index (I)"><span>Index</span></button>
+        <button class="icon" id="plateLeave" data-icon="close" title="Close atlas (Esc)" aria-label="Close atlas"></button>
+      </div>
+    </div>
+    <div id="plateBottom">
+      <div id="plateCopy">
+        <div id="plateInfo" class="empty" aria-live="polite">
+          <div id="plateType"></div>
+          <h3 id="plateName"></h3>
+          <p id="plateNote"></p>
+          <div id="plateAction" hidden>
+            <button id="plateVisit" data-icon="cube">Open in 3D</button>
+            <button id="plateIsolate" data-icon="select">Isolate part</button>
+          </div>
+        </div>
+        <div id="plateStepper">
+          <button type="button" class="icon" id="platePrev" data-icon="back" aria-label="Previous landmark"></button>
+          <span id="plateIndexText">40 stops</span>
+          <button type="button" class="icon" id="plateNext" data-icon="next" aria-label="Next landmark"></button>
+        </div>
+      </div>
+      <div id="plateControls">
+        <button type="button" class="icon" id="plateLess" data-icon="minus" aria-label="Zoom out"></button>
+        <output id="plateZoom" aria-label="Magnification">1×</output>
+        <button type="button" class="icon" id="plateMore" data-icon="plus" aria-label="Zoom in"></button>
+        <button type="button" class="icon" id="plateFit" data-icon="reset" title="Show the whole aircraft (0)" aria-label="Show the whole aircraft"></button>
+      </div>
+    </div>
+  </div>
+  <aside id="plateList" aria-label="Landmarks in the cutaway" hidden>
+    <div id="platePanelHeader">Landmarks<button class="icon" id="listExit" aria-label="Close list" data-icon="close"></button></div>
+    <div id="plateLocations"></div>
+  </aside>
+</dialog>
+<script src="Atlas/catalogue.js"></script>
+<script src="Atlas/Cutaway/map.js"></script>
+<script src="Atlas/photos.js"></script>
+<script src="Atlas/panoramas.js"></script>
+<script>/*SCRIPT*/</script>
+<!--
+/*LICENSES*/
+-->
+</body></html>

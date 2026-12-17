@@ -1,0 +1,43 @@
+#version 460
+#extension GL_EXT_ray_query : require
+
+// Sample all directions from three edge points and the centre of each
+// triangle. Ignore nearby surfaces to retain shadows under thin seams.
+// Test both sides. A scene can be orbited completely, including from below.
+layout(local_size_x=64) in;
+struct Record { vec4 value,pad1,pad2,pad3,pad4; };
+layout(binding=0) uniform accelerationStructureEXT scene;
+layout(binding=1,std430) restrict readonly buffer Vertices{ float vertices[]; };
+layout(binding=2,std430) restrict readonly buffer Triangles{ uint indices[]; };
+layout(binding=8,std430) restrict writeonly buffer Results{ Record records[]; };
+layout(push_constant) uniform Work { uint first,samples,depth,direct,kind,total,end,pad; } work;
+vec3 positionAt(uint i){
+  uint m=6*indices[i];
+  return vec3(vertices[m],vertices[m+1],vertices[m+2]);
+}
+bool clearRay(vec3 p,vec3 d){
+  rayQueryEXT q;
+  rayQueryInitializeEXT(q,scene,gl_RayFlagsOpaqueEXT|gl_RayFlagsTerminateOnFirstHitEXT,255u,p,.0012,d,280.);
+  while(rayQueryProceedEXT(q)){}
+  return rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT;
+}
+void main(){
+  uint i=work.first+gl_GlobalInvocationID.x;
+  if(i>=work.end)return;
+  vec3 p=positionAt(3*i),q=positionAt(3*i+1),r=positionAt(3*i+2);
+  vec3 c=(p+q+r)/3.;
+  vec3 u=mix(c,p,.99),v=mix(c,q,.99),w=mix(c,r,.99);
+  bool found=false;
+  float offset=float((1664525u*i+1013904223u)>>8u)*(6.28318530718/16777216.);
+  // An interleaved sequence spreads the first few samples across the sphere.
+  for(uint j=0u;j<work.samples;j++){
+    uint k=(j*31u)%work.samples;
+    float z=1.-2.*(float(k)+.5)/float(work.samples);
+    float a=float(k)*2.39996323+offset;
+    vec3 d=vec3(vec2(cos(a),sin(a))*sqrt(max(0.,1.-z*z)),z);
+    if(clearRay(c,d)||clearRay(u,d)||clearRay(v,d)||clearRay(w,d)){
+      found=true;break;
+    }
+  }
+  records[i].value=vec4(float(found),0.,0.,0.);
+}

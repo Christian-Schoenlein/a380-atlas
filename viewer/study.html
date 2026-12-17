@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inside the A380-841 · D-AIMK</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{color:var(--foreground,#203343);font-family:var(--font-sans,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif);font-size:14px;--soft:var(--muted-foreground,#556c7f);--curve:var(--radius,10px)}
+body{margin:0}
+button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{color:inherit;font:inherit;cursor:pointer;background:none;padding:0;border:0}
+a{text-decoration:none;color:inherit}
+:focus-visible{outline:2px solid var(--ring,#5291de);outline-offset:2px}
+figure{margin:0}
+#frame{position:relative;overflow:hidden;isolation:isolate;border-radius:var(--curve);background:#263c4f;aspect-ratio:40 / 23;--split:57%;outline-offset:-2px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#frame.drag{cursor:ew-resize}
+#frame img{width:100%;height:auto;position:absolute;inset:0;display:block;pointer-events:none}
+#interior{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.line{pointer-events:none;position:absolute;left:var(--split);top:0;bottom:0;width:1px;background:#ffffffdf;box-shadow:0 0 3px #1621328c}
+#handle{position:absolute;pointer-events:none;top:17%;left:clamp(18px,var(--split),100% - 18px);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;transform:translate(-50%,-50%);background:#fff;box-shadow:0 1px 5px #0f17293d;color:#233b50}
+svg{display:block;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#handle svg{width:18px}
+.tag{position:absolute;top:13px;font-size:11.5px;line-height:1;font-weight:550;letter-spacing:.015em;background:#14263aa6;color:#fff;backdrop-filter:blur(8px);padding:8px 11px;border-radius:40px}
+.tag:hover{background:#0d1728de}
+#showOpen{left:13px}
+#showClosed{right:13px}
+#bar{display:flex;align-items:center;gap:12px;padding:12px 0 11px;min-height:54px}
+#meta{min-width:0;line-height:1.35;display:flex;flex-wrap:wrap;gap:1px 12px;align-items:baseline}
+#title{font-weight:620;font-size:15px;letter-spacing:-.02em}
+#note{color:var(--soft);font-size:12px}
+#bar nav{margin-left:auto;display:flex;align-items:center;white-space:nowrap;gap:7px}
+#counter{font-family:var(--font-mono,monospace);font-size:11px;letter-spacing:.01em;color:var(--soft);font-variant-numeric:tabular-nums;margin-right:3px}
+#bar button{height:30px;width:30px;flex-shrink:0;display:grid;place-items:center;background:var(--secondary,#e1eaf2);border-radius:50%;color:var(--secondary-foreground,inherit)}
+#bar button:hover{filter:brightness(.93)}
+#bar svg{width:16px}
+#reel{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain;margin:0 -1px;padding:3px 4px 5px}
+#reel::-webkit-scrollbar{display:none}
+#reel button{position:relative;scroll-snap-align:center;flex:none;width:clamp(72px,calc((100% - 56px) / 8),168px);aspect-ratio:1.62;border-radius:6px;overflow:hidden;isolation:isolate;opacity:.86}
+#reel img{display:block;object-fit:cover;height:100%;width:100%}
+#reel button:hover,#reel button:focus-visible,#reel button[aria-pressed=true]{opacity:1}
+#reel button[aria-pressed=true]{outline:2px solid var(--foreground,#263c4f);outline-offset:2px}
+#reel button[data-dual]::after{content:'';position:absolute;inset:0 49% 0 auto;width:1px;background:#ffffffc9}
+#library{display:none}
+@media(max-width:500px){
+.tag{font-size:10px;padding:6px 9px;top:8px}
+#showOpen{left:8px}#showClosed{right:8px}
+#bar{gap:4px;padding-block:10px}
+#meta{flex-direction:column;align-items:flex-start}
+#title{font-size:14px}
+#note{font-size:11px}
+#handle{width:26px;height:26px;top:23%}
+#bar nav{gap:5px}
+#bar button{height:29px;width:29px}
+#counter{font-size:10px;margin-right:0}
+}
+@media(max-width:340px){#counter{display:none}}
+/*standalone*/
+</style></head>
+<body>
+<main>
+<!--mast-->
+<figure>
+<div id="frame" class="drag" role="group" aria-label="A380 exterior and cutaway" tabindex="0">
+<img id="outside" alt="" draggable="false">
+<img id="interior" alt="" draggable="false">
+<div id="edge" aria-hidden="true">
+<span class="line"></span>
+<span id="handle"><svg viewBox="0 0 22 22"><path d="m8 6-5 5 5 5m6-10 5 5-5 5"/></svg></span>
+</div>
+<button class="tag" id="showOpen" aria-label="Reveal the whole interior">Cutaway</button>
+<button class="tag" id="showClosed" aria-label="Show the whole exterior">Exterior</button>
+</div>
+<figcaption id="bar">
+<div id="meta" aria-live="polite"><strong id="title"></strong><span id="note"></span></div>
+<nav aria-label="Image controls">
+<span id="counter"></span>
+<button id="prev" aria-label="Previous view"><svg viewBox="0 0 20 20"><path d="m12.5 4-6 6 6 6"/></svg></button>
+<button id="next" aria-label="Next view"><svg viewBox="0 0 20 20"><path d="m7.5 4 6 6-6 6"/></svg></button>
+</nav>
+</figcaption>
+</figure>
+<div id="reel" role="group" aria-label="Choose a view">
+<!--thumbs-->
+</div>
+<div id="library" hidden>
+<!--pictures-->
+</div>
+<!--links-->
+</main>
+<script>
+(()=>{
+ const by=id=>document.getElementById(id)
+ const reel=by('reel'),frame=by('frame')
+ const picks=Array.from(reel.querySelectorAll('button'))
+ let current=0,reveal=57,dual=true,drag=null,offset=0
+ const digits=n=>String(n).padStart(2,'0')
+ function move(x) {
+   reveal=Math.max(0,Math.min(100,Math.round(x*10)/10))
+   frame.style.setProperty('--split',reveal+'%')
+   if (dual) {
+     frame.setAttribute('aria-valuenow',String(Math.round(reveal)))
+     frame.setAttribute('aria-valuetext',Math.round(reveal)+'% cutaway')
+   }
+ }
+ function picture(i,initial=false){
+   current=(i+picks.length)%picks.length
+   const b=picks[current]
+   for (const q of picks)q.setAttribute('aria-pressed',String(q===b))
+   const a=by('pic'+current),c=by('cut'+current)
+   dual=Boolean(c)
+   by('outside').src=a.src
+   by('outside').alt=a.alt
+   by('interior').hidden=by('edge').hidden=by('showOpen').hidden=by('showClosed').hidden=!dual
+   frame.classList.toggle('drag',dual)
+   frame.setAttribute('role',dual?'slider':'img')
+   frame.setAttribute('aria-label',dual?'Slide to reveal '+c.alt:a.alt)
+   if(dual){
+     frame.setAttribute('aria-valuemin','0')
+     frame.setAttribute('aria-valuemax','100')
+     by('interior').src=c.src
+     by('interior').alt=c.alt
+     move(+b.dataset.dual)
+   }else for(const k of ['min','max','now','text'])frame.removeAttribute('aria-value'+k)
+   by('title').textContent=b.title
+   by('note').textContent=b.dataset.note
+   by('counter').textContent=digits(current+1)+' / '+digits(picks.length)
+   const left=b.offsetLeft-reel.offsetLeft
+   const dest=left+(b.clientWidth-reel.clientWidth)/2
+   const smooth=!initial&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+   reel.scrollTo({left:dest,behavior:smooth?'smooth':'instant'})
+   const scene=by('takeMe')
+   if(scene)scene.href='Explore%20A380.html#'+b.dataset.shot
+ }
+ function fromPointer(event){
+   const r=frame.getBoundingClientRect()
+   return (event.clientX-r.left)/r.width*100
+ }
+ frame.addEventListener('pointerdown',event=>{
+   if(!dual||event.target.closest('button')||!event.isPrimary||event.button!==0)return
+   drag=event.pointerId;frame.setPointerCapture(drag)
+   const p=fromPointer(event)
+   offset=Math.abs(p-reveal)*frame.offsetWidth<1900?reveal-p:0
+   move(p+offset)
+ })
+ frame.addEventListener('pointermove',ev=>{if(ev.pointerId===drag)move(fromPointer(ev)+offset)})
+ frame.addEventListener('lostpointercapture',()=>{drag=null})
+ by('showOpen').onclick=()=>move(reveal===100?+picks[current].dataset.dual:100)
+ by('showClosed').onclick=()=>move(reveal===0?+picks[current].dataset.dual:0)
+ by('prev').onclick=()=>picture(current-1)
+ by('next').onclick=()=>picture(current+1)
+ picks.forEach((b,i)=>b.onclick=()=>picture(i))
+ document.addEventListener('keydown',e=>{
+   if(e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented)return
+   if(dual&&e.target===frame&&!e.shiftKey){
+     const n=({Home:0,End:100,ArrowRight:reveal+5,ArrowLeft:reveal-5,ArrowDown:reveal-5,ArrowUp:reveal+5})[e.key]
+     if(n!==undefined){e.preventDefault();move(n);return}
+   }
+   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+     e.preventDefault();picture(current+(e.key==='ArrowRight'?1:-1))
+     if(reel.contains(e.target))picks[current].focus({preventScroll:true})
+   }
+ })
+ picture(0,true)
+})()
+</script>
+</body></html>

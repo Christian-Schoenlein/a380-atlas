@@ -1,0 +1,54 @@
+[
+  ["Forward section",[
+    ["Weather radar",128,675,14,"13-02","The radome lifts away in the equipment study to reveal the antenna, its yoke and support frame.","weather array"],
+    ["Electronics racks",178,682,12,"13-03","Equipment shelves fill the space below the flight deck. The removable units have faceplates, handles and individual cable runs.","slide-in electronics"],
+    ["Flight deck",187.7,625.1,10,"01-48","Look between the pilots’ seats for the centre pedestal. The overhead console, sidesticks and displays are separate assemblies.","FD ·"],
+    ["Nose gear",200.1,743,12,"43-07","The two nose wheels turn forward as they retract. Play the gear study to follow the strut and the folding stay.","NLG"],
+    ["Upper avionics",225,597,13,"18-04","A second equipment space occupies the crown over the flight deck. Its racks fit the curve of the forward shell.","Upper avionics"],
+    ["Forward staircase",249,633,11,"01-17","The straight flight of stairs links the main entrance to the First Class landing. The two passenger floors are 2.75 m apart here.","Straight stair"],
+    ["First Class washroom",313,596,13,"01-25","The forward washrooms follow the narrowing upper deck. The vanity includes the mirror, rose and separate tap fittings.","WC U1L"]
+  ]],
+  ["Two passenger decks",[
+    ["First Class",381.7,590.4,9,"01-21","Eight places in two rows. The window seats face their own ottomans, with privacy screens along the aisle.","1A"],
+    ["Premium Economy",308.7,629.4,10,"01-47","The 52 wider seats occupy the front of the main deck. Each has a folding table that stows in the armrest.","52D"],
+    ["Upper-deck lavatory",547,546,11,"01-37","This door separates the aisle from a fitted washroom. The washroom study shows the basin and folding fittings.","WC U2L"],
+    ["Business Class",638,532.2,8,"01-30","The paired seats angle toward their shared centre furniture. There are 78 Business Class places on the upper deck.","12C"],
+    ["Economy 71A",655.2,602.8,11,"01-40","One of 371 Economy places across the two passenger decks. The seat view looks out from the modelled eye position.","71A"],
+    ["Cabin crew station",867.9,509,10,"01-32","Folding seats leave space for the cross aisle while the doors are in use. The service panels and interphones sit beside them.","Attendant station"],
+    ["Aft main cabin",818,562,8,"06-06","The rear banks narrow in steps as the fuselage tapers. Two aisles lead to the last main-deck doors.","81B"],
+    ["Upper Economy",1038,469.8,9,"05-06","A smaller Economy cabin sits aft of Business Class on the upper deck, just ahead of the rear staircase.","97E"],
+    ["Rear staircase",1122.4,450,10,"01-35","The curved staircase sits just forward of the pressure bulkhead. Its handrails trace the turn down to the main deck.","Radiused stair"]
+  ]],
+  ["Lower deck",[
+    ["Forward hold",377.8,670.2,11,"07-07","The LD3 containers have a sloping lower corner to follow the fuselage. Roller tracks and transfer decks run underneath.","LD3"],
+    ["Crew rest",451,650.6,12,"01-59","A ladder leads down to 12 curtained berths with reading lights, bedding and personal storage.","Berth"],
+    ["Water tanks",697,614,11,"08-09","Horizontal cylindrical reservoirs share the space between the floor beams and the lower structure.","Potable water"],
+    ["Pallet freight",904,581,10,"07-08","Crossed straps hold the stacked boxes on their base. A separate set of rollers supports the pallet underneath.","strapped"],
+    ["Bulk baggage",1045.2,558.2,13,"01-63","Individual cases occupy the tapered hold behind the pallet positions. The small cargo hatch opens inward.","tagged hard"],
+    ["Pressure bulkhead",1144.4,500.2,11,"08-07","The domed closure separates the occupied fuselage from the unpressurised tail. The spiral staircase sits just ahead of it.","Dished aft"]
+  ]],
+  ["Wings and controls",[
+    ["Leading-edge slats",537.8,447.8,7,"22-05","Six slats per wing move on tracks. Two inboard droop-nose panels change the leading-edge shape closer to the fuselage.","Slat 3"],
+    ["Trailing-edge flaps",701.4,460.9,7,"22-03","Three flap panels on each wing travel out and down. The fairings below the wing enclose their carriages.","Mid flap"],
+    ["Outboard aileron",690,315,7,"09-09","Three ailerons occupy the outer trailing edge on each wing. Open the wing to see the actuators behind them.","Aileron 3"],
+    ["Spars",577.5,636.6,6,"09-02","Spanwise spar webs and caps link the wing root to the tip. Removing the upper cover exposes the stiffeners.","Spar webs"],
+    ["Wing ribs",1016.8,686,8,"09-03","The model follows 49 rib stations per wing. This view looks through the flanged openings in the rib webs.","Rib 31"],
+    ["Wingtip fence",1333,733,9,"24-23","Each fence extends above and below the tip. The navigation lens and strobe sit at its leading edge.","Wingtip fence"]
+  ]],
+  ["Trent 970 engines",[
+    ["Nacelle",444.7,432.8,9,"02-08","The nacelle surrounds the fan and its bypass duct. In the motion study the service panels swing up to expose the engine.","Intake"],
+    ["Fan and spinner",654,737,13,"37-02","Twenty-four swept blades make up the 2.95 m fan. The nose cone and low-pressure shaft turn together.","Fan •"],
+    ["Three shafts",734.2,724.5,17,"40-01","Concentric shafts let the three rotors turn at different speeds. The high-pressure rotor turns in the opposite direction.","Long shaft"],
+    ["Compressor",904,751,20,"37-03","Eight intermediate-pressure stages lead into six high-pressure stages. The fixed vanes separate successive rows of blades.","IPC"],
+    ["Combustor",929.1,744.6,25,"38-08","The section cuts through the annular chamber, its perforated liner and the feed assemblies around the case.","Combustor"],
+    ["Low-pressure turbine",961.6,754.4,21,"37-06","Five rows of turbine blades drive the fan through the innermost shaft. Toggle the low-pressure rotor to trace the connection.","LPT 05"]
+  ]],
+  ["Tail section",[
+    ["Pitch trim",1173,436,13,"15-03","The screw drive changes the angle of the horizontal stabiliser. Its support assembly fits behind the pressure bulkhead.","THSA"],
+    ["Tailplane structure",1211.2,468.8,10,"16-05","Remove the covers to see the spars and perforated ribs. The elevators are separate from the stabiliser box.","Front spar"],
+    ["Trim tank",1268.5,468.6,11,"16-06","Part of the horizontal stabiliser houses a fuel tank used for trim. The cutaway shows the tank boundaries and internal baffles.","Trim tank"],
+    ["Auxiliary power unit",1346.2,426.4,13,"15-02","The PW980 sits inside the tail cone. Its exhaust runs aft behind the stabiliser and exits through the end of the fuselage.","PW980"],
+    ["Lower rudder",1319.1,306.6,7,"16-03","The lower section has its own hinge line and actuators. Remove the fin skin to see how they sit against the rear spar.","Lower rudder"],
+    ["Upper rudder",1352.3,218.4,7,"16-04","The upper panel follows the sweep of the fin. Its separate hinge and tip fittings remain visible with the shell removed.","Upper rudder"]
+  ]]
+]

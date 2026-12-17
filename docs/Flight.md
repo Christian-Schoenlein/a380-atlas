@@ -1,0 +1,58 @@
+# A380 Flight 7
+
+Serve the contents of `build/flight7/` over HTTPS after [building from source](../README.md#run-the-web-viewer). You can also use an extracted **A380 Flight 7.zip**. The first file is **index.html**. Every part of the site runs from this one folder, including the 3D models, the gallery and the seat displays.
+
+## Host it
+
+1. Choose a static host or object store that accepts 8,286 files and an individual file of at least 221 MB. The complete folder is 4.50 GB. Assets load on demand.
+2. Upload the contents of the folder together. Keep the capitalization and spaces in filenames. The site works at the domain root or under a subfolder ending in a slash. Set the directory index to `index.html`.
+3. Serve JavaScript as `text/javascript` or `application/javascript`, CSS as `text/css`, WebP as `image/webp`, MP4 as `video/mp4` and M4A as `audio/mp4`. Allow byte ranges for films and music. Serve `.bin`, `.jet` and `.mesh` as `application/octet-stream`. Keep their internal compression intact.
+4. Preserve same-origin access for modules, workers and the model frame. Enable gzip or Brotli for text. Let browsers revalidate HTML and boot scripts and cache content-hashed files in `code/`. Keep missing-file responses as 404s.
+
+There is no backend or account setup. For an offline, double-click version, use **Start here.html** in the separate A380 Light edition.
+
+## First visit
+
+Explore plays a 52-second tour in real time. It starts outside, moves through the aircraft and returns to free flight. Tap the moving scene to pause, skip or scrub the introduction. If the device requests reduced motion, Explore goes directly to the interactive aircraft. Use the menu to replay the tour. WebGL 2 is required for 3D. A gallery is available if 3D cannot start.
+
+The initial aircraft uses a compact mesh. The cutaway, assemblies and detail shots stream in stages. The unrestricted model, cabin walk and 4K downloads are much larger and can take time on mobile data. An outlined preview shows where the camera will arrive. Share links from the menu, or copy the browser address.
+
+At a walkable cabin viewpoint, look around and press **W** to move forward. On a touch screen choose **Walk** in the menu and use the round pad. The First Class washroom and rear stairs keep the view you chose. A move onto a different deck from the map can take longer. On a slow link the first stride may slow down until the space ahead is ready.
+
+While walking, double-click a seat cushion to sit down. You can also choose a seat on the **Seat map** and select **Sit here**.
+
+Tap the glass of a seat monitor, even a dark one, to use the entertainment system. **Back to seat** pauses playback and leaves your last page on that screen. Two neighbouring monitors can show different pages. Reopening a list restores its language, filters and scroll position within the same model session. Reloading the model resets the screens. **Off** darkens the monitor. From a seat or a bed, **Tools → Seat screen** also works when the monitor is out of sight. The map and three aircraft cameras simulate a flight from Boston to Munich. The menu is an independent recreation based on photographs.
+
+| Append to the address | Destination |
+|---|---|
+| `#cutaway` | Open the fuselage in flight |
+| `#assembly` | Separate the aircraft groups |
+| `#model/25-15` | Look around the flight deck |
+| `#pano/01-16` | Look around the main boarding door in 360° |
+| `#model/01-16` | Enter the landing between the cockpit steps and the main staircase |
+| `#model/01-25` | Step into the First Class washroom |
+| `#model/01-35` | Start at the rear staircase |
+| `#sit/71A` | Sit by a main-deck window |
+| `#bed/1A/27-01` | Try the dark monitor in a First Class bed |
+| `#row/83G` | Inspect an Economy row under cabin lighting |
+| `#scan/24.064/65F` | See the whole seat outlined in section 81 |
+| `#scan/71A` | Examine that seat in cross section |
+| `#walk/1` | Enter the cabin walk |
+| `#plate/3` | Inspect the flight deck in the annotated cutaway |
+| `#gallery` | Browse the stills |
+
+## Choose an opening
+
+Open **takes.html** to see the separation loop. Pick a number or use the arrow keys to change the movement at the same instant. Drag the aircraft to scrub. Tap **Compare** for two synchronized views and tap either pane to choose which one to change. **Full intro** plays your selection in the tour.
+
+**10 · Zero G** is the default. **Use** saves a different take in this browser. To return to the default, select **10** and **Use 10**. A link ending in `?take=0#tour` plays Original without changing your preference. To compare two takes, use the share button in the chooser. The link `takes.html?take=0&with=10&focus=1` puts Original beside Zero G.
+
+The chooser normally runs in WebGL 2. Browsers without it play a capture of the selected motion. The `takes/` folder holds these fallback videos. The opening on the main page still runs live.
+
+## Check a deployment
+
+Open the home page and run Explore. In **takes.html**, compare two takes and try **Full intro**. From the menu, choose the cabin walk, a seat and a cross section. Refresh the browser at the seat. The address should take you straight back to it. Verify that you can seek within a film, play music while looking at the map and return to the opening flight.
+
+The optional `A380 Flight 7.sha256` file lists the expected content of each file, relative to the extracted folder. Keep that list and these instructions outside the published folder. If a link preview service needs an absolute image URL, set `og:image` in the published `index.html` to the site's final HTTPS URL for `share.jpg`.
+
+This is an independent visual reconstruction based on public information. See About in the menu for sources, software credits and the accuracy note.

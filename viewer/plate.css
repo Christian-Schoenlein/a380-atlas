@@ -1,0 +1,96 @@
+/* A high-resolution photographic plate. All positions are from the
+   24,000 pixel master, including the hidden part lookup layer. */
+#atlasPlate{--ocean:#263c4f;--trans:#0c1e2ee6;--hi:#ffda75;--fade:rgba(9,24,39,.2);
+  width:100%;height:100%;max-width:none;max-height:none;inset:0;padding:0;margin:0;
+  background:var(--ocean);border:0;border-radius:0;color:#f8fbff;overflow:hidden;
+  box-shadow:none;isolation:isolate;touch-action:none;overscroll-behavior:none}
+#atlasPlate::backdrop{background:var(--ocean);backdrop-filter:none}
+#platePicture{width:100%;height:100%;cursor:grab;outline-offset:-3px}
+#platePicture.moving{cursor:grabbing}
+#plateRules,#plateStops,#plateHud{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#plateHud{z-index:3;display:flex;flex-direction:column;justify-content:space-between;padding:calc(24px + var(--cap)) var(--gutter) calc(25px + var(--safe))}
+#plateRules{fill:none;stroke:#e6f4ffce;stroke-width:1;stroke-linecap:round;filter:drop-shadow(0 1px 1px #0717258a)}
+#plateRules circle{stroke:#192e3e;stroke-width:1.6;fill:var(--hi)}
+#plateStops button{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);background:var(--trans);color:#fff;
+  padding:0 12px 0 7px;min-height:32px;gap:7px;box-shadow:0 4px 12px #05112026,inset 0 0 0 1px #d4e5f624;
+  border-radius:17px;font-weight:550;font-size:12px;line-height:1;text-align:left}
+#plateStops .tagNo{width:21px;height:21px;border-radius:50%;display:grid;place-items:center;
+  font-variant-numeric:tabular-nums;font-size:10px;font-weight:700;color:#fff4d1;background:#ffffff1a}
+#plateStops button:hover,#plateStops button:focus-visible,#plateStops .current{background:var(--hi);color:#1b3043}
+#plateStops button:hover .tagNo,#plateStops button:focus-visible .tagNo,#plateStops .current .tagNo{background:#a2620033;color:#362205}
+#plateStops button.tiny{min-height:29px;height:29px;width:29px;padding:0}
+#plateStops button.tiny .tagNo{background:transparent;font-size:11px}
+#plateStops button.tiny .tagTitle{display:none}
+#plateTip{position:absolute;z-index:2;pointer-events:none;max-width:min(360px,92vw);font-size:12px;font-weight:550;
+  padding:6px 11px;border-radius:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;background:#071929eb}
+#plateHead,#plateBottom,.plateSide,#plateStepper,#plateAction,#plateControls,#platePanelHeader{display:flex;align-items:center}
+#plateHead,#plateBottom,#platePanelHeader{justify-content:space-between}
+#plateHead button,#plateBottom button,#plateStepper,#plateControls,#plateInfo,#plateList,#plateStops button{pointer-events:auto}
+#plateHead{gap:12px;text-shadow:0 1px 6px #0005}
+#plateTitle{display:flex;align-items:baseline;gap:13px;font-size:15px;letter-spacing:-.02em;color:#e3edf6}
+#plateTitle strong{font-weight:730;font-size:clamp(27px,2.4vw,36px);line-height:1.05;letter-spacing:-.066em;color:white}
+#plateHead .plateSide{gap:8px}
+#plateHead button,#plateControls,#plateStepper,#plateAction button{height:39px;border-radius:30px;background:var(--trans);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+#plateHead button,#plateAction button{padding:0 15px;font-size:13px;font-weight:550}
+#plateHead button.icon{width:39px;padding:0}
+#plateHead svg,#plateBottom svg{width:18px;height:18px}
+#plateHead button:hover,#plateAction button:hover,#plateStepper button:hover,#plateControls button:hover,#plateList .icon:hover{background:#3a5369}
+#plateHead button[aria-pressed=false]{background:#13293a97;color:#d4e0ea}
+#plateBottom{align-items:flex-end;gap:15px}
+#plateCopy{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+#plateStepper,#plateControls{gap:2px;box-shadow:0 0 0 1px #ffffff12}
+#plateStepper button,#plateControls button{width:38px;height:38px}
+#plateStepper span,#plateZoom{font-size:12px;font-weight:580;font-variant-numeric:tabular-nums;text-align:center;min-width:55px}
+#plateStepper span{min-width:68px}
+#plateInfo{padding:16px 18px 17px;border-radius:17px;background:#0a1e2ee8;box-shadow:0 9px 26px #03152724;max-width:min(422px,50vw);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#plateInfo.empty{background:none;box-shadow:none;padding:0;pointer-events:none;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:0 2px 6px #001c32cc}
+#plateType{display:block;color:var(--hi);font-size:12.5px;font-weight:550;letter-spacing:.01em;margin-bottom:4px}
+#plateName{font-weight:620;font-size:clamp(19px,1.64vw,26px);line-height:1.16;overflow-wrap:anywhere}
+#plateNote{font-size:13px;font-weight:430;color:#d7e1eb;line-height:1.46;margin-top:6px;text-wrap:pretty}
+#plateAction{gap:8px;margin-top:14px;flex-wrap:wrap}
+#plateAction button{font-size:12.5px;background:#2c4154;height:34px;padding:0 13px}
+#plateAction button:first-child{color:#0f2739;background:#f4f9ff}
+#plateAction button:first-child:hover{background:var(--hi)}
+#plateList{position:absolute;height:fit-content;max-height:calc(100% - 115px - var(--cap) - var(--safe));width:min(360px,92vw);
+  display:flex;flex-direction:column;right:var(--gutter);top:calc(78px + var(--cap));z-index:6;border-radius:20px;
+  background:#0b1c2cf7;box-shadow:0 12px 36px #00142356;overflow:hidden;border:1px solid #fff2}
+#platePanelHeader{padding:12px 14px 6px 19px;font-size:17px;font-weight:620;letter-spacing:-.018em}
+#plateLocations{padding:0 10px 12px;min-height:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+#plateLocations h3{margin:16px 11px 6px;font-weight:550;font-size:12px;letter-spacing:.01em;color:var(--hi)}
+#plateLocations button{width:100%;height:37px;padding:0 11px;border-radius:8px;display:flex;align-items:center;justify-content:flex-start;font-weight:480;font-size:14px}
+#plateLocations button:hover,#plateLocations button[aria-current=true]{background:#ffffff15}
+#plateLocations button span{font-size:12px;font-variant-numeric:tabular-nums;color:#b1c4d2;width:22px;text-align:left}
+#atlasPlate::before{content:"";position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,var(--fade),transparent 16%,transparent 84%,var(--fade));pointer-events:none}
+#plateStops{z-index:2}
+@media(min-width:781px) and (max-width:1090px){
+  #modes button{padding:0 10px;font-size:13px}#modes svg{width:16px;height:16px} #home span,#find kbd{display:none}}
+@media(min-width:781px) and (max-width:890px){#modes svg,#find span{display:none}}
+@media(max-width:780px){
+  #modes button{padding:0 8px;font-size:12px}
+  #plateTitle{font-size:14px;gap:9px}#plateTitle strong{font-size:24px}
+  #plateHead button,#plateHead button.icon{width:37px;padding:0;height:37px}
+  #plateHead button span{display:none}
+  #plateHud{padding:calc(16px + var(--cap)) 16px calc(17px + var(--safe))}
+  #plateHead .plateSide{gap:5px}
+  #plateBottom{display:grid;grid-template-areas:"info info" "step zoom";gap:12px 4px;grid-template-columns:1fr auto}
+  #plateCopy{display:contents}#plateInfo{grid-area:info;max-width:none;padding:14px 15px}
+  #plateStepper{grid-area:step;justify-self:start}#plateControls{grid-area:zoom}
+  #plateType{font-size:11.5px;margin-bottom:3px}#plateName{font-size:19px}
+  #plateNote{font-size:12.5px;line-height:1.39;margin-top:5px}
+  #plateInfo.empty{padding:0 3px}#plateAction{margin-top:11px}
+  #plateStepper button,#plateControls button{width:34px;height:35px}
+  #plateStepper span{min-width:52px}#plateZoom{min-width:44px}
+  #plateList{max-height:calc(100% - 92px - var(--cap) - var(--safe));right:16px;top:calc(62px + var(--cap));width:calc(100% - 32px)}
+  #plateStops button:not(.tiny){min-height:29px;gap:5px;padding:0 9px 0 4px;font-size:11px}
+}
+@media(max-width:459px){#modes button{padding:0 6px;font-size:11.6px}#home strong{font-size:20px}#find{width:28px}#modes{left:52%}}
+@media(max-width:386px){#home strong{font-size:17px}#modes button{padding:0 5px;font-size:11.2px}#home{margin-left:-5px}#find{margin-right:-5px}}
+@media(max-width:346px){#home{display:none}#modes{left:0;transform:none}#modes button{padding:0 6px}header{justify-content:flex-end}}
+@media(max-height:550px) and (orientation:landscape){
+  #plateHud{padding:9px 15px}
+  #plateType,#plateNote,#plateTitle span{display:none}
+  #plateCopy{gap:6px}#plateInfo{padding:8px 11px}#plateName{font-size:15px}
+  #plateAction{margin-top:6px}#plateAction button{height:28px;padding:0 10px}
+  #plateBottom{display:flex}#plateList{max-height:calc(100% - 68px);top:55px}
+}

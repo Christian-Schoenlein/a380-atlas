@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Limit memory, CPU and simultaneous Blender jobs. FIFO between batches."""
+from pathlib import Path
+import fcntl, os, re, shutil, subprocess, sys, tempfile, time
+os.nice(10)
+scratch=Path(tempfile.gettempdir())
+queue=scratch/('a380.studio.queue.'+str(os.getuid()))
+queue.mkdir(mode=0o700,exist_ok=True)
+binary=os.getenv('BLENDER','blender')
+args=sys.argv[1:]
+screen_test=args[:1]==['--inspector-test']
+if screen_test:
+    # Private temporary config, no focus and no keyboard or mouse events.
+    # This one smoke test needs the actual Blender UI drawing code.
+    args.pop(0)
+    folder=Path(os.environ['SCREEN_DIR']).resolve()
+    folder.mkdir(exist_ok=True,parents=True)
+    os.environ['BLENDER_USER_CONFIG']=str(folder/'config')
+    os.environ['SCREEN_DIR']=str(folder)
+    os.environ['TMPDIR']=str(folder)
+    command=[binary,'--factory-startup','--no-window-focus','-p','12','12','1400','890']
+else:command=[binary,'-b','--factory-startup']
+if args and args[0].endswith('.blend'):command.append(args.pop(0))
+command.extend(['-t','5','--python-exit-code','1',*args])
+
+def pressure():
+    if sys.platform=='darwin':
+        data=subprocess.check_output(['memory_pressure','-Q'],text=True)
+        return int(re.search(r'(\d+)%',data).group(1))
+    mem=Path('/proc/meminfo').read_text()
+    get=lambda field:int(re.search(r'^'+field+r':\s*(\d+)',mem,re.M).group(1))
+    return get('MemAvailable')*100/get('MemTotal')
+
+def first(ticket):
+    for other in sorted(queue.glob('*.wait')):
+        if other==ticket:return True
+        try:os.kill(int(other.stem.split('-')[-1]),0)
+        except ProcessLookupError:
+            other.unlink(missing_ok=True)
+            continue
+        return False
+    return False
+
+def run():
+    start=time.monotonic()
+    ticket=queue/(f'{time.time_ns():020d}-{os.getpid()}.wait')
+    ticket.touch()
+    try:
+        # A long panoramic render should not starve shorter inspection jobs.
+        while time.monotonic()-start<3600:
+            if first(ticket) and pressure()>=18 and shutil.disk_usage('.').free>=12*1024**3:
+                for i in range(2):
+                    with (scratch/f'a380.studio.slot{i}').open('a') as lock:
+                        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                        except BlockingIOError:continue
+                        ticket.unlink()
+                        return subprocess.run(command,pass_fds=(lock.fileno(),),timeout=130 if screen_test else 3600).returncode
+            time.sleep(2)
+        raise SystemExit('One hour waiting for a free studio slot and sufficient memory and disk')
+    finally:
+        ticket.unlink(missing_ok=True)
+
+if __name__=='__main__':
+    for attempt in range(3):
+        code=run()
+        if screen_test or code not in (-5,-6) or attempt==2:break
+        print('Blender stopped with signal',-code,'requeuing the interrupted batch',file=sys.stderr,flush=True)
+        # A concurrent shader-cache write can abort Cycles on macOS.
+        # Retry isolated from the binary archive, then on the CPU.
+        os.environ['CYCLES_METAL_DISABLE_BINARY_ARCHIVES']='1'
+        if attempt>0:os.environ['A380_CPU']='1'
+        time.sleep(3+attempt*7)
+    sys.exit(code)

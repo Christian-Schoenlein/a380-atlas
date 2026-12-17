@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a1828">
+<title>A380 Atlas · Drawings</title>
+<link rel="icon" href="data:image/svg+xml;base64,<!--ICON-->">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+ <div class="brand"><img alt="" src="data:image/svg+xml;base64,<!--ICON-->"><b>A380 Atlas</b><i></i><span>Drawings</span></div>
+ <nav id="tabs" aria-label="Drawing">
+  <button data-sheet="Profile" aria-pressed="true">Side</button>
+  <button data-sheet="Front" aria-pressed="false">Front</button>
+  <button data-sheet="Plan" aria-pressed="false">Top</button>
+  <button data-sheet="Decks" aria-pressed="false">Decks</button>
+  <button data-sheet="Stations" aria-pressed="false">Sections</button>
+  <button data-sheet="Scan" aria-pressed="false">Scan</button>
+ </nav>
+ <div class="tools">
+  <button id="rule" title="Measure a projected distance (M)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 16.5l14.5-14.4 5.4 5.4L7.5 22zM6 13l2.4 2.4M9 10l1.5 1.5M12 7l2.4 2.4M15 4l1.5 1.5"/></svg><span>Measure</span></button>
+  <button id="help" class="icon" aria-label="Drawing information" title="About these drawings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg></button>
+ </div>
+</header>
+<main id="surface">
+ <aside id="navigator" hidden>
+  <div id="crossHead">
+   <div id="where">
+    <button id="prior" class="icon" aria-label="Previous cut" title="Previous cut ([)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div><b id="location"></b><span id="position"></span></div>
+    <button id="following" class="icon" aria-label="Next cut" title="Next cut (])"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+   </div>
+   <div id="mini">
+    <img alt="" id="profileThumb" draggable="false">
+    <i id="planeNeedle"></i>
+    <input type="range" min="0" max="72730" value="24064" id="stationRange" step="1" aria-label="Position of the section">
+   </div>
+   <form id="locator" role="search">
+    <label for="goto" hidden>Find a seat, frame or distance in metres</label>
+    <input type="text" id="goto" placeholder="71A, FR 42, 24.064 m" maxlength="24" autocomplete="off" spellcheck="false">
+    <button class="icon" aria-label="Go to section"><svg viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button>
+   </form>
+   <button id="parts" aria-expanded="false" aria-controls="partsPane">Parts</button>
+  </div>
+  <div id="partsPane">
+   <div id="components"><span id="partTotal"></span><button class="icon" id="dismiss" aria-label="Close part list"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
+   <div id="partList"></div>
+  </div>
+ </aside>
+ <div class="stage">
+  <canvas id="sheet" aria-label="A380 side view. Drag to pan, scroll or pinch to zoom." tabindex="0"></canvas>
+  <div id="divider" hidden role="slider" tabindex="0" aria-label="Show more of the model" aria-valuemin="0" aria-valuemax="100">
+   <div><svg viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></div>
+  </div>
+  <div class="key" id="sourceKey"><span id="modelChip">Model</span><span id="cadChip">Airbus CAD</span></div>
+  <div id="partCard" hidden><div><span id="partParent"></span><strong id="partName"></strong></div><button id="unpick" class="icon" aria-label="Clear selected part"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></div>
+  <div id="wait" role="status">Loading drawing…</div>
+  <div id="readout"><span id="readX"></span><span id="readY"></span></div>
+  <div id="lens">
+   <button id="export" hidden class="icon" title="Save this section (E)" aria-label="Export this section" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 15v4a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-4"/></svg></button>
+   <button id="out" class="icon" title="Zoom out (−)" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+   <button id="in" class="icon" title="Zoom in (+)" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+   <button id="fit" class="icon" title="Fit drawing (0)" aria-label="Fit drawing"><svg viewBox="0 0 24 24"><path d="M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6"/></svg></button>
+  </div>
+ </div>
+ <section class="actions" aria-label="Visible layers">
+  <div class="opts" id="modes">
+   <button data-mode="model">Model</button><button data-mode="overlay">Overlay</button><button data-mode="split">Split</button><button data-mode="lines">CAD</button>
+  </div>
+  <div id="cuts" class="opts">
+   <button data-view="Profile" aria-pressed="true">Exterior</button><button data-view="Section">Cabins</button><button data-view="Systems">Systems</button>
+  </div>
+  <div id="rowPick" class="opts" hidden>
+   <button data-zoom="all">All decks</button><button data-zoom="Upper">Upper</button><button data-zoom="Main">Main</button><button data-zoom="Lower">Cargo</button>
+  </div>
+  <form id="seat" hidden role="search">
+   <label for="number">Seat</label><input id="number" placeholder="71A" type="text" spellcheck="false" maxlength="6" autocomplete="off" autocapitalize="characters" inputmode="text">
+   <button aria-label="Find seat" class="icon"><svg viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></svg></button>
+  </form>
+  <div id="frames" class="opts" hidden>
+   <button data-focus="all">All sections</button><button data-focus="A">Forward</button><button data-focus="B">Middle</button><button data-focus="C">Aft</button>
+  </div>
+  <button id="sliceSeat" hidden>See section</button>
+  <div id="scanLayers" class="opts" hidden>
+   <button data-layer="photo">Model</button><button data-layer="edges">Overlay</button><button data-layer="paths">Cut lines</button>
+  </div>
+  <div id="framing" class="opts" hidden>
+   <button data-bounds="body">Fuselage</button><button data-bounds="span">Full width</button>
+  </div>
+  <span id="scale" aria-label="Scale"><span id="length"></span><span id="tick"></span></span>
+  <button class="unit" id="metric" title="Change units">m</button>
+ </section>
+ <div class="status">
+  <span id="label">Airbus A380-841</span>
+  <span id="hint" role="status"></span>
+ </div>
+</main>
+<dialog id="saveCut" aria-labelledby="saveTitle">
+ <form method="dialog"><button class="icon" aria-label="Close export"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></form>
+ <h1 id="saveTitle">Save section</h1>
+ <div id="saveSubject"></div>
+ <div id="scope" class="opts" hidden>
+  <button data-scope="all">Whole section</button><button data-scope="part">Selected part</button>
+ </div>
+ <div id="saveMeta"></div>
+ <div class="formats">
+  <button id="saveDxf"><strong>DXF</strong><span>CAD layers, full size in mm</span></button>
+  <button id="saveSvg"><strong>SVG</strong><span id="paper">A3 vector drawing</span></button>
+ </div>
+ <p>These lines follow the model at the cut plane. The view looks aft, with port on the right.</p>
+</dialog>
+<dialog id="about">
+ <form method="dialog"><button class="icon" aria-label="Close information"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></form>
+ <h1>Reading the drawings</h1>
+ <p>The white aircraft is an orthographic render from the Blender model. The blue lines follow <a href="https://www.aircraft.airbus.com/en/customer-care/fleet-wide-care/airport-operations-and-aircraft-characteristics/autocad-3-view-aircraft-drawings" rel="noopener" target="_blank">Airbus’s 2012 three-view drawing</a>. Both use the same metre grid. Compare them with Overlay, or drag the divider in Split.</p>
+ <p>In Side, switch to Cabins or Systems to uncover the interior. Select Decks and enter a seat number to find its position in the model. Sections shows three short pieces of fuselage, looking aft.</p>
+ <p>Scan moves the viewing plane along the aircraft. Drag the marker, press [ or ], or enter a seat, a frame number such as FR 42, or a distance from the nose in metres. The ruler uses the units you select.</p>
+ <p>Cut lines trace where the plane intersects the model. Select an edge or a part from the list to locate it. The shaded view includes the next 2.30 m and a removable studio backdrop. The port side is on the right.</p>
+ <p>Press E in Scan or tap the download arrow to save a section as layered DXF or print it as an A3 vector drawing. Select any intersected part to export it separately.</p>
+ <p>Scroll or pinch to zoom. Drag to pan. Double-click to enlarge a detail. Use Measure and pick two points in one view. The result is a flat, projected distance. Press Escape to cancel, or 0 to fit.</p>
+ <p>Airbus supplies airport planning drawings. The model approximates some fairings, equipment, fittings and seat locations. These drawings are for visual study only.</p>
+</dialog>
+<!--STREAMS-->
+<script>/*INFLATE*/</script>
+<script>const book=/*CONTENT*/null</script>
+<script>/*SCAN*/</script>
+<script>/*APPLICATION*/</script>
+</body></html>

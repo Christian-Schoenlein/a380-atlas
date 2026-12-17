@@ -1,0 +1,105 @@
+A380 LIGHT      /      AIRBUS A380-841      /      D-AIMK
+
+Open Start here.html in a browser. Keep the extracted folder together.
+Nothing needs to be served. The viewer reads its files locally.
+
+• Explore in 3D opens the full aircraft. Drag to orbit and scroll to zoom.
+  Press / to find a part or a seat. Try 71A, then Sit here. Double-click
+  a component to isolate it. Escape backs out. Press ? for all shortcuts.
+
+  Let the view settle for a moment. The browser refines edges, shadows
+  and reflections when you stop moving. The 3D view uses the aircraft
+  meshes and light measured around them. Choose Gallery to see a
+  finished Blender image from the same camera.
+
+• For a quick look, open Inside A380.html. Drag the divider to uncover
+  the interior. This smaller file works by itself.
+
+• A380 Pocket.html combines those 36 photos with a reduced 3D model in
+  a single file. Select Explore in 3D. Use Browse parts or tap a part
+  of the aircraft to isolate it. In Explode, drag the slider to pull
+  the aircraft apart. Photos takes you back to the filmstrip.
+  Portable/Orbit.html is the lightest single-file version. It includes
+  a smaller selection of photographs and the same reduced aircraft.
+
+• A380 Drawings.html works by itself. Compare the aircraft with Airbus
+  drawings in Side, Front and Top. Change Side to Cabins or Systems.
+  In Decks, enter 71A and choose See section. Scan also accepts FR 42
+  or a distance from the nose in metres. Use [ and ] to step.
+
+  Each section looks aft. Model shows the next 2.30 m. Cut lines shows
+  intersections at the front of that slab. Select a line or use Parts.
+  Press E or the download arrow for full-size DXF in millimetres or an
+  A3 print in SVG. You can export the whole section or a selected part.
+
+  Measure two points on one drawing with M. Hold Shift for a horizontal
+  or vertical distance. Tap m or ft to change units. Use 0 to fit.
+
+• Keep A380 Sections.blend beside A380.blend. Step through its timeline
+  with the arrow keys. To set your own cut, select A380   |   Section
+  and open Object Properties, then Custom Properties. Set Timeline to 0
+  and change Station (m) and Depth (m). Backing at 0 opens up the view.
+  Use Width, Height and Offset to reframe. F12 renders the result.
+
+• Open A380.blend in Blender 5.2.1 to edit the model. The aircraft,
+  materials, cameras and 50 scenes are packed together. Use the scene
+  menu or start with the Text Editor's 00   START HERE document.
+
+• On Mac, double-click Open A380.command for a Blender session with the
+  A380 sidebar. Keep Tools and A380.blend beside the launcher. You can
+  also load Tools/A380_Inspector.py in the Text Editor and run it with
+  the aircraft open. Press N in a 3D view to find the A380 tab.
+
+Seven ways in
+
+01   Full aircraft. Use the arrow keys to step between camera views.
+29   Look out from any seat. Switch to 30, 31 or 32 for other skies.
+33   Press Space to follow a route across both passenger decks.
+41   Explore a cutaway from the weather array to the tail machinery.
+45   Pull apart the 60 groups and inspect the decks and wings.
+49   Open the doors and cowls, move the controls and run the engines.
+50   Play the 24-second departure or pose the flexible wings by hand.
+
+Numpad 0 switches between free orbit and the camera. F12 renders the
+materials, lighting and instrument displays. Scenes share mesh data.
+Make a new copy before editing. For an edit confined to one scene, make
+the relevant mesh single-user.
+
+Take the model elsewhere
+
+A380.glb holds the parked aircraft with 19 animation clips. Use one
+clip at a time. Portable/Departure.glb has the flight sequence. Use
+A380 Atlas.glb for the exploded assembly. These are large models.
+The Quick Look folder contains three lighter USDZ models for Apple
+devices. The detailed original remains in the Blender file.
+
+The drawings in pdf print at their labelled scales at actual size.
+The cutaway poster has 40 linked details. Its flat 24K image contains
+331 million pixels. To explore a little at a time, choose Atlas in 3D.
+
+Lighting in the browser
+
+The full 3D explorer needs WebGL 2. A capable graphics processor and
+a desktop browser are recommended. The large lighting files load as
+you visit different parts of the aircraft. Keep the Atlas folder beside
+Explore A380.html. No Blender installation or connection to a rendering
+computer is needed. The two single-file editions use simpler shading.
+
+The browser interpolates light traced in advance. Small highlights,
+mirrors, glass, partially opened panels and moving mechanisms can differ
+from a full render. The GLB and USDZ files use the receiving app's lights.
+Checks/Light edition.json records the comparison with the native images.
+
+Limits of the reconstruction
+
+This is an independent visual study of one Lufthansa layout. Airbus
+airport drawings constrain the silhouette. They do not specify every
+surface. Cabin stations, concealed equipment, fasteners, finishes,
+instrument graphics and linkages are partly inferred. The motion and
+wing flex are illustrative. Use scenes 46 and 47 for full-length beds.
+The moving recliners use shorter pads within their fixed shells.
+The drawings and animations are unsuitable for engineering, maintenance,
+flight planning or operational training.
+
+See Sources.md for the reference register and the source archive for
+the procedural model. Checks contains measurements and test reports.

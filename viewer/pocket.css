@@ -1,0 +1,95 @@
+
+figure{position:relative}
+#orbitFrame{isolation:isolate;position:relative;overflow:hidden;aspect-ratio:40 / 23;border-radius:var(--curve);background:radial-gradient(ellipse at 43% 66%,#4c687f,#2d485e 55%,#1b3247 98%)}
+#pocketModel{position:absolute;width:100%;height:100%;display:block;touch-action:none;inset:0;outline-offset:-3px;cursor:grab}
+#pocketModel:active{cursor:grabbing}
+#orbitControls,#orbitBottom{z-index:2;display:flex;align-items:center;justify-content:space-between;position:absolute;inset:12px 12px auto;gap:7px;pointer-events:none}
+#orbitBottom{inset:auto 12px 12px}
+#orbitControls>*,#orbitBottom>*{pointer-events:auto}
+#open3d,#assemblyModes,#orbitBottom>*,#reverse3d,#startOver,#feedback{display:flex;align-items:center;border-radius:50px;color:#f8fbff;font-weight:555;font-size:13px;
+ background:#0b1c2fbc;-webkit-backdrop-filter:blur(19px);backdrop-filter:blur(19px);box-shadow:0 2px 6px #0412251c}
+#open3d{position:absolute;z-index:4;left:50%;top:12px;transform:translateX(-50%);white-space:nowrap;gap:7px;height:30px;padding:0 14px;font-size:12px;background:#f6fafdec;color:#122337}
+#open3d:hover{background:#fff}
+#open3d svg,#orbitFrame svg{height:16px;width:16px}
+#orbitFrame button{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;white-space:nowrap}
+#orbitFrame button:hover{background-color:#ffffff30}
+#orbitFrame button:disabled{opacity:.42}
+#orbitFrame .round{height:34px;width:34px;border-radius:50%}
+#assemblyModes{padding:3px;gap:1px}
+#assemblyModes button{padding:0 13px;height:30px;border-radius:30px}
+#assemblyModes [aria-pressed=true],#assemblyModes button[aria-pressed=true]:hover{color:#15263a;background:#f5f9fc}
+#reverse3d,#backToAll{height:34px;padding:0 13px 0 8px;gap:3px}
+#magnify3d{margin-left:auto}
+#separation{max-width:calc(100% - 88px);gap:10px;padding-right:15px}
+#separation input{width:clamp(72px,21vw,240px);min-width:40px;height:3px;margin:0;accent-color:#ffd057;cursor:pointer;touch-action:none}
+#percent{font-variant-numeric:tabular-nums;min-width:36px;text-align:right;font-size:12px}
+#feedback{position:absolute;z-index:5;pointer-events:none;left:50%;top:53%;transform:translate(-50%,-50%);padding:10px 14px;text-align:center;max-width:90%;white-space:nowrap}
+#orbitFrame.loading button:not(#reverse3d){pointer-events:none;opacity:.5}
+#orbitFrame:not(.loading) #feedback:empty{display:none}
+@media(min-width:950px){
+ #orbitControls,#orbitBottom{inset-inline:21px}
+ #orbitControls{top:20px}#orbitBottom{bottom:20px}
+ #assemblyModes{position:absolute;left:50%;transform:translateX(-50%)}
+ #assemblyModes button{height:34px;padding:0 16px}
+ #orbitFrame .round{width:39px;height:39px}#reverse3d,#backToAll{height:39px}
+}
+@media(max-width:520px){
+ #open3d{height:23px;top:8px;font-size:10px;padding:0 9px;gap:4px}
+ #open3d svg,#orbitFrame svg{width:13px;height:13px}
+ #orbitFrame{aspect-ratio:1.45}
+ #orbitControls,#orbitBottom{inset-inline:7px;gap:4px}
+ #orbitControls{top:7px}#orbitBottom{bottom:7px}
+ #assemblyModes button{padding:0 9px;height:24px}
+ #assemblyModes{padding:2px}
+ #orbitFrame .round{height:28px;width:28px}
+ #reverse3d,#backToAll{gap:1px;height:28px;padding:0 8px 0 4px}
+ #assemblyModes,#reverse3d,#orbitBottom>*,#feedback{font-size:11px}
+ #separation{gap:5px;padding-right:10px}
+ #percent{font-size:11px;min-width:33px}
+ #separation input{width:25vw}
+}
+@media(max-width:350px){#assemblyModes button{padding-inline:6px}#assemblyModes,#reverse3d{font-size:10px}}
+
+#partPick{margin-right:auto;flex-shrink:0}
+#orbitFrame[data-mode=parts] #partPick,#orbitFrame:not([data-selected=""]) #partPick{margin-left:auto}
+#orbitFrame[data-mode=parts] #magnify3d,#orbitFrame:not([data-selected=""]) #magnify3d{margin-left:0}
+#partPick label{position:relative;height:34px;padding:0 12px;display:flex;align-items:center;gap:7px;letter-spacing:-.01em;white-space:nowrap;cursor:pointer}
+#orbitFrame:not([data-selected=""]) #partPick label{padding:0 3px}
+#orbitFrame:not([data-selected=""]) #partPick label svg:first-child{display:none}
+#partPick label svg:last-of-type{width:12px}
+#partPick label:focus-within{outline:2px solid #d6e8fe;outline-offset:1px;border-radius:20px}
+#partPick label:hover{background:#ffffff18;border-radius:50px}
+#groupSelect{appearance:none;position:absolute;inset:0;width:100%;height:100%;opacity:0;font:inherit;cursor:pointer}
+#partCount{font-variant-numeric:tabular-nums}
+#orbitFrame.loading #orbitBottom,#orbitFrame.failed #orbitBottom,#orbitFrame.failed #startOver,#orbitFrame.failed #assemblyModes{visibility:hidden}
+#orbitFrame.loading #pocketModel{pointer-events:none}
+#feedback:empty{display:none}
+#pocketModel:focus:not(:focus-visible){outline:none}
+@media(min-width:950px){#partPick label{height:39px}}
+@media(max-width:610px){
+ #orbitFrame[data-mode=parts][data-selected=""] #partCount{display:none}
+ #separation{max-width:calc(100% - 142px);padding-right:7px}
+ #separation input{flex:1;min-width:30px}
+}
+@media(max-width:520px){
+ #partPick label{height:28px;padding:0 9px;gap:5px}
+ #orbitFrame:not([data-selected=""]) #partPick label{padding:0}
+ #groupSelect{font-size:16px}
+}
+@media(max-width:330px){
+ #orbitFrame[data-mode=parts][data-selected=""] #partPick label{padding-inline:6px;gap:1px}
+ #orbitFrame:not([data-selected=""]) #partPick label svg{display:none}
+ #separation{max-width:calc(100% - 117px)}
+ #partCount{font-size:10px}
+ #backToAll{padding-right:6px}
+}
+@media(max-width:700px) and (orientation:portrait){
+ body:has(header) #orbitFrame{aspect-ratio:1 / 1.06}
+ body:has(header) #orbitControls{top:12px}
+ body:has(header) #orbitBottom{bottom:12px}
+ body:has(header) #reel button{width:clamp(94px,27vw,140px)}
+ body:has(header) #bar{min-height:72px}
+ body:has(header) #open3d{height:27px;font-size:11.5px}
+ body:has(header) .tag{font-size:11px;padding:8px 11px}
+ body:has(header) #handle{top:26%}
+}

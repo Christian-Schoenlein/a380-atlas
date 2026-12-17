@@ -1,0 +1,180 @@
+# A380 Flight development
+
+[Hosting and controls](../../docs/Flight.md) · [Light edition](../../docs/Light.md) · [Source register](../../SOURCES.md)
+
+Run the commands below from the repository root. The web edition ships as static files. It uses the geometry and lighting from the Light edition, a separate resolution budget for the airborne sequence and a progressive loader for the detailed inspector. Previous editions remain separate.
+
+## Make another release
+
+Use Node 26 and the dependencies pinned in `viewer/bun.lock`. Run `bun install --frozen-lockfile` in `viewer` if needed. The content build also needs the local Light deliverable in `output/A380 Light` and the generated asset cache in `build/skyway`. The multi-gigabyte inputs are outside Git. Keep these alongside the repository. If you only need to host the existing version, use the ZIP directly.
+
+```sh
+node viewer/skyway/package.mjs build/flight-next
+.venv/bin/python scripts/skyway/export.py build/flight-next --media --zip build/flight-next.zip
+```
+
+Choose fresh output names on each run. Packaging copies the approved assets, uses independent files, verifies required content, compiles the browser code without test hooks, checks for private build paths and writes a sorted SHA-256 manifest beside the site. The Python step verifies the complete tree, decodes the stills for comparison, then checks every ZIP entry against the manifest. Omit `--media` for the transport-only check with stock Python. The archive opens directly at `index.html`.
+
+For code changes, `TEST=1 node viewer/skyway/build.mjs` rebuilds the working copy from the cache. That copy includes working links and test hooks. Only deploy the result of `package.mjs`. The release manifest and verification logs belong outside the site.
+
+## Where the content comes from
+
+- [assets.mjs](assets.mjs) lists each directory and file brought over from the Light edition. The compressor in [press.mjs](press.mjs) rewrites the picture links in both viewer catalogues. [prints.py](../../scripts/skyway/prints.py) and [dense.py](../../scripts/skyway/dense.py) prepare the verified print and binary replacements under `press/`.
+- [flight/director.js](flight/director.js) choreographs the 52.19-second sequence. [separation.js](flight/separation.js) releases each assembly with a short impulse and a single settle. The engines ride with their pylons until their own release. The manual control keeps its original travel. The approach matches the position and velocity of the engine orbit so the camera stays in motion at the join. [passage.js](flight/passage.js) arcs around the spinning fan and exposed core, then banks around the nose into the cockpit as the airframe closes. [itinerary.js](flight/itinerary.js) maps playback to the original camera path and sets cut and buffer times for the nine close-ups. The camera accelerates into the cockpit. [dissolve.js](flight/dissolve.js) uses the movement of the lens to blur just the fast passes and keeps inspection frames sharp. [player.js](flight/player.js) and [pacing.js](flight/pacing.js) adjust camera speed to the connection while retaining the sky and rotor clocks. [aircraft.py](../../scripts/skyway/aircraft.py) makes the compact aircraft, [air-worker.js](flight/air-worker.js) expands each mesh and the flight shaders draw illumination, markings, glass, vapour and the moving section. The [close-ups](details/README.md) and [cabin decks](../../scripts/skyway_decks/bake.sh) are separate 3D assets.
+- [navigation.js](navigation.js) manages hash routes, the menu and history. [app.js](app.js) disposes inactive panels and coordinates the flight, inspection, drawing and media views. A focused model page lives in a same-origin frame. Its [bridge](inspector/bridge.js) sends navigation and caption changes back to the parent. [inspector/build.mjs](inspector/build.mjs) adapts the offline viewer source during bundling.
+- [Model streaming](stream/README.md) and [lighting transfer](transfer/README.md) describe the source buffers and tests. The release uses both `compact/Atlas/stream` and `transfer/Atlas/transfer`. The `dawn` data covers visibility, illumination and the assets needed in motion. [studies.py](../../scripts/skyway/studies.py) produces the silhouette previews under `line`. These take the camera's place only during detailed view loading.
+- [Cutaway](../../scripts/skyway_plate.py), [section data](../../scripts/skyway_sections.py) and [cinema](../../scripts/skyway_cinema/build.py) extract the remaining material. The [gallery](cinema/index.js) is also reachable if the browser cannot create a WebGL 2 context. The hero itself is WebGL, including the moving aircraft.
+- The [seat ID pass](../../scripts/skyway/seat_pass.py) and [contour converter](../../scripts/skyway/seat_paths.py) make the selection shapes for the shaded section views. Keep them separate from the exact slice geometry used by measurement and export.
+- [Passenger screens](inflight/References.md) use the actual monitor geometry for taps, keep cabin audio and video in a single media element, and redraw the selected view on the original glass when closed. [Catalogue](inflight/catalogue.js) draws the selected list on each seat monitor. Only screens in use retain a still, with a limit of ten live textures. The seat menu also works via Tools when the passenger is looking away. The compact [camera feeds](inflight/feeds/README.md) render from live geometry. The separate flight short in the media library comes from a clean capture of Explore.
+
+## Compare opening animations
+
+Open `takes.html` to see the original separation and ten takes from the active model. The two comparison panes share a renderer, camera clock and aircraft. They draw into separate regions of the canvas. Drag on the picture or use the timeline to stop at the same instant in each take. Select a pane before replacing its take. Use 1 through 9 and 0 for takes 1 through 10, C for Compare, R to replay and Space to play or pause.
+
+- Flight 7 defaults to **10 · Zero G** in the live tour, picker and film captures. **Use** saves a preference in `a380.opening` on this origin. Original is stored as `0`. Choosing **Use 10** clears the override. A shared `?take=0#tour` plays Original on that page only. The player reads the choice once when starting a tour.
+- Send `takes.html?take=3&with=4&focus=1` to compare Butterfly with Engine drop and select the second pane. `mode=film` forces the 60 fps H.264 fallback. These files are loaded only when the live picker cannot run or film mode was explicitly requested.
+- [choices.js](flight/choices.js) keeps the stable IDs and 4.2 second viewing interval. [variations.js](flight/variations.js) moves each part around a local pivot and applies the parent joints to it. All variants meet at the same position and orientation for the engine close-up. The free assembly slider continues to use its original linear path.
+
+Run the following from the repository root with a populated asset cache. The test site must contain the updated compact decks. Use new destinations when recapturing. Keep the 11 verified MP4s together in `build/skyway/takes/` for the release, without debug files.
+
+```sh
+(
+export FOLDER=build/flight-test
+TEST=1 node viewer/skyway/build.mjs
+node viewer/skyway/takes/paths.mjs
+OUT=takes-tour node viewer/skyway/takes/tour.mjs
+OUT=takes-desk SIZE=1350x840 node viewer/skyway/takes/check.mjs
+OUT=takes-mobile WEBKIT=1 MOBILE=1 SIZE=390x844 DPR=2 node viewer/skyway/takes/check.mjs
+OUT=takes-recovery SIZE=1350x840 node viewer/skyway/takes/recovery.mjs
+OUT=takes-repeat WEBKIT=1 MOBILE=1 SIZE=390x844 DPR=2 node viewer/skyway/takes/repeat.mjs
+OUT=takes-storage NO_STORAGE=1 QUICK=1 SIZE=320x568 MOBILE=1 node viewer/skyway/takes/check.mjs
+RUSHES=1 node viewer/skyway/build.mjs
+DEST=build/takes-new OUT=takes-record SIZE=1920x1080 node viewer/skyway/takes/record.mjs
+)
+```
+
+For a packaged release, point `FOLDER` at that release and run `takes/check.mjs` with `RELEASE=1`. Repeat with `MODE=film` to test seeking and comparisons in the fallback.
+
+## Rebuild the entrance
+
+The [landing correction](inspector/landing/README.md) keeps the cockpit threshold and upper stair in place. Flight 6 recesses the magazine cabinet and widens both upper turns. The live model, compact decks, stills, panoramas and the cabin walk share the same dimensions. The measurements describe the reconstruction. [landing.py](../../scripts/skyway/landing.py) applies the changes in Blender memory and leaves the master untouched.
+
+Keep the earlier lower landing assets in `build/skyway/landing/`, including the walk reels and `site/` tree. Use a fresh `build/skyway/landing-6/` directory on the render machine. Provide the original Atlas master and original `build/walk_path.json`. Partial rendering jobs can resume.
+
+```sh
+PANO=Saloon,Stairs,Welcome SAMPLES=56 OUT=build/skyway/landing-6/spheres scripts/blender 'output/A380 Atlas/A380.blend' -P scripts/skyway/landing.py
+WIDTH=1920 SHOTS=41/2,01/17,01/19,01/20,03/2,03/3,03/5,04/2,04/3,04/4,05/1,05/2,05/7,27/12,27/14,27/25,41/4,41/6,41/7 scripts/blender 'output/A380 Atlas/A380.blend' -P scripts/skyway/landing.py
+WIDTH=3840 SHOTS=01/21,03/1,03/4,04/1,05/3,41/1,41/3 scripts/blender 'output/A380 Atlas/A380.blend' -P scripts/skyway/landing.py
+FRAMES=1-288 OUT=build/skyway/landing-6/walk scripts/blender 'output/A380 Atlas/A380.blend' -P scripts/skyway/landing.py
+```
+
+Bring back the spheres, raw stills and walk frames to the same directories. The media step verifies all 2,301 timestamps and reuses the compressed pictures after frame 288. Draw the loading previews with the test build. Set `FOLDER` to an isolated, complete test site if you are working outside the main cache.
+
+```sh
+.venv/bin/python -B scripts/skyway/landing_media.py panorama gallery walk
+.venv/bin/python -B scripts/skyway/entertainment.py --walk
+.venv/bin/python -B scripts/skyway_decks/build.py --landing
+TEST=1 node viewer/skyway/build.mjs
+OUT=upper-lines DEST=build/skyway/landing-6/lines LIST=01-17,01-19,01-20,01-21,03-01,03-02,03-03,03-04,03-05,04-01,04-02,04-03,04-04,05-01,05-02,05-03,05-07,27-12,27-14,27-25,41-01,41-02,41-03,41-04,41-06,41-07 node viewer/skyway/bake-lines.mjs
+OUT=upper-eye DEST=build/skyway/landing-6/lines EYES=1 LIST=walk-0 node viewer/skyway/bake-lines.mjs
+.venv/bin/python -B scripts/skyway/studies.py --base build/skyway/landing-6/lines --output build/skyway/landing-6/site/line --jobs 3
+.venv/bin/python -B scripts/skyway/studies.py --base build/skyway/landing-6/lines --output build/skyway/landing-6/site/line/through --boarding --jobs 1
+```
+
+The packager applies `build/skyway/landing/site` first and `build/skyway/landing-6/site` second. This preserves the lower doorway views, uses the revised 26 photographs and replaces the three compact deck assets. The development cache still links to the original Light media. Use a packaged release for comparisons.
+
+The deck step reads the compact meshes in `build/pocket` and finds their original vertices in the GLB. To compute lighting separately, run the deck step with `--landing --geometry-only`, copy `qa/skyway/landing-6/decks/rays.in` to the render host and run `bash scripts/skyway_decks/bake.sh qa/skyway/landing-6/decks` there. Bring the resulting `probes.raw` back to that directory, verify both transfers by checksum and repeat the deck step with `--landing --import-probes`.
+
+## Rebuild the cabin walk
+
+The web edition keeps detailed seat and cabinet meshes throughout a walk. A spherical visibility pass omits hidden groups of 32 triangles. It leaves the original geometry intact for picking. The forward entrance uses a fitted return between the cockpit floor and the main-deck lining. The dimensions come from the fuselage section. This detail belongs to the web edition.
+
+The two surveys have distinct jobs. The guided tour downloads a compact set of meshes. For free movement the renderer loads normal geometry, then applies an optional table of visible surfaces in 1 m by 90 cm cells on each deck. Unmeasured eyes, open washrooms and missing tables retain the full draws. Rebuild both surveys if the layout, mesh order, seat assignment or walk route changes.
+
+On the Vulkan render host use the same Web catalogue and compressed geometry as the site. [freewalk.py](../../scripts/skyway/freewalk.py) needs the project Vulkan headers, glslangValidator and a device with ray queries. The sample and complete passes write to `build/skyway/tmp/freewalk`. Keep `freewalk.bin` from the complete pass for the site's `build/skyway/dawn` directory. A sample covers only a few cells.
+
+```sh
+scripts/rt/run-local python -u scripts/skyway/freewalk.py --geometry --test --side 512 --passes 3
+scripts/rt/run-local python -u scripts/skyway/freewalk.py --side 1536 --passes 24 --duty .42
+```
+
+In the browser build workspace start with a populated asset cache. Use a fresh directory for the candidate tour. The roster and raster surveys use the same device, poses and source mesh numbers as the renderer. The four protected levels retain thin trim and window details identified in the full-draw comparisons.
+
+```sh
+TEST=1 node viewer/skyway/build.mjs
+OUT=walk-selections STRIDE=8 SIZE=1280x812 node viewer/skyway/walk-roster.mjs
+OUT=walk-all-around SPHERE=1 WIDTH=760 HEIGHT=760 FRAME=32 MARGIN=3 STEP=5 TRI=32 SIZE=1280x812 node viewer/skyway/bake-walk.mjs
+OUT=walk-forward WIDTH=1280 HEIGHT=1520 FRAME=30 MARGIN=2 STEP=3 TRI=32 SIZE=1280x812 node viewer/skyway/bake-walk.mjs
+node viewer/skyway/walk-index.mjs qa/skyway/walk-selections/walk.json
+.venv/bin/python -B scripts/skyway/corridor.py --usage qa/skyway/walk-selections/walk.json --survey qa/skyway/walk-all-around/walk.bin --survey qa/skyway/walk-forward/walk.bin --dest build/skyway/tmp/walk-candidate --jobs 4 --guard 3 --protect '1305h 28h 253h 39l'
+```
+
+Keep the previous `dawn/corridor` outside `dawn` while checking the new directory in its place. [floor-test.mjs](floor-test.mjs) compares the same live camera before and after each refresh, then compares it to a full draw without visibility filtering. Change the side, direction and lighting as needed. Set `NOFLOOR=missing` or `NOFLOOR=corrupt` to test the fallback. The entry tests cover keyboard, saved room links, touch and low-data mode.
+
+```sh
+OUT=check-main SIZE=1280x812 ANGLES=3 VERIFY=2500 node viewer/skyway/floor-test.mjs
+OUT=check-upper SIZE=1280x812 ANGLES=3 UP=1 END=11.2 VERIFY=2500 node viewer/skyway/floor-test.mjs
+OUT=check-night SIZE=1280x812 ANGLES=3 SKY=27-01 VERIFY=2500 node viewer/skyway/floor-test.mjs
+OUT=check-tour SIZE=900x584 ANGLES=3 STEP=10 node viewer/skyway/corridor-test.mjs
+OUT=check-exit CHECK=1 INPUT=keyboard node viewer/skyway/corridor-exit.mjs
+OUT=check-rooms node viewer/skyway/inspector/first-step-test.mjs
+OUT=check-saver STALL=240 SAVER=1 VIEWS=01-25,01-35 node viewer/skyway/inspector/first-step-test.mjs
+OUT=check-reflections SIZE=1912x1148 node viewer/skyway/gloss-continuity-test.mjs
+OUT=check-relight SIZE=1350x840 node viewer/skyway/relight-test.mjs
+OUT=check-relight-late LATE=1 SIZE=1200x720 node viewer/skyway/relight-test.mjs
+OUT=check-relight-pages SEATED=1 SIZE=1200x720 node viewer/skyway/pages-test.mjs
+OUT=check-relight-touch SIZE=390x844 MOBILE=1 WEBKIT=1 DPR=2 node viewer/skyway/relight-test.mjs
+OUT=check-touch SIZE=390x844 WEBKIT=1 MOBILE=1 DPR=2 VIEWS=01-25,01-35 node viewer/skyway/inspector/first-step-test.mjs
+```
+
+## Rebuild passenger media
+
+The generated music, short films and posters live under `build/skyway/entertainment`. With a populated asset cache, run these steps only to regenerate the collection. Use a fresh capture directory or move the existing clean capture first. The rendering and encoding scripts require FFmpeg, the project Python environment and a working GPU browser.
+
+```sh
+capture_dir=build/skyway-capture
+mkdir "$capture_dir"
+ln -s "$PWD/build/skyway/Atlas" "$capture_dir/Atlas"
+cp -R build/skyway/air build/skyway/details build/skyway/decks "$capture_dir/"
+cp build/skyway/landing-6/site/decks/* "$capture_dir/decks/"
+FOLDER="$capture_dir" TEST=1 node viewer/skyway/build.mjs
+FOLDER="$capture_dir" CLEAN=1 SIZE=1600x900 PRE=0 POST=0 FPS=30 WIDTH=1280 CRF=15 OUT=review-7/seat-movie node viewer/skyway/capture.mjs
+.venv/bin/python -B viewer/skyway/inflight/music/render.py
+.venv/bin/python -B viewer/skyway/inflight/music/audit.py
+.venv/bin/python -B scripts/skyway/entertainment.py
+node viewer/skyway/inflight/posters.mjs
+```
+
+When only the opening flight has changed, make the clean capture, then use `.venv/bin/python -B scripts/skyway/entertainment.py --flight` to replace the film on the cabin displays. The website itself runs the sequence in WebGL.
+
+## Verify the result
+
+The local tests use Playwright request interception. No listener or hosted page is required. Install Playwright's matching Chromium and WebKit builds. The output directories below are relative to `qa/skyway`.
+
+```sh
+FOLDER=build/flight-next node viewer/skyway/flight/timing-test.mjs
+node viewer/skyway/flight/pacing-test.mjs
+FOLDER=build/flight-next OUT=desktop-links node viewer/skyway/published.mjs
+FOLDER=build/flight-next OUT=phone-links WEBKIT=1 MOBILE=1 SIZE=390x844 node viewer/skyway/published.mjs
+FOLDER=build/flight-next OUT=recovery node viewer/skyway/resilience.mjs
+FOLDER=build/flight-next OUT=no-js NOSCRIPT=1 node viewer/skyway/resilience.mjs
+FOLDER=build/flight-next OUT=seatback RELEASE=1 ALL=1 SIZE=1440x880 node viewer/skyway/inflight/test.mjs
+FOLDER=build/flight-next OUT=seat-menus RELEASE=1 SIZE=1536x944 node viewer/skyway/inflight/catalogue-test.mjs
+FOLDER=build/flight-next OUT=walk-entry node viewer/skyway/inspector/entry-release.mjs
+FOLDER=build/flight-next OUT=directory node viewer/skyway/directory-test.mjs
+```
+
+In the debug build only, `FULL=1 OUT=glass node viewer/skyway/inflight/occlusion-test.mjs` visits 509 upright seats and 86 beds. It checks access through Tools and compares targets against the full geometry at visible displays. Without `FULL` the test checks a smaller set of seats, oblique clicks and independent screens. The full run also assigns a different still to every seat, visits a distant cabin and checks the first display again. Run that check by itself with `LIST=sit/10A/25-01 CAPACITY=1`.
+
+For the deployed checks set `REMOTE` to the directory URL ending in a slash. The journey uses public controls and waits for each rendered view. Set `ONLY=landing` to visit Library → Panoramas → Main door, enter the cabin walk, return to the panorama, then open the forward stairs. The extra history test checks Back, Forward, replay and reduced motion. The performance test measures browser frame callbacks, the playhead time through the bank, initial load and any buffering. The pacing test replays measured request schedules at 30, 60 and 120 Hz. Use an otherwise idle machine for timing runs.
+
+```sh
+export REMOTE=https://example.org/flight/
+python3 scripts/skyway/delivery.py build/flight-next "$REMOTE"
+OUT=desktop RELEASE=1 RECORD=1 REALTIME=1 node viewer/skyway/journey.mjs
+OUT=phone RELEASE=1 RECORD=1 MOBILE=1 WEBKIT=1 SIZE=390x844 node viewer/skyway/journey.mjs
+OUT=history ONLY=history node viewer/skyway/resilience.mjs
+OUT=slow MOBILE=1 SIZE=440x796 DPR=3 CPU=4 RATE=5 RTT=100 THINK=480 node viewer/skyway/performance.mjs
+```
+
+The last command applies Chromium's 4× CPU throttle, 5 Mbps download and 100 ms latency. It does not emulate a phone GPU. [device-meter.mjs](device-meter.mjs) can prepare a temporary timing page in a separate QA copy for Safari. [capture.mjs](capture.mjs) steps through the live scene at a fixed frame interval to generate review films. Use the timing data to assess speed, since the capture step can take longer than playback.

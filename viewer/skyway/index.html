@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#08121f">
+  <title>A380 · In flight</title>
+  <meta name="description" content="Open an Airbus A380 in flight. Separate its assemblies, step into the cockpit and take a seat on either deck in an interactive 3D model.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="A380 · In flight">
+  <meta property="og:description" content="From the clouds to the flight deck. Explore the A380 in 3D.">
+  <meta property="og:image" content="share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="touch.png">
+  <link rel="stylesheet" href="ui.css">
+  <script>
+    // The full aircraft is streamed progressively. Start the visible surfaces
+    // while Three.js parses, and skip this fetch for direct links elsewhere.
+    if(!location.hash||/^#(home|tour|flight|cutaway|assembly)$/.test(location.hash)){
+      window.flightStart=fetch('air/cruise.jet?flight=2',{priority:'low'}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
+    }
+  </script>
+  <!-- initial modules -->
+  <script type="module" id="start" src="app.js"></script>
+  <script>
+    // The browser can fail before the application gets to run. Keep both
+    // a reload and the independent illustrated edition available then.
+    document.getElementById('start').addEventListener('error',()=>{
+      function offline(){
+        const get=id=>document.getElementById(id)
+        document.body.removeAttribute('data-boot')
+        get('world').hidden=true
+        get('failure').textContent='This view didn’t load'
+        get('reason').textContent=location.protocol==='file:'?
+          'Open this web edition from an HTTP or HTTPS address.':'Check your connection or open the illustrated atlas.'
+        get('noGpu').textContent='Open atlas'
+        get('noGpu').onclick=()=>location.assign('pdf/A380 Atlas.pdf')
+        get('retry').onclick=()=>location.reload()
+        get('notice').hidden=false
+        get('retry').focus({preventScroll:true})
+      }
+      if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',offline)
+      else offline()
+    })
+  </script>
+</head>
+<body data-view="home" data-boot>
+  <main id="experience">
+    <section id="world" aria-label="In flight">
+      <canvas id="flight" tabindex="-1" aria-label="Airbus A380 in flight"></canvas>
+      <div id="twilight"></div>
+      <div id="hero">
+        <h1>A380</h1>
+        <button class="white" id="explore" aria-label="Explore the A380">{{play}}<span>Explore</span></button>
+      </div>
+      <div id="landing">
+        <button class="round glass" id="cruise" aria-label="Pause flight" title="Pause flight">{{pause}}</button>
+        <button class="round glass" id="browse" aria-label="Menu" title="Menu" aria-haspopup="dialog">{{menu}}</button>
+      </div>
+      <section id="transport" aria-label="Introduction" hidden>
+        <div class="left controls">
+          <button class="round glass" id="stop" aria-label="Return home" title="Return home">{{back}}</button>
+        </div>
+        <div class="right controls">
+          <button class="glass pill" id="skip" title="Skip intro"><span>Skip</span>{{skip}}</button>
+        </div>
+        <div class="scrub glass">
+          <button class="round" id="play" aria-label="Pause" title="Pause">{{pause}}</button>
+          <input type="range" min="0" max="0" step=".01" value="0" id="time" aria-label="Intro position">
+          <output for="time" id="elapsed">0:00</output>
+        </div>
+      </section>
+      <section id="desk" aria-label="Flight controls" hidden>
+        <div id="pick" hidden><button class="glass pill" id="pickGo"></button></div>
+        <div id="dock">
+          <div class="level glass" id="slider" hidden>
+            <button class="round" id="cycle" aria-label="Play" title="Play">{{play}}</button>
+            <input id="separate" type="range" min="0" max="1000" value="1000" aria-label="Separate the aircraft">
+            <output id="percent" for="separate">100%</output>
+          </div>
+          <div class="actions">
+            <div class="glass" id="modes" role="group" aria-label="Aircraft view">
+              <button data-go="flight">Flight</button>
+              <button data-go="cutaway">Cutaway</button>
+              <button data-go="assembly">Assembly</button>
+            </div>
+            <button class="white pill" id="inside" aria-haspopup="dialog">Go inside{{next}}</button>
+          </div>
+        </div>
+      </section>
+    </section>
+    <div id="panels" hidden></div>
+    <nav id="controls" aria-label="Navigation" hidden>
+      <div class="left controls">
+        <button class="glass round" id="back" title="Back" aria-label="Back">{{back}}</button>
+      </div>
+      <div class="right controls">
+        <button class="glass round" id="reset" title="Reset view" aria-label="Reset view" hidden>{{reset}}</button>
+        <button class="glass round" id="wind" title="Pause flight" aria-label="Pause flight" hidden>{{pause}}</button>
+        <button class="glass round" id="menu" title="Menu" aria-label="Menu" aria-haspopup="dialog">{{menu}}</button>
+      </div>
+    </nav>
+    <div id="buffer" role="status" aria-label="Loading" hidden><span class="spinner"></span></div>
+    <div id="gate" role="status" aria-label="Loading the aircraft"><span class="spinner"></span></div>
+    <section id="notice" role="alert" hidden>
+      <div>
+        <h2 id="failure"></h2>
+        <p id="reason"></p>
+        <div class="choices">
+          <button id="retry" class="white pill">Try again</button>
+          <button id="noGpu" class="glass pill">Open gallery</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <dialog id="directory" aria-label="Explore the A380"></dialog>
+  <output id="snack" role="status" hidden></output>
+  <noscript><style>#experience{display:none}noscript{height:100%;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;text-align:center}</style>
+    <p>Enable JavaScript to fly the A380.</p><a class="white pill" style="line-height:44px;border-radius:22px" href="pdf/A380 Atlas.pdf">Open the illustrated atlas</a></noscript>
+</body>
+</html>

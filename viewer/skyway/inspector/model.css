@@ -1,0 +1,235 @@
+/* Compact camera controls for the embedded, full-resolution study. */
+:root{
+ --gold:#a8d7ff;--white:#f7faff;--paper:#c1d3e6;--shade:#08121f;--ice:#a8d7ff;--font:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,system-ui,sans-serif;
+ --frost:rgba(8,18,31,.79);--rim:1px solid #ffffff24;
+ --gutter:calc(18px + max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)));
+ --high:calc(16px + var(--cap));--low:calc(22px + var(--safe));--lift:cubic-bezier(.2,.8,.23,1)
+}
+body.sky{background:#08121f;font:500 14px/1.35 var(--font);letter-spacing:-.018em;
+ -webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body.sky header{display:none}
+body.sky #wash{background:linear-gradient(180deg,#07162715,transparent 16%,transparent 77%,#07162732)}
+body.sky.waiting :is(#stage,#navigation,.chrome){opacity:0}
+body.sky.reading :is(.chrome,#pin,#wash,#show){visibility:hidden!important}
+body.sky.waiting #status,body.sky #status{font-size:0;line-height:0;width:28px;height:28px;padding:0;
+ top:calc(50% - 14px);left:calc(50% - 14px);background:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+ transform:none;border-radius:50%;border:2px solid #ffffff34;border-color:#fff #ffffff39 #ffffff52 #ffffffaa;
+ box-shadow:0 2px 6px #0515242b;animation:rotate .88s linear infinite}
+body.sky.waiting #stage{transition:none}
+body.sky #stage{transition:opacity .28s var(--lift)}
+body.sky #loadtrack{height:2px;opacity:.72;background:none}
+body.sky #navigation{inset:auto var(--gutter) max(var(--low),4.6vh);pointer-events:none}
+body.sky #navigation .line{height:52px;display:flex;align-items:center;justify-content:center;gap:8px;
+ margin:0;padding:0;max-width:100%;animation:up .31s var(--lift)}
+body.sky :is(.clock,.commands,#grid,#film,.glass,#show,#conditions,#shafts,#assembly,#workshop,#legs,#rest,#walkMap,#walkTimeline,#stairs,#walkSeat,#walkHelp){
+ background:var(--frost);backdrop-filter:blur(22px) saturate(1.16);-webkit-backdrop-filter:blur(22px) saturate(1.16);
+ border:var(--rim);box-shadow:0 4px 20px #02102311,inset 0 1px #ffffff08;color:var(--white)
+}
+body.sky .line :is(.clock,.commands,#grid){display:flex;height:52px;align-items:center;border-radius:38px;pointer-events:auto}
+body.sky .clock{padding:3px;min-width:0;gap:0;flex:0 1 auto}
+body.sky .clock :is(#back,#next){display:grid;place-items:center;width:44px;height:44px;border:0;background:transparent}
+body.sky .clock :is(#back,#next) svg{width:17px}
+body.sky .wheel{min-width:0;border-radius:20px;gap:10px;height:44px;padding:0 12px;max-width:min(32vw,355px)}
+body.sky .wheel>svg{width:15px;height:15px;opacity:.82;transition:transform .28s var(--lift)}
+body.sky .wheel[aria-expanded=true]>svg{transform:rotate(180deg)}
+body.sky .wheel #caption{display:flex;gap:9px;min-width:0;flex-direction:row-reverse;text-shadow:none;
+ align-items:baseline;justify-content:center;pointer-events:none}
+body.sky .wheel #shot{font-size:14px;letter-spacing:-.018em;font-weight:560;line-height:1.28;min-width:0}
+body.sky #where,body.sky #ordinal{display:block;color:#becfe2;font-size:12px;line-height:1.26;letter-spacing:-.01em;flex:none}
+body.sky #ordinal::before,body.sky #chapter{display:none}
+body.sky .line :is(#grid,.commands){font-size:14px;font-weight:545;padding:0 20px;gap:8px}
+body.sky .line #grid{background:var(--white);color:#09192c}
+body.sky .line :is(#grid,.commands) svg{width:18px}
+body.sky .line #grid span,body.sky .commands span{display:inline}
+body.sky #film{border-radius:24px;padding:13px 10px 11px;pointer-events:auto;
+ display:block;position:relative;margin:0 auto 12px;width:min(100%,1260px);animation:up .25s var(--lift)}
+body.sky #strip{padding:0 6px;max-width:100%}
+body.sky #film .edge{pointer-events:auto}
+body.sky :is(#strip,.thumbGrid) .card{min-height:44px}
+body.sky :is(#strip,.thumbGrid) [aria-current=true] img{outline-color:var(--ice)}
+body.sky :is(#strip,.thumbGrid) [aria-current=true] span{color:var(--ice)}
+body.sky #show{bottom:var(--low);right:var(--gutter);width:44px;height:44px}
+body.sky :is(#palette,#panel){background:#0b1729f7;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+ border:var(--rim);box-shadow:0 24px 80px #01112452;color:var(--white)}
+body.sky dialog::backdrop{background:#03112461;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+body.sky :is(#palette,#panel)[open]{animation:up .25s var(--lift)}
+body.sky #palette{border-radius:26px;padding:12px 16px 16px;
+ width:min(calc(100vw - 32px),560px);margin:auto;height:max-content;min-height:0;max-height:calc(100dvh - var(--cap) - var(--safe) - 48px);
+ overflow:auto;scrollbar-width:thin}
+#palette .toolHeader{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#palette h2,body.sky #heading{font-size:20px;font-weight:570;letter-spacing:-.03em}
+#palette h2{padding-left:6px}
+#palette .toolHeader button,#panel #dismiss{width:44px;height:44px}
+#optionGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;overflow:visible}
+#palette #modes{display:contents;position:static;transform:none;padding:0}
+#palette #optionGrid :is(button,a){
+ display:flex;flex-direction:column;justify-content:center;align-items:center;
+ min-height:76px;width:auto;height:auto;gap:7px;background:#ffffff0b;
+ border-radius:14px;white-space:normal;text-align:center;padding:11px 3px;color:var(--white);
+ font-size:13px;letter-spacing:-.014em;font-weight:500;line-height:1.24;box-shadow:none
+}
+#palette #optionGrid span{display:block}
+#palette #optionGrid svg{display:block;width:21px;height:21px;stroke-width:1.66;color:#bedfff}
+#palette #optionGrid [aria-pressed=true]{color:#08121f;background:var(--white)}
+#palette #optionGrid [aria-pressed=true] svg{color:#08121f}
+#palette #find kbd{display:none}
+body.sky #palette .toolHeader{flex:none}
+body.sky #optionGrid{flex:none}
+body.sky #optionGrid button:disabled{opacity:.55}
+body.sky.pointer :is(a,button):focus-visible{outline:none}
+body.sky .glass{border-radius:21px;padding:16px;left:var(--gutter);top:calc(var(--high) + 60px);text-shadow:none}
+body.sky .glass :is(h2,#partName){font-size:17px;line-height:1.22;font-weight:565;letter-spacing:-.025em}
+body.sky .glass small{font-size:12px;color:#c5d5e9}
+body.sky .glass .close{top:6px;right:6px}
+body.sky #part :is(button:not(.icon),#goSeat){min-height:40px;height:auto}
+body.sky #part #sit{color:var(--ice)}
+body.sky #part .inline{flex-wrap:wrap;gap:5px}
+body.sky #partName{max-width:calc(100% - 28px)}
+body.sky #tape{right:var(--gutter);left:auto}
+body.sky #conditions,body.sky.walking #conditions,body.sky :is(#assembly,#workshop,#shafts,#legs){
+ top:var(--high);height:44px;left:50%;right:auto;transform:translateX(-50%);border-radius:24px;min-height:44px;max-width:calc(100% - var(--gutter)*2 - 112px)
+}
+body.sky #rest{right:var(--gutter);top:calc(var(--high) + 60px);min-height:44px}
+body.sky :is(#rest,#conditions,#rotate,#splitPlay,#accessPlay,#legPlay) svg{color:var(--ice)}
+body.sky #rest[aria-pressed=true],body.sky #speeds button[aria-pressed=true]{background:var(--white);color:#08121f}
+body.sky #rest[aria-pressed=true] svg{color:inherit}
+body.sky :is(#rotate,#splitPlay,#accessPlay,#legPlay){min-width:40px;min-height:40px}
+body.sky :is(#legPosition,#splitRange,#accessRange){min-width:64px;height:35px;max-width:35vw}
+body.sky #section .inline{flex-wrap:nowrap}
+body.sky.walking #wash{background:linear-gradient(0deg,#020a16aa,transparent 285px)}
+body.sky #leaveWalk{right:calc(var(--gutter) + 52px);height:44px;width:44px;top:var(--high)}
+body.sky #walkHelp{top:calc(var(--high) + 58px);border-radius:26px}
+body.sky #walkingPlace{font-size:21px;letter-spacing:-.035em;font-weight:555}
+body.sky #walkingDeck{font-size:12px}
+body.sky #walkTools button{min-height:40px}
+body.sky #walkPad{background-color:#07172785}
+body.sky #motion{max-height:calc(100dvh - var(--cap) - var(--safe) - 310px);overflow:auto}
+body.sky #navigation .commands:active,body.sky #navigation #grid:active{transform:scale(.97)}
+@keyframes rotate{to{transform:rotate(360deg)}}
+@keyframes up{from{transform:translateY(9px);opacity:0}to{transform:translateY(0);opacity:1}}
+@media(hover:hover){
+ body.sky #navigation :is(.icon,.wheel):hover{background-color:#ffffff12}
+ body.sky #navigation .commands:hover{background:#142f4cf0}
+ body.sky #navigation #grid:hover{background:white}
+ body.sky #palette #optionGrid :is(button,a):not([aria-pressed=true]):hover{background-color:#ffffff1a}
+}
+@media(max-width:735px),(max-height:515px){
+ body.sky #navigation .line{height:48px;gap:7px}
+ body.sky .line :is(#grid,.commands){justify-content:center;flex:none;width:48px;height:48px;padding:0}
+ body.sky .line #grid span,body.sky .line .commands span,body.sky #ordinal{display:none}
+ body.sky .line :is(#grid,.commands) svg{width:20px;height:20px}
+ body.sky #navigation{bottom:var(--low)}
+ body.sky .wheel{max-width:calc(100vw - var(--gutter)*2 - 205px);gap:5px;padding:0 5px}
+ body.sky .wheel #shot{font-size:13px;line-height:1.16;white-space:normal;text-align:center;text-wrap:balance}
+ body.sky .line .clock{height:48px;padding:1px}
+ body.sky #motion{max-height:min(39vh,calc(100dvh - var(--cap) - var(--safe) - 256px))}
+ body.sky #film{max-width:100%;padding:11px 6px 9px;margin-bottom:9px;border-radius:18px}
+ body.sky .glass{top:calc(var(--high) + 55px);max-width:calc(100vw - var(--gutter)*2)}
+ body.sky #part{width:min(354px,100% - 2*var(--gutter))}
+ body.sky #part button:not(.icon){min-height:38px;font-size:12px}
+ body.sky #part .inline{justify-content:flex-start}
+ body.sky #tape{width:min(300px,100% - 2*var(--gutter))}
+}
+@media(max-width:560px){
+ body.sky :is(#assembly,#workshop,#legs,#shafts){
+  top:calc(var(--high) + 54px);max-width:calc(100% - var(--gutter)*2)
+ }
+ body.sky :is(#assembly,#workshop) :is(#splitFilter,#accessChoice){max-width:140px}
+ body.sky :is(#assembly,#workshop) :is(#splitRange,#accessRange){width:min(23vw,95px)}
+ body.sky #legPosition{width:min(30vw,130px)}
+ body.sky #rest{left:50%;right:auto;transform:translateX(-50%);top:auto;bottom:calc(var(--low) + 66px)}
+ body.sky :is(#part,#tape,#section){padding:14px}
+ body.sky #walkTools{width:calc(100vw - var(--gutter)*2)}
+ body.sky #walkLabel{max-width:calc(100vw - 196px)}
+ body.sky #walkingPlace{font-size:18px}
+ body.sky #walkTools button{min-height:35px}
+ body.sky #walkHelp{padding:8px 11px;font-size:11px}
+ body.sky #palette{padding:8px 12px 12px}
+ #optionGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #palette #optionGrid :is(button,a){min-height:65px;font-size:12px;gap:5px}
+ body.sky #palette .toolHeader{margin-bottom:4px}
+}
+@media(max-height:515px){
+ body.sky #navigation{bottom:calc(9px + var(--safe)*.7)}
+ body.sky #film{padding:8px}
+ body.sky #film img{max-height:48px}
+ body.sky #motion{max-height:calc(100dvh - var(--cap) - var(--safe) - 152px);max-width:280px}
+ body.sky.moving #film{display:none}
+ body.sky #walkHelp{display:none}
+ body.sky #palette{margin-block:auto;max-height:calc(100dvh - var(--cap) - var(--safe) - 16px);padding:4px 11px 11px}
+ body.sky #palette .toolHeader{margin-bottom:3px}
+ #palette #optionGrid :is(button,a){gap:4px;min-height:55px;padding:7px 5px}
+ #palette #optionGrid svg{width:18px;height:18px}
+}
+@media(max-width:377px){
+ :root{--gutter:calc(11px + max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)))}
+ body.sky .line :is(#grid,.commands){width:44px;height:44px}
+ body.sky .wheel{padding:0 3px;max-width:calc(100vw - var(--gutter)*2 - 194px)}
+ body.sky .wheel #shot{font-size:12.5px}
+ body.sky #part .inline svg{display:none}
+ body.sky .wheel>svg{display:none}
+ body.sky :is(#conditions,#legs){gap:4px}
+ body.sky .glass small{max-width:calc(100% - 40px)}
+}
+
+/* The shared Back button already exits a direct walk. When entered from
+   Tools, retain the separate close button that returns to the same camera. */
+body.sky.walkEntry.walking:not(.clean) #leaveWalk{display:none}
+body.sky.refocusing:not(.waiting) #stage{opacity:.18;transition:opacity .21s .135s}
+/* Let the old frame fade while its replacement loads. Once the draft
+   replaces it on the canvas, only the registered drawing should show. */
+body.sky.refocusing:has(#aircraft[data-stream="preview"]) #stage{opacity:0;transition:none}
+body.sky.refocusing.tracing:has(#aircraft[data-stream="preview"]) #study{transition:none}
+body.sky.refocusing #walker{opacity:0;pointer-events:none}
+body.sky #walker{transition:opacity .26s var(--lift)}
+@media(prefers-reduced-motion:reduce){
+ body.sky #stage,body.sky #walker{transition:none!important}
+}
+
+/* The projection is the same one used by the live camera. The two masks
+   feather the film gate on tall screens and carry a gentle travelling glint. */
+body.sky #study{
+ position:fixed;inset:0;pointer-events:none;z-index:2;isolation:isolate;overflow:hidden;
+ background:radial-gradient(ellipse at 42% 42%,#102238,#07111e 95%);
+ opacity:0;visibility:hidden;transition:opacity .32s ease,visibility 0s .33s
+}
+body.sky #study>div{
+ position:absolute;aspect-ratio:1/.84;transform:translate(-50%,-50%);overflow:hidden;
+ background:#b3cae2;mask:0 0/100% 100% no-repeat
+}
+body.sky #study>div::before{
+ content:"";position:absolute;inset:0;
+ background:linear-gradient(112deg,transparent 19%,#c2dff4 39%,white 49%,#e0f0ff 61%,transparent 80%);
+ transform:translateX(-104%)
+}
+body.sky #study::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(#07111e,transparent 16%,transparent 77%,#07111e 99%)
+}
+body.sky.tracing #study{visibility:visible;opacity:1;transition:opacity .24s var(--lift)}
+body.sky.tracing #study>div::before{animation:light-pass 3.2s ease-in-out infinite}
+body.sky.tracing #status{top:auto;bottom:calc(10% + var(--safe));left:calc(50% - 11px);width:22px;height:22px}
+body.sky.refocusing.tracing #status{bottom:calc(103px + var(--safe))}
+body.sky.tracing #loadtrack{opacity:0}
+body.sky.refocusing.tracing :is(#assembly,#workshop,#legs,#shafts,#conditions),
+body.sky.waiting .chrome{visibility:hidden;pointer-events:none}
+body.sky:is(.waiting,.refocusing) #stage{pointer-events:none}
+@keyframes light-pass{0%{transform:translateX(-104%)}80%,100%{transform:translateX(104%)}}
+@media(prefers-reduced-motion:reduce){
+ body.sky #study,body.sky #study>div::before{transition:none!important;animation:none!important}
+}
+
+#palette .vantage{display:flex;align-items:center;padding:3px;background:#ffffff12;border-radius:32px}
+#palette .vantage[hidden]{display:none}
+#palette .vantage button{
+  height:39px;width:auto;min-width:68px;padding:0 16px;white-space:nowrap;letter-spacing:-.02em;
+  font-size:14px;font-weight:540;border-radius:24px;color:var(--white);background:transparent
+}
+#palette .vantage button[aria-pressed=true]{color:#091422;background:var(--white)}
+@media(max-width:370px){
+  #palette .vantage button{font-size:13px;min-width:53px;padding:0 10px}
+  #palette .toolHeader:has(.vantage:not([hidden])) h2{font-size:16px;padding:0}
+}
+@media(max-width:324px){
+  #palette .toolHeader:has(.vantage:not([hidden])) h2{display:none}
+}

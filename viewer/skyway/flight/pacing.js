@@ -1,0 +1,68 @@
+// On a slow connection give the wide shots more time. The sky, wake,
+// navigation lights and fans stay on their own continuous clock. At normal
+// rates, and once the buffers are resident, the camera runs at exactly 1×.
+import {cuts,stages as shots,sequence} from './itinerary.js'
+export {sequence}
+const clock=()=>performance.now()*.001
+
+// Give slow downloads their extra time on the quieter parts of the path.
+// Each row has an eased entry, a rapid move and an eased exit. Integrating
+// the weight lets us budget the exact amount of slower travel left before
+// every asset deadline, even after a seek. Keep a little leeway throughout
+// the move so an actual delay at the windshield can still slow the clock.
+const passes=[
+  [5.84, 6.74, 8.35, 9.24, 0.82],
+  [16.65, 17.33, 17.94, 18.43, 0.68],
+  [cuts.wide-.46, cuts.wide-.04, cuts.cockpit, cuts.cockpit+.6, .98]
+]
+function ramp(t,a,b){
+  if(t<=a)return 0
+  if(t>=b)return t-(a+b)*.5
+  const x=(t-a)/(b-a)
+  return (b-a)*x*x*x*(1-.5*x)
+}
+function flexible(t){
+  let span=t
+  for(const [a,b,c,d,weight] of passes)span-=weight*(ramp(t,a,b)-ramp(t,c,d))
+  return span
+}
+const schedule=shots.map(([key,mb,by])=>[key,mb,by,flexible(by)])
+
+export function pace(loaded,aircraftStart){
+  const starts=new Map()
+  const arrival=performance.getEntriesByName(new URL('./air/cruise.jet?flight=2',location.href).href).at(-1)
+  const elapsed=arrival&&arrival.responseEnd>arrival.startTime?(arrival.responseEnd-arrival.startTime)*.001:clock()-aircraftStart
+  let seconds=Math.min(3,elapsed/1.94)
+  let velocity=0
+  function begin(key){starts.set(key,clock())}
+  function end(key){
+    const row=shots.find(a=>a[0]===key)
+    const speed=(clock()-starts.get(key))/row[1]
+    if(key!=='window'&&speed>0&&Number.isFinite(speed))seconds=.2*seconds+.8*speed
+    starts.delete(key)
+  }
+  function softLimit(t,dt){
+    if(t>=cuts.crew||loaded.size===shots.length&&velocity>=.9999)return 1
+    let multiplier=1,remaining=0
+    const now=clock()
+    const here=flexible(t)
+    const weight=(flexible(t+.01)-here)*100
+    for(const [key,mb,by,budget] of schedule){
+      if(loaded.has(key)||t>=by)continue
+      const spent=starts.has(key)?now-starts.get(key):0
+      remaining+=Math.max(.028,(mb*seconds+.048)*1.035-spent)
+      const extra=remaining-(by-t)
+      if(extra>0){
+        const stretch=extra*weight/Math.max(1e-7,budget-here)
+        multiplier=Math.min(multiplier,1/(1+stretch))
+      }
+      if(spent>mb*seconds&&spent<10)multiplier=Math.min(multiplier,Math.max(0,by-t)*3.1)
+    }
+    const target=Math.max(.12,multiplier)
+    if(!velocity)velocity=target
+    else velocity+=(target-velocity)*(1-Math.exp(-dt*(target>velocity?6:11)))
+    if(velocity>.9999)velocity=1
+    return velocity
+  }
+  return {begin,end,softLimit,reset(){velocity=0}}
+}

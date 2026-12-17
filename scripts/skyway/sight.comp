@@ -1,0 +1,83 @@
+#version 460
+#extension GL_EXT_ray_query : require
+layout(local_size_x=64) in;
+struct Record { vec4 value,pad1,pad2,pad3,pad4; };
+layout(binding=0) uniform accelerationStructureEXT scene;
+layout(binding=1,std430) restrict readonly buffer Vertices{ float vertices[]; };
+layout(binding=2,std430) restrict readonly buffer Triangles{ uint indices[]; };
+layout(binding=8,std430) restrict writeonly buffer Results{ Record records[]; };
+layout(push_constant) uniform Work { uint first,samples,depth,direct,kind,total,end,pad; } work;
+vec3 positionAt(uint i){
+  uint m=6*indices[i];
+  return vec3(vertices[m],vertices[m+1],vertices[m+2]);
+}
+bool clearRay(vec3 p,vec3 d,float start){
+  rayQueryEXT q;
+  rayQueryInitializeEXT(q,scene,gl_RayFlagsOpaqueEXT|gl_RayFlagsTerminateOnFirstHitEXT,255u,p,start,d,160.);
+  while(rayQueryProceedEXT(q)){}
+  return rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT;
+}
+bool toward(vec3 c,vec3 e1,vec3 e2,vec3 e3,vec3 source){
+  vec3 ray=source-c;
+  vec3 d=normalize(ray);
+  if(clearRay(c,d,.0022))return true;
+  if(clearRay(c+e1,normalize(ray-e1),.0022))return true;
+  if(clearRay(c+e2,normalize(ray-e2),.0022))return true;
+  return clearRay(c+e3,normalize(ray-e3),.0022);
+}
+// A narrow gap can expose the middle of a large triangle in a wheel
+// well without exposing its corners. Also cast rays from the moving
+// eye, and return the actual primitive IDs in the spare output words.
+float primary(uint index,uint count,vec3 eye){
+  uint width=uint(sqrt(float(count)*1.78));
+  vec2 pixel=vec2(index%width,index/width)+.5;
+  vec2 shift=pixel/vec2(width,(count+width-1)/width)-.5;
+  vec3 target=vec3(36.,0.,8.)+
+    (90.*shift.x)*vec3(-.8618995,.4594326,-.2145947)+
+    (50.*shift.y)*vec3(-.273598,-.0650362,.9596428);
+  rayQueryEXT q;
+  rayQueryInitializeEXT(q,scene,gl_RayFlagsOpaqueEXT,255u,eye,.1,normalize(target-eye),240.);
+  while(rayQueryProceedEXT(q)){}
+  if(rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT)return 0.;
+  return 1.+float(rayQueryGetIntersectionPrimitiveIndexEXT(q,true));
+}
+void main(){
+  uint i=work.first+gl_GlobalInvocationID.x;
+  if(i>=work.end)return;
+  vec3 p=positionAt(3*i),q=positionAt(3*i+1),r=positionAt(3*i+2);
+  vec3 c=(p+q+r)/3.;
+  vec3 u=(p-c)*.985, v=(q-c)*.985,w=(r-c)*.985;
+  const vec3 eye=vec3(88.1,108.1,30.18);
+  bool landing=toward(c,u,v,w,eye);
+  if(!landing){
+    for(int k=0;k<8;k++){
+      vec3 offset=vec3(11.*cos(.78539816*k),((k&1)==1?1.:-1.)*7.,9.*sin(.78539816*k));
+      if(toward(c,u,v,w,eye+offset)){landing=true;break;}
+    }
+  }
+  bool freeView=landing;
+  if(!freeView){
+    for(uint k=0u;k<work.samples;k++){
+      float z=1.-2.*(float(k)+.5)/float(work.samples);
+      float a=float(k)*2.39996323;
+      vec3 d=vec3(cos(a)*sqrt(1.-z*z),sin(a)*sqrt(1.-z*z),z);
+      if(clearRay(c,d,.0017)||clearRay(c+u,d,.0017)||clearRay(c+v,d,.0017)||clearRay(c+w,d,.0017)){
+        freeView=true;break;
+      }
+    }
+  }
+  records[i].value=vec4(float(landing),float(freeView),0.,0.);
+  vec4 answer[4];
+  for(int m=0;m<4;++m){
+    for(int k=0;k<4;++k){
+      uint off=uint(4*m+k);
+      float t=float(off)*.52359877559;
+      vec3 drift=vec3(5.4,-2.62,0.)*cos(t)+vec3(0.,0.,3.72)*sin(t);
+      answer[m][k]=m==0?primary(4*i+off,4*work.total,eye):primary(i,work.total,eye+drift);
+    }
+  }
+  records[i].pad1=answer[0];
+  records[i].pad2=answer[1];
+  records[i].pad3=answer[2];
+  records[i].pad4=answer[3];
+}

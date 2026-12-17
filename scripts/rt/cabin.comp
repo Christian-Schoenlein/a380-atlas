@@ -1,0 +1,588 @@
+#version 460
+#ifdef GGX_TRANSPORT
+#extension GL_GOOGLE_include_directive : require
+#endif
+#extension GL_EXT_ray_query : require
+#extension GL_KHR_shader_subgroup_arithmetic : require
+#extension GL_KHR_shader_subgroup_ballot : require
+// Meter-space geometry, surface records and optical properties are shared
+// with cabin_light.metal. A workgroup is two 32-lane ray bundles.
+layout(local_size_x=64) in;
+struct Vertex { float x,y,z; uint finish; vec2 uv; };
+struct Finish { vec4 pigment,day,night,optics; };
+struct Lamp { vec4 p,x,y,z,power,cone; };
+struct Rig { vec4 sun,solar,dome,grid,lower,land,options,extra; };
+struct Candidate { float id,mass,cumulative,pdf; };
+struct Site { vec4 p,n; };
+struct Record { vec4 mean,x,y,z,l2; };
+struct Hit { uint primitive; float t; vec2 bc; };
+layout(binding=0) uniform accelerationStructureEXT scene;
+layout(binding=1,std430) restrict readonly buffer Vertices{ Vertex v[]; };
+layout(binding=2,std430) restrict readonly buffer Triangles{ uint indices[]; };
+#ifdef CALIBRATED
+struct Standard { Finish basic; vec4 dye; vec4 response[160]; };
+layout(binding=3,std430) restrict readonly buffer Materials{ Standard finishTable[]; };
+Finish optical(uint id){return finishTable[id].basic;}
+#else
+layout(binding=3,std430) restrict readonly buffer Materials{ Finish palette[]; };
+Finish optical(uint id){return palette[id];}
+#endif
+layout(binding=4,std430) restrict readonly buffer MainSky{ Rig rig; };
+layout(binding=5,std430) restrict readonly buffer Lamps{ Lamp lights[]; };
+layout(binding=6,std430) restrict readonly buffer Neighbours{ Candidate cells[]; };
+layout(binding=7,std430) restrict readonly buffer Points{ Site sites[]; };
+layout(binding=8,std430) restrict writeonly buffer Results{ Record records[]; };
+layout(binding=9,std430) readonly buffer MorningSky{ Rig morning; };
+layout(binding=10,std430) readonly buffer TwilightSky{ Rig twilight; };
+layout(binding=11) uniform sampler2DArray atlas;
+layout(binding=12) uniform sampler2D env;
+layout(binding=13) uniform sampler2D skyA;
+layout(binding=14) uniform sampler2D skyB;
+layout(push_constant) uniform Work { uint first,samples,depth,direct,kind,total,end,pad; } work;
+const vec3 luminance=vec3(.2126,.7152,.0722);
+const float pi=3.141592653589793,invPi=1./pi,epsilon=.00021;
+const uint count=24u,none=0xffffffffu;
+const vec4 zero=vec4(0.);
+const Record clearRecord=Record(zero,zero,zero,zero,zero);
+
+Hit closest(vec3 p,vec3 d,float distance){
+    rayQueryEXT r;
+    rayQueryInitializeEXT(r,scene,gl_RayFlagsOpaqueEXT,255u,p,epsilon,d,distance);
+    while(rayQueryProceedEXT(r)){}
+    if(rayQueryGetIntersectionTypeEXT(r,true)==gl_RayQueryCommittedIntersectionNoneEXT)
+        return Hit(none,distance,vec2(0));
+    return Hit(rayQueryGetIntersectionPrimitiveIndexEXT(r,true),rayQueryGetIntersectionTEXT(r,true),
+               rayQueryGetIntersectionBarycentricsEXT(r,true));
+}
+bool visible(vec3 p,vec3 d,float distance){
+    rayQueryEXT r;
+    rayQueryInitializeEXT(r,scene,gl_RayFlagsOpaqueEXT|gl_RayFlagsTerminateOnFirstHitEXT,255u,
+                          p,epsilon,d,max(.00025,distance-.0005));
+    while(rayQueryProceedEXT(r)){}
+    return rayQueryGetIntersectionTypeEXT(r,true)==gl_RayQueryCommittedIntersectionNoneEXT;
+}
+float max3(vec3 x){return max(x.x,max(x.y,x.z));}
+float sat(float t){return clamp(t,0.,1.);}
+float nextSample(inout uint seed){
+    seed=seed*747796405u+2891336453u;
+    uint s=((seed>>((seed>>28u)+4u))^seed)*277803737u;
+    return float((s>>22u)^s)*2.3283064365386963e-10;
+}
+vec2 disk(float u,float v){
+    float a=2.*pi*v;
+    return sqrt(u)*vec2(cos(a),sin(a));
+}
+vec2 sampleDisk(inout uint seed){
+    float u=nextSample(seed);
+    float v=nextSample(seed);
+    return disk(u,v);
+}
+vec3 orient(vec3 n,vec2 xy){
+    vec3 t=normalize(cross(n,abs(n.z)<.87?vec3(0,0,1):vec3(0,1,0)));
+    return n*sqrt(max(0.,1.-dot(xy,xy)))+t*xy.x+cross(n,t)*xy.y;
+}
+vec3 sky(vec3 d,sampler2D image,Rig setup){
+    vec2 uv=vec2(.5-(atan(d.y,d.x)+setup.dome.x)*(.5*invPi),acos(clamp(d.z,-1.,1.))*invPi);
+    vec3 ambient=textureLod(image,uv,0.).rgb*setup.dome.y;
+    float horizon=smoothstep(.0,.207,-d.z)*setup.dome.w;
+    return mix(ambient,setup.land.xyz,horizon);
+}
+uint cell(vec3 p){
+    uvec3 g=uvec3(clamp(floor((p-rig.lower.xyz)*rig.lower.w),vec3(0.),rig.grid.xyz-1.));
+    return count*((g.z*uint(rig.grid.y)+g.y)*uint(rig.grid.x)+g.x);
+}
+vec3 position(uint i){return vec3(v[i].x,v[i].y,v[i].z);}
+vec3 triangleNormal(uint a,uint b,uint c){
+    vec3 n=cross(position(b)-position(a),position(c)-position(a));
+    return n*inversesqrt(max(dot(n,n),1.e-30));
+}
+vec3 transmission(float facing,float factor){
+    return vec3(.85,.94,.98)*(factor*pow(sat(facing),.64));
+}
+vec3 sunVisibility(vec3 p,vec3 direction){
+    vec3 gain=vec3(1.);
+    for(uint i=0;i<8;i++){
+        Hit hit=closest(p,direction,160.);
+        if(hit.primitive==none)return gain;
+        uint off=hit.primitive*3u,a=indices[off];
+        float tr=optical(v[a].finish).optics.z;
+        if(tr<=0.)return vec3(0.);
+        vec3 n=triangleNormal(a,indices[off+1],indices[off+2]);
+        gain*=transmission(abs(dot(n,direction)),tr);
+        p+=direction*(hit.t+epsilon);
+    }
+    return vec3(0.);
+}
+vec3 unshadowed(vec3 p,Lamp lamp,vec2 uv,out vec3 wi,out float distance){
+    uint mode=uint(lamp.p.w);
+    vec2 delta=mode==1u?disk(uv.x,uv.y)*.5:uv-.5;
+    vec3 target=lamp.p.xyz+lamp.x.xyz*delta.x+lamp.y.xyz*delta.y;
+    vec3 d=target-p;
+    distance=length(d);
+    wi=d/max(1.e-8,distance);
+    if(distance<.002)return vec3(0.);
+    float cosine=dot(lamp.z.xyz,wi);
+    float k=1.;
+    if(mode<2u){
+        if(cosine<=0.)return vec3(0.);
+        float t=sqrt(max(0.,1.-cosine*cosine));
+        k=sat(cosine-t*lamp.cone.z)*lamp.cone.w;
+    }else if(mode==2u){
+        k=smoothstep(lamp.cone.x,lamp.cone.y,cosine)*.25;
+    }else k=.25;
+    if(k<=0.)return vec3(0.);
+    float scale=.25*invPi*invPi*k/max(lamp.power.w,distance*distance);
+    return lamp.power.rgb*scale;
+}
+vec3 directLight(vec3 p,Lamp lamp,vec2 uv,out vec3 wi){
+    float distance;
+    vec3 contribution=unshadowed(p,lamp,uv,wi,distance);
+    if(max3(contribution)<=0.||!visible(p,wi,distance))return vec3(0.);
+    return contribution;
+}
+#ifdef STUDY
+#include "study.glsl"
+#endif
+#ifdef GGX_TRANSPORT
+#include "scattering.glsl"
+#else
+vec3 reflectedLighting(vec3 p,vec3 n,inout uint seed){
+    uint base=cell(p);
+    float u=nextSample(seed);
+    uint k=0;
+    while(k+1<count&&cells[base+k].cumulative<u)k++;
+    Candidate light=cells[base+k];
+    if(light.pdf<1.e-8)return vec3(0.);
+    vec3 wi;
+    vec2 q;q.x=nextSample(seed);q.y=nextSample(seed);
+    vec3 radiance=directLight(p,lights[uint(light.id)],q,wi);
+    return radiance*(4.*max(0.,dot(wi,n))/light.pdf);
+}
+#endif
+void project(inout Record dst,vec3 w,vec3 L){
+    float m=dot(L,luminance);
+    dst.mean.xyz+=L;
+    dst.x+=vec4(L*(2.*w.x),3.75*m*w.x*w.y);
+    dst.y+=vec4(L*(2.*w.y),3.75*m*w.y*w.z);
+    dst.z+=vec4(L*(2.*w.z),3.75*m*w.z*w.x);
+    dst.l2.xy+=m*vec2(.9375*(w.x*w.x-w.y*w.y),.3125*(3.*w.z*w.z-1.));
+}
+vec3 luminousSurfaces(vec3 p,vec3 d,float distance){
+    uint base=cell(p);
+    vec3 sum=vec3(0.);
+    for(uint j=0;j<count;j++){
+        Lamp lamp=lights[uint(cells[base+j].id)];
+        if(lamp.p.w>=2.)continue;
+        float c=dot(d,lamp.z.xyz);
+        if(c<=.00001)continue;
+        vec3 shift=lamp.p.xyz-p;
+        float t=dot(shift,lamp.z.xyz)/c;
+        if(t<=0.||t>=distance)continue;
+        vec3 q=d*t-shift;
+        float w=lamp.x.w,h=lamp.y.w;
+        vec2 uv=vec2(dot(q,lamp.x.xyz)/(w*w),dot(q,lamp.y.xyz)/(h*h));
+        if(any(greaterThan(abs(uv),vec2(.5))))continue;
+        if(lamp.p.w>.5&&dot(uv,uv)>.25)continue;
+        float area=w*h*(lamp.p.w>.5?.25*pi:1.);
+        float falloff=sat(1.-sqrt(sat(1.-c*c))*lamp.cone.z/c)*lamp.cone.w;
+        sum+=lamp.power.rgb*(invPi*falloff/max(area,.0001));
+    }
+    return sum;
+}
+
+void main(){
+    uint slot=gl_WorkGroupID.x*64u+gl_SubgroupID*gl_SubgroupSize+gl_SubgroupInvocationID;
+    bool paired=work.kind==4u;
+    bool surfel=work.kind==2u||paired;
+#ifdef STUDY
+    surfel=surfel||(work.kind>=6u&&work.kind<=10u);
+#endif
+    uint stride=surfel?32u:1u;
+    uint lane=slot%stride;
+    uint index=work.first+slot/stride;
+    if(index>=work.end)return;
+    uint seed=index*19301587u+17297413u;
+    vec3 point=sites[index].p.xyz;
+    Record value=clearRecord,extras=clearRecord;
+    bool evening=rig.dome.z>.5;
+    float jitter=nextSample(seed),phi=nextSample(seed);
+#ifdef STUDY
+    if(work.kind==10u){
+        Record vault=traceVault(point,sites[index].n.xyz,lane);
+        if(lane==0u)records[index]=vault;
+        return;
+    }
+#endif
+    if(work.kind==5u||work.kind==11u){
+        // Visibility of wide and narrow sources from open air, independent
+        // of a particular vertex, normal, view or seat. Use solid angle for
+        // importance and include the actual beam spread in the visible area.
+        uint base=cell(point);
+        vec4 weights=zero,ids=zero,coverage=zero;
+        float radiant=0.;
+        for(uint j=0;j<count;j++){
+            Candidate choice=cells[base+j];if(choice.pdf==0.)continue;
+            Lamp lamp=lights[uint(choice.id)];
+            vec3 c=lamp.p.xyz-point;
+            bool moulding=work.kind==11u;
+            float h=dot(c,lamp.z.xyz);
+            vec3 span=lamp.x.xyz,width=lamp.y.xyz;
+            float exposed=1.;
+            if(moulding){
+                // Project the whole cross section of a luminous extrusion,
+                // including its narrow side, onto the plane facing the site.
+                vec3 across=cross(c,span);
+                h=length(across);
+                if(h<.0005)continue;
+                across/=h;
+                float size=abs(dot(across,width))*lamp.y.w+abs(dot(across,lamp.z.xyz))*lamp.z.w;
+                if(size<.0001)continue;
+                span*=lamp.x.w;
+                width=across*size;
+                exposed=lamp.x.w*size;
+            }else if(lamp.p.w>1.5||h<=.0002)continue;
+            vec2 sums=vec2(0.);
+            for(uint k=0;k<work.samples;k++){
+                vec2 uv=fract(vec2(jitter,phi)+vec2((float(k)+.5)/float(work.samples),float(k)*.61803398875));
+                vec2 t=!moulding&&lamp.p.w==1.?disk(uv.x,uv.y)*.5:uv-.5;
+                vec3 r=c+span*t.x+width*t.y;
+                float l=max(.0001,length(r));
+                float solid=h/(l*l*l);
+                sums.x+=solid;
+                if(moulding){
+                    // The emitting solid itself is the target of this ray.
+                    float margin=lamp.y.w+lamp.z.w+.035;
+                    Hit hit=closest(point,r/l,l+margin);
+                    if(hit.primitive!=none&&hit.t>l-margin&&
+                      v[indices[hit.primitive*3u]].finish==uint(lamp.p.w))sums.y+=solid;
+                }else{
+                    float a=max(0.,1.-lamp.cone.z*sqrt(max(0.,(l*l-h*h)/(h*h))));
+                    if(a>0.&&visible(point,r/l,l))sums.y+=a*solid;
+                }
+            }
+            float w=exposed*sums.y*lamp.cone.w*dot(lamp.power.rgb,luminance)/float(work.samples);
+            radiant+=w;
+            if(w<=max(.0001,weights.w))continue;
+            int at=3;
+            while(at>0&&weights[at-1]<w){
+                weights[at]=weights[at-1];ids[at]=ids[at-1];coverage[at]=coverage[at-1];--at;
+            }
+            weights[at]=w;ids[at]=choice.id+1.;coverage[at]=sums.y/max(1.e-10,sums.x);
+        }
+        records[index]=Record(ids,coverage,weights,vec4(radiant),zero);
+        return;
+    }
+    if(work.kind==3u){
+        // Visibility scout. Omit the unobservable backs of panels, the
+        // inside of cushions and the sealed construction of the floor.
+        vec4 visibility=vec4(0.);
+        for(uint k=0;k<work.samples;k++){
+            vec3 d=orient(sites[index].n.xyz,disk((float(k)+jitter)/float(work.samples),fract(phi+float(k)*.61803398875)));
+#ifdef STUDY
+            // A whole-aircraft exterior shares its local volume with
+            // fittings behind the skin. A camera outside can only see a
+            // solid receiver with at least one unobstructed line of sight.
+            if(work.direct==1u){
+                visibility.x+=visible(point,d,120.)?1.:0.;
+                continue;
+            }
+#endif
+            Hit hit=closest(point,d,.75);
+            float distance=hit.primitive==none?.75:hit.t;
+            visibility+=vec4(distance>.19?1.:0.,distance>.065?1.:0.,min(distance,.26),distance>.46?1.:0.);
+        }
+        value.mean=visibility/float(work.samples);
+        records[index]=value;
+        return;
+    }
+    seed+=lane*16923547u;
+    for(uint k=lane;k<work.samples;k+=stride){
+        // Scrambled spherical Fibonacci quadrature, with independent
+        // cosine-weighted paths after the first intersection.
+        float z=clamp(1.-2.*(float(k)+jitter)/float(work.samples),-1.,1.);
+        float angle=2.*pi*fract(phi+float(k)*.61803398875);
+        vec3 D=vec3(cos(angle)*sqrt(1.-z*z),sin(angle)*sqrt(1.-z*z),z);
+        if(work.kind==1u)D=orient(sites[index].n.xyz,sampleDisk(seed)*sites[index].n.w);
+        if(surfel)D=orient(sites[index].n.xyz,disk((float(k)+jitter)/float(work.samples),fract(phi+float(k)*.61803398875)));
+        vec3 d=D,p=point,result=vec3(0.),gain=vec3(1.);
+#ifdef STUDY
+        if(work.kind==8u||work.kind==9u){
+            // Evaluate the outgoing glossy lobe of a horizontal slab. Its
+            // direct solar term stays in the live shadow map. Sample the
+            // visible GGX normal distribution with a scrambled lattice.
+            vec3 wo=sites[index].n.xyz,n=vec3(0,0,1);
+            float a=sites[index].n.w;
+            float f0=sites[index].p.w;
+            if(work.kind==9u){
+                // Directional engine field. Use the actual face normal of
+                // the sampled blade to clip the local hemisphere.
+                n=foilNormal(f0);f0=.48;
+                wo=foilView(n,wo);
+            }
+            float nv=dot(n,wo);
+            vec3 eye=normalize(a*wo+(1.-a)*n*nv);
+            float axis=dot(eye,n);
+            // The final stratum can round up to one in FP32. That
+            // degenerates the half vector at exactly normal incidence.
+            float fov=min(.99999988,(float(k)+jitter)/float(work.samples));
+            float nz=1.-fov*(1.+axis);
+            vec3 t=work.kind==9u?normalize(cross(n,abs(n.z)<.87?vec3(0,0,1):vec3(0,1,0))):vec3(1,0,0);
+            vec3 h=eye+n*nz+(cos(angle)*t+sin(angle)*cross(n,t))*sqrt(sat(1.-nz*nz));
+            h=normalize(a*h+(1.-a)*n*dot(n,h));
+            D=reflect(-wo,h);
+            float nl=dot(n,D);
+            if(nl<=0.)continue;
+            float g=nl*(nv+root(a,nv))/(nv*root(a,nl)+nl*root(a,nv));
+            float f=g*fresnel(vec3(f0),dot(wo,h)).x;
+            value.x.w+=f;
+            gain=vec3(f);
+            d=D;
+        }
+#endif
+        vec3 changeA=vec3(0.),changeB=vec3(0.);
+        uint bounce=0;
+        bool first=true;
+        for(uint leg=0;leg<=work.depth+8;leg++){
+            Hit hit=closest(p,d,120.);
+            if(work.kind==1u && leg==0){
+                float extent=hit.primitive==none?20.:min(20.,hit.t);
+                value.x.x+=extent;
+                value.x.y+=extent*extent;
+                if(rig.options.y>0.){
+                    vec3 fixture=luminousSurfaces(p,d,extent);
+                    result+=fixture*rig.options.y;
+                    value.y.xyz+=min(fixture,rig.options.x)*rig.options.y;
+                }
+            }
+            if(hit.primitive==none){
+                if(bounce==0)value.mean.w+=1.;
+                vec3 horizon=gain*sky(d,env,rig);
+#ifdef STUDY
+                // A downward ray from the hangar compartments sees the
+                // actual sun-shadowed parking apron, including its bounce.
+                if((work.kind==7u||work.kind==8u)&&d.z<-.00001){
+                    vec2 uv=((p.xy-p.z/d.z*d.xy)-vec2(36.,0.))/160.+.5;
+                    vec3 ground=textureLod(skyA,clamp(uv,vec2(.001),vec2(.999)),0.).rgb;
+                    horizon=mix(horizon,gain*ground,smoothstep(.0,.11,-d.z));
+                }
+#endif
+                if(paired){
+                    changeA+=gain*sky(d,skyA,morning)-horizon;
+                    changeB+=gain*sky(d,skyB,twilight)-horizon;
+                }
+                if(surfel&&bounce==0)value.z.xyz+=horizon;
+                result+=horizon;
+                break;
+            }
+            uint off=hit.primitive*3u;
+            uint ia=indices[off],ib=indices[off+1],ic=indices[off+2];
+            Vertex a=v[ia];
+            Finish f=optical(a.finish);
+            vec3 n=triangleNormal(ia,ib,ic);
+            n*=dot(d,n)>0.?-1.:1.;
+            p+=d*hit.t;
+            if(first){
+                value.l2.z+=sat(hit.t*3.);
+                value.l2.w+=f.optics.w;
+                first=false;
+            }
+            if(f.optics.z>.001){
+                gain*=transmission(-dot(n,d),f.optics.z);
+                p+=epsilon*d;continue;
+            }
+            vec3 art=vec3(1.);
+            int page=int(evening?f.optics.y:f.optics.x);
+            if(page==-2||page==-3){
+                // The native sleep states use unlit glass and have no artwork.
+                art=page==-2?vec3(.0015,.0029,.0054):vec3(.004025,.006512,.014444);
+                f.pigment.w=page==-2?.194:.21;
+                f.day.w=page==-2?0.:.06;
+            }
+            if(page>=0){
+                vec2 bc=hit.bc;
+                vec2 uv=a.uv*(1.-bc.x-bc.y)+v[ib].uv*bc.x+v[ic].uv*bc.y;
+                art=textureLod(atlas,vec3(uv,float(page)),0.).rgb;
+            }
+            vec3 lit=evening?f.night.rgb:f.day.rgb;
+            vec3 emit=gain*lit*mix(vec3(1.),art,f.night.w);
+            if(surfel&&bounce==0)value.z.xyz+=emit;
+            result+=emit;
+            if(bounce==work.depth)break;
+#ifdef GGX_TRANSPORT
+            Surface bsdf=surface(n,-d,f.pigment.rgb*art,f,a.finish);
+            p+=epsilon*n;
+            vec3 extra=secondary(p,bsdf,seed);
+            vec3 sun=sunlightAt(p,bsdf,rig);
+            if(paired){
+                changeA+=gain*(sunlightAt(p,bsdf,morning)-sun);
+                changeB+=gain*(sunlightAt(p,bsdf,twilight)-sun);
+            }
+            result+=gain*(extra+sun);
+            if(!continuePath(bsdf,gain,d,seed))break;
+#else
+            float metal=f.day.w;
+            vec3 albedo=f.pigment.rgb*art;
+            vec3 diffuse=albedo*((1.-metal)*.958);
+            vec3 f0=mix(vec3(.04),albedo,metal);
+            float glint=pow(sat(1.+dot(d,n)),5.);
+            vec3 spec=mix(f0,vec3(1),glint);
+            float prob=clamp(dot(spec,luminance)/max(.001,dot(spec+diffuse,luminance)),.032,.975);
+            p+=epsilon*n;
+            if(max3(diffuse)>.001){
+                vec3 irradiance=reflectedLighting(p,n,seed);
+                float c=dot(n,rig.sun.xyz);
+                vec3 solar=vec3(0.);
+                if(c>0.&&rig.solar.w>0.)
+                    solar=(c*invPi)*sunVisibility(p,rig.sun.xyz);
+                irradiance+=rig.solar.rgb*solar;
+                if(paired){
+                    changeA+=gain*diffuse*solar*(morning.solar.rgb-rig.solar.rgb);
+                    float b=dot(n,twilight.sun.xyz);
+                    vec3 sunset=vec3(0.);
+                    if(b>0.)sunset=twilight.solar.rgb*(b*invPi)*sunVisibility(p,twilight.sun.xyz);
+                    changeB+=gain*diffuse*(sunset-rig.solar.rgb*solar);
+                }
+                result+=gain*diffuse*irradiance;
+            }
+            if(nextSample(seed)<prob){
+                vec3 r=reflect(d,n);
+                float radius=f.pigment.w*f.pigment.w;
+                d=orient(r,sampleDisk(seed)*radius);
+                if(dot(n,d)<0.)d=reflect(d,n);
+                gain*=spec/prob;
+            }else{
+                d=orient(n,sampleDisk(seed));
+                gain*=diffuse/(1.-prob);
+            }
+#endif
+            if(bounce>=2){
+                float chance=clamp(max3(gain),.15,.93);
+                if(nextSample(seed)>chance)break;
+                gain/=chance;
+            }
+            bounce++;
+        }
+        // Limit rare fireflies only on indirect paths, preserving strip
+        // highlights and the full energy of directly visible luminaires.
+        float cap=rig.options.x;
+        if(paired){
+            // Day, cruise and dusk share all interior fixtures. Their
+            // different suns and panoramas see the same path vertices.
+            vec3 a=max(result+changeA,0.),b=max(result+changeB,0.);
+            float fa=min(1.,cap/max(.000001,dot(a,luminance)));
+            float fb=min(1.,cap/max(.000001,dot(b,luminance)));
+            float m=dot(a,luminance)*fa,t=dot(b,luminance)*fb;
+            extras.mean+=vec4(a*fa,m*m);
+            extras.x+=vec4(b*fb,t*t);
+        }
+        result*=min(1.,cap/max(.000001,dot(result,luminance)));
+        if(surfel&&work.kind<8u){float m=dot(result,luminance);value.x.w+=m*m;}
+#ifdef STUDY
+        if(work.kind==6u||work.kind==7u)surfaceMoment(extras,sites[index].n.xyz,D,dot(result,luminance));
+#endif
+        if(work.kind==0u)project(value,D,result);
+        else value.mean.xyz+=result;
+    }
+    if(surfel){
+        value.mean=subgroupAdd(value.mean);
+        value.x.w=subgroupAdd(value.x.w);
+        value.z=subgroupAdd(value.z);
+    }
+    float inv=1./float(work.samples);
+    value.mean*=inv;value.x*=inv;value.y*=inv;value.z*=inv;value.l2*=inv;
+#ifdef STUDY
+    if(work.kind==8u||work.kind==9u){
+        vec3 wo=sites[index].n.xyz,n=vec3(0.,0.,1.);
+        float a=sites[index].n.w,f0=sites[index].p.w;
+        if(work.kind==9u){
+            n=foilNormal(f0);
+            wo=foilView(n,wo);
+            f0=.48;
+        }
+        float nv=dot(n,wo);
+        Surface slab=Surface(n,wo,vec3(0.),vec3(f0),vec3(1.),a,nv,root(a,nv));
+        vec3 area=vec3(0.);
+        for(uint j=0u;j<uint(rig.extra.x+.5);j++){
+            for(uint k=lane;k<work.direct;k+=32){
+                vec3 wi;
+                vec2 q=vec2((float(k)+jitter)/float(work.direct),fract(phi+float(k)*.61803398875));
+                vec3 energy=directLight(point,lights[j],q,wi);
+                if(max3(energy)>0.)area+=energy*scatter(slab,wi);
+            }
+        }
+        value.y.rgb=subgroupAdd(area)*(4./float(max(1u,work.direct)));
+        if(lane==0u)records[index]=value;
+        return;
+    }
+    if(work.kind>=6u){
+        studyLight(value,extras,point,sites[index].n.xyz,lane,jitter,phi,seed);
+        if(lane==0u)records[index]=value;
+        return;
+    }
+#endif
+    if(work.kind!=1u){
+        uint base=cell(point);
+        vec3 local=vec3(0.);
+        for(uint j=0;j<count;j++){
+            Candidate choice=cells[base+j];if(choice.pdf==0.||work.direct==0u)continue;
+            Lamp lamp=lights[uint(choice.id)];
+            uint rate=lamp.p.w>=2.?max(1u,work.direct/4):work.direct;
+            float invRate=1./float(rate);
+            vec2 random;random.x=nextSample(seed);random.y=nextSample(seed);
+            if(surfel)random=subgroupBroadcastFirst(random);
+            vec3 sourceIrradiance=vec3(0.);
+            for(uint k=lane;k<rate;k+=stride){
+                vec2 uv=fract(random+vec2((float(k)+.5)*invRate,float(k)*.61803398875));
+                vec3 wi;
+                vec3 L=directLight(point,lamp,uv,wi)*invRate;
+                if(surfel)sourceIrradiance+=L*(4.*max(0.,dot(wi,sites[index].n.xyz)));
+                else project(value,wi,L);
+            }
+            if(surfel){
+                local+=sourceIrradiance;
+                // Keep the two largest visible fixture contributions.
+                // Their gloss is evaluated at the real eye at draw time.
+                float power=subgroupAdd(dot(sourceIrradiance,luminance));
+                if(power>value.y.y){
+                    value.y.zw=value.y.xy;
+                    value.y.xy=vec2(choice.id+1.,power);
+                }else if(power>value.y.w)value.y.zw=vec2(choice.id+1.,power);
+            }
+        }
+        if(surfel){
+            // Integrate over the sun's finite solid angle. Only part of
+            // the disc may be visible through a window, grille or curtain.
+            vec2 q=disk((float(lane)+jitter)/32.,fract(phi+float(lane)*.61803398875));
+            vec3 sunDir=orient(rig.sun.xyz,q*sin(.5*rig.sun.w));
+            float c=max(0.,dot(sunDir,sites[index].n.xyz));
+            if(paired){
+                extras.mean=subgroupAdd(extras.mean)*inv;
+                extras.x=subgroupAdd(extras.x)*inv;
+                float ma=dot(extras.mean.xyz,luminance),mb=dot(extras.x.xyz,luminance);
+                extras.mean.w=sqrt(max(0.,extras.mean.w-ma*ma)*inv);
+                extras.x.w=sqrt(max(0.,extras.x.w-mb*mb)*inv);
+                vec3 dA=orient(morning.sun.xyz,q*sin(.5*morning.sun.w));
+                vec3 dB=orient(twilight.sun.xyz,q*sin(.5*twilight.sun.w));
+                float ca=dot(dA,sites[index].n.xyz),cb=dot(dB,sites[index].n.xyz);
+                vec3 a=local,b=local;
+                if(ca>0.)a+=sunVisibility(point,dA)*morning.solar.xyz*(ca*invPi/32.);
+                if(cb>0.)b+=sunVisibility(point,dB)*twilight.solar.xyz*(cb*invPi/32.);
+                extras.y.xyz=subgroupAdd(a);
+                extras.z.xyz=subgroupAdd(b);
+                extras.mean.xyz+=extras.y.xyz;
+                extras.x.xyz+=extras.z.xyz;
+            }
+            if(c>0.)local+=sunVisibility(point,sunDir)*rig.solar.xyz*(c*invPi/32.);
+            value.x.xyz=subgroupAdd(local);
+            float lum=dot(value.mean.xyz,luminance);
+            value.x.w=sqrt(max(0.,value.x.w-lum*lum)*inv);
+            value.mean.xyz+=value.x.xyz;
+            if(lane!=0)return;
+        }else{
+            vec3 sun=sunVisibility(point,rig.sun.xyz)*rig.solar.xyz*(.25*invPi);
+            project(value,rig.sun.xyz,sun);
+        }
+    }
+    records[index]=value;
+    if(paired)records[index+work.total]=extras;
+}

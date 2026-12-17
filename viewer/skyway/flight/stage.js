@@ -1,0 +1,441 @@
+import * as T from 'three'
+import {firstFrame} from '../../first-frame.js'
+import {airframe,packet,skinMaterial,shadowMaterial} from './air.js'
+import {atmosphere,skyMaterial} from './sky.js'
+import {wake,lamps,trailMaterial} from './weather.js'
+import {loadDecks,deckLayouts} from '../decks/index.js'
+import {loadDetail,detailLayouts} from '../details/index.js'
+import {pose,timeline} from './director.js'
+import {localCamera} from '../details/poses.js'
+import {details} from './itinerary.js'
+import {aircraftWindow,inWindow} from './window.js'
+import {splice} from './dissolve.js'
+import {releaseMotion,separate} from './separation.js'
+
+const {smoothstep:step}=T.MathUtils
+
+const tick=()=>new Promise(r=>requestAnimationFrame(r))
+const subdir=dir=>new URL('./'+dir+'/',location.href).href
+
+// The flight and the entire prologue share a WebGL context, a depth buffer
+// and the same camera. Geometry decompression takes place in short-lived workers.
+export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRestore=()=>{},qa=false}){
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,
+    preserveDrawingBuffer:qa,powerPreference:'high-performance'})
+  const touch=matchMedia('(pointer:coarse)').matches
+  // The airborne shaders already return display values after grading.
+  // Three maps both outputs to an sRGB canvas. Match the scratch buffer's
+  // shader prefix so a shot's first visible frame reuses the same program.
+  renderer.outputColorSpace=T.LinearSRGBColorSpace
+  renderer.setClearColor(0x0a1626,1)
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera()
+  const b=subdir('air'),resources={},pending={}
+  let air,sky,wind,inside
+  const turned=[],core=[]
+  let pieces=[],lost=false,disposed=false,factor=1
+  const master=new T.Group(),transition=splice(renderer)
+  const lightMap=touch?2048:3072
+  const restore=()=>{
+    if(!air||disposed)return
+    for(const item of turned)item.visible=true
+    for(const group of Object.values(air.groups)){
+      group.position.setScalar(0)
+      group.quaternion.identity()
+      group.visible=true
+    }
+    master.visible=true
+    air.shadows(renderer,lightMap)
+    lost=false
+    onRestore()
+  }
+  const lose=e=>{
+    e.preventDefault()
+    lost=true
+    onLoss()
+  }
+  function resize(w,h,quality=factor){
+    if(!w||!h||disposed)return
+    factor=quality
+    const px=Math.min(devicePixelRatio,touch?2.45:2,
+      Math.sqrt((touch?2240000:4570000)/(w*h)))*factor
+    const nx=Math.round(w*px),ny=Math.round(h*px)
+    if(nx!==canvas.width||ny!==canvas.height)renderer.setSize(nx,ny,false)
+    camera.aspect=w/h
+    if(camera.view)camera.view.enabled=false
+    camera.updateProjectionMatrix()
+  }
+  const layouts=new T.Scene()
+  const shell=new T.BufferGeometry()
+  const bulbs=lamps()
+  const studies=[...deckLayouts(),...detailLayouts()]
+  // Start compiling the first shot while the aircraft and cloud layers stream.
+  layouts.add(new T.Mesh(shell,skyMaterial()),new T.Mesh(shell,skinMaterial(false)),
+    new T.Mesh(shell,skinMaterial(true)),new T.Mesh(shell,trailMaterial()),
+    bulbs.root,...studies,new T.Mesh(shell,shadowMaterial()))
+  // Three keeps polling program handles after compileAsync returns. If a
+  // request fails mid-link, let that poll finish before freeing the handles.
+  const linking=new Set()
+  async function link(objects){
+    const task=renderer.compileAsync(objects,camera)
+    linking.add(task)
+    try{await task}finally{linking.delete(task)}
+  }
+  async function prime(){
+    await link(layouts)
+    if(lost||disposed||signal.aborted)return
+    for(const obj of layouts.children){
+      renderer.properties.get(obj.material).currentProgram?.getUniforms()
+    }
+    const scratch=new T.Scene()
+    scratch.children=studies
+    for(const obj of studies)obj.frustumCulled=false
+    const rt=new T.WebGLRenderTarget(4,4,{samples:4})
+    renderer.setRenderTarget(rt)
+    try{renderer.render(scratch,camera);transition.warm()}
+    finally{renderer.setRenderTarget(null);rt.dispose()}
+  }
+  function dispose(){
+    if(disposed)return
+    disposed=true
+    canvas.removeEventListener('webglcontextlost',lose)
+    canvas.removeEventListener('webglcontextrestored',restore)
+    if(linking.size)Promise.allSettled(linking).then(release)
+    else release()
+  }
+  function release(){
+    for(const s of Object.values(resources))s.dispose()
+    inside?.dispose()
+    air?.dispose()
+    sky?.dispose()
+    wind?.dispose()
+    bulbs.dispose()
+    transition.dispose()
+    for(const obj of layouts.children){
+      obj.material.dispose()
+      if(obj.isInstancedMesh)obj.dispose()
+    }
+    for(const g of new Set(studies.map(o=>o.geometry)))g.dispose()
+    shell.dispose()
+    renderer.dispose()
+    renderer.forceContextLoss()
+  }
+  try{
+    resize(canvas.clientWidth||innerWidth,canvas.clientHeight||innerHeight)
+    const ready=firstFrame(renderer.getContext())
+    const weather=Promise.all([atmosphere(b,signal).then(s=>sky=s),ready]).then(async()=>{
+      signal.throwIfAborted()
+      renderer.initTexture(sky.uniforms.earth.value)
+      await tick()
+      signal.throwIfAborted()
+      renderer.initTexture(sky.uniforms.closer.value)
+    })
+    await Promise.all([airframe(b,signal).then(f=>air=f),weather,prime()])
+    signal.throwIfAborted()
+    wind=wake(air.meta.fans)
+    sky.uniforms.vapor.value=wind.cloud
+    air.surface.atmosphere.value=sky.uniforms.earth.value
+    master.add(air.root)
+    scene.add(sky.sky,master,wind.root,bulbs.root)
+    air.shadows(renderer,lightMap)
+    canvas.addEventListener('webglcontextlost',lose)
+    canvas.addEventListener('webglcontextrestored',restore)
+  }catch(err){
+    dispose()
+    throw err
+  }
+
+  const fixedCamera=new T.PerspectiveCamera()
+  function draw(state,time,{preview=false,held=false}={}){
+    if(disposed||lost)return
+    if(state.shutter&&!held){
+      const {triangles,calls}=render(state,time,preview)
+      fixedCamera.aspect=camera.aspect
+      localCamera(fixedCamera,state.shutter.next)
+      transition.expose(camera,fixedCamera,state.shutter.distance)
+      return {triangles:triangles+2,calls:calls+1}
+    }
+    if(!state.into){
+      const transfer=state.lock&&resources.engine?step(state.lock,.578,.742):0
+      if(transfer>0&&transfer<1){
+        const low=render(state,time,preview,0)
+        const stat={triangles:low.triangles+2,calls:low.calls+1}
+        transition.plateCopy()
+        const high=render(state,time,preview,1)
+        stat.triangles+=high.triangles
+        stat.calls+=high.calls
+        transition.blend(transfer)
+        return stat
+      }
+      transition.release()
+      return render(state,time,preview,transfer)
+    }
+    const stat={triangles:2,calls:1}
+    function expose(frame,second){
+      const {triangles,calls}=render(frame,time,preview)
+      stat.triangles+=triangles+2;stat.calls+=calls+1
+      transition.save(second)
+    }
+    if(state.mix<.81)expose(state,false)
+    if(state.mix>.19)expose(state.into,true)
+    transition.mix(state.mix)
+    return stat
+  }
+  function render(state,time,preview,transfer=0){
+    let {detail,progress=0,view,side=1,cut=76,openness=0,spread=0,passage:pass,
+      dusk=0,lock=0,passBy=0,diagram=0,offset,rotorAngle}=state
+    const switchover=pass?1-pass.rejoin:transfer
+    const boarding=lock>0&&switchover>0
+    const closeUp=detail&&resources[detail]
+    if(closeUp)closeUp.update(camera,progress,time,offset,rotorAngle,switchover||1,
+      pass?detail==='cockpit'?step(pass.t,22.72,23.88):1-step(pass.t,18.05,18.75):1,pass)
+    else if(pass)localCamera(camera,pass)
+    else if(view)pose(camera,view)
+    else return
+    if(boarding&&resources.engine){
+      fixedCamera.aspect=camera.aspect
+      resources.engine.update(fixedCamera,0,time,undefined,rotorAngle,switchover,step(lock,.599,.968))
+    }
+    for(const [name,r] of Object.entries(resources)){
+      r.group.visible=name===detail||boarding&&name==='engine'
+      if(name==='engine'&&r.group.visible){
+        // While the two fan meshes trade places their pivots must agree.
+        // The lens keeps moving independently through the entire fade.
+        r.group.position.copy(r.origin).add(r.delta)
+        if(boarding){
+          r.group.position.addScaledVector(r.flex,1-step(lock,.73,.984))
+        }else camera.position.add(r.delta)
+      }
+    }
+    if(pass){
+      localCamera(camera,pass)
+      camera.near=.023+1.6*step(pass.t,17.92,19.15)*(1-step(pass.t,19.87,22.58))
+      camera.updateProjectionMatrix()
+      passBy=1-step(pass.t,15.85,17.41)
+    }
+    const atGlass=detail==='window'&&!!closeUp
+    master.visible=pass?pass.t>=15.85:atGlass||!closeUp&&lock<.98
+    if(master.visible){
+      for(const item of turned)item.visible=!preview
+      const info={time,spread,openness,cut,side,diagram,switchover,rotorAngle}
+      air.update(info)
+      // Object3D.visible is tested against boolean false. Numeric zero still
+      // submits the interior, even when the uncut shell hides every seat.
+      const exposing=spread>0||(openness>0&&cut<73)||!!pass
+      const cockpit=inside&&view&&camera.position.x<15&&!preview?
+        (1-step(view.width,16,43))*(1-step(spread,0,.165)):0
+      air.surface.observer.value=pass?step(pass.t,22.26,23.44):0
+      air.surface.windscreen.value=pass?step(pass.t,21.03,22.7):cockpit
+      if(inside){
+        inside.update(info)
+        for(const piece of pieces){
+          const {code,obj,delta,from,to,deck,legs}=piece
+          if(state.release!==undefined)separate(piece,state.release,state.take)
+          else{
+            obj.quaternion.identity()
+            obj.position.copy(delta).multiplyScalar(step(spread,from,to))
+          }
+          if(legs){
+            const s=step(spread,.19,.53)
+            obj.scale.setScalar(s)
+            if(s!==1)obj.position.addScaledVector(gearPivot.copy(legs).applyQuaternion(obj.quaternion),1-s)
+          }
+          if(code==='cowl2'&&(lock||pass))obj.position.lerp(air.groups.engine2.position,pass?1:step(lock,.12,.57))
+          // Keep the near half of the fuselage below the camera until it has
+          // cleared the open side of the flight deck. The outer skin closes last.
+          if(pass&&(code==='skinL'||code==='bodyL'||code==='trimL')){
+            const ridge=step(pass.t,18.76,21.57)*pass.open
+            const dipping=step(pass.t,18.76,21.27)*(1-step(pass.t,21.66,23.10))
+            obj.position.x+=10*dipping
+            obj.position.y-=8*ridge
+            obj.position.z-=8*dipping
+          }
+          if(code==='flight'&&resources.cockpit&&detail==='cockpit'){
+            resources.cockpit.group.position.copy(obj.position)
+            for(const mesh of resources.cockpit.port)mesh.position.copy(air.groups.skinL.position).sub(obj.position)
+          }
+          if(passBy&&code!=='engine2'&&code!=='cowl2')obj.position.x-=passBy*131
+          obj.visible=(!deck||exposing||(cockpit>0&&(code==='flight'||code==='pilot')))&&(!legs||spread>.19)&&
+            !(switchover===1&&(code==='cowl2'||code==='engine2'))&&!(detail==='cockpit'&&code==='flight')
+        }
+      }
+      if(atGlass){
+        for(const [code,group] of Object.entries(air.groups)){
+          group.visible=inWindow(code)
+          group.position.setScalar(0)
+        }
+      }
+      for(const mesh of core)mesh.visible=spread>.025||(exposing&&mesh.name==='rad')
+    }
+    if(detail==='cockpit'&&!pass&&resources.cockpit)resources.cockpit.group.position.setScalar(0)
+    // The lamps and trails are world-anchored. Fade them before the
+    // first rotating joint leaves its socket in the alternate openings.
+    const glow=pass||closeUp?0:state.take&&state.release!==undefined?1-step(state.release,5.74,6.1):1-step(spread,0,.26)
+    wind.update(time,glow)
+    bulbs.update(time,glow,canvas.height)
+    sky.uniforms.density.value=pass?.23+.77*step(pass.t,16.91,18.85)*(1-step(pass.t,20.72,23.41)):
+      closeUp&&!atGlass?.23:1-.77*step(lock,.827,1)
+    sky.update(camera,time,dusk)
+    if(atGlass)closeUp.rollSky(sky,progress)
+    renderer.render(scene,camera)
+    return renderer.info.render
+  }
+
+  const gearPivot=new T.Vector3()
+  function index(){
+    pieces=[]
+    for(const {code,start,end,delta} of air.meta.assembly){
+      const obj=air.groups[code]||inside?.groups[code]
+      if(!obj)continue
+      const gear=code==='nose'||/^[bw][tb][LR]$/.test(code)
+      const legs=gear?new T.Box3().setFromObject(obj).getCenter(new T.Vector3()):null
+      pieces.push({code,obj,from:start,to:end,motion:releaseMotion(code,air.meta.assembly),delta:new T.Vector3().fromArray(delta),
+        deck:!air.groups[code],legs})
+    }
+  }
+  // Prime shaders and attribute buffers ahead of the visible shot. Preheating
+  // a tiny target avoids paying the full screen fill cost for a hidden frame.
+  async function warm(models){
+    if(lost||disposed||signal.aborted)return
+    const scratch=new T.Scene()
+    const meshes=[],maps=new Set()
+    for(const obj of models)obj.traverse(o=>{
+      if(o.isMesh)meshes.push(o)
+      for(const field of Object.values(o.material?.uniforms||{})){
+        const tex=field?.value
+        if(tex?.isTexture&&!tex.isRenderTargetTexture&&!tex.isDepthTexture&&tex.image?.width>=1024)maps.add(tex)
+      }
+    })
+    for(const tex of maps){
+      if(renderer.properties.get(tex).__webglTexture)continue
+      await tick()
+      if(lost||disposed||signal.aborted)return
+      renderer.initTexture(tex)
+      await tick()
+      if(lost||disposed||signal.aborted)return
+    }
+    scratch.children=meshes
+    await link(scratch)
+    if(lost||disposed||signal.aborted)return
+    // Keep a burst of hundreds of separate vertex buffers from stalling
+    // the compositor when both decks (or all turbine stages) arrive.
+    const rt=new T.WebGLRenderTarget(4,4,{samples:4})
+    try{
+      const budget=touch?4:8
+      let i=0
+      while(i<meshes.length){
+        await tick()
+        if(lost||disposed||signal.aborted)return
+        const batch=[],old=[]
+        let bytes=0
+        do{
+          const obj=meshes[i++],geo=obj.geometry
+          batch.push(obj)
+          old.push([obj,obj.frustumCulled,obj.visible])
+          obj.frustumCulled=false
+          obj.visible=true
+          bytes+=geo.index.array.byteLength
+          for(const data of new Set(Object.values(geo.attributes).map(a=>a.array)))bytes+=data.byteLength
+        }while(i<meshes.length&&batch.length<budget*4&&bytes<budget*1048576)
+        scratch.children=batch
+        const saved=renderer.getRenderTarget()
+        renderer.setRenderTarget(rt)
+        try{renderer.render(scratch,camera)}
+        finally{
+          renderer.setRenderTarget(saved)
+          for(const [o,c,v] of old){o.visible=v;o.frustumCulled=c}
+        }
+      }
+    }finally{rt.dispose()}
+  }
+  async function load(key){
+    signal.throwIfAborted()
+    if(key==='decks'){
+      inside=await loadDecks({base:subdir('decks'),signal})
+      if(disposed){inside.dispose();signal.throwIfAborted();return}
+      const objects=Object.values(inside.groups)
+      for(const group of objects)group.visible=false
+      master.add(...objects)
+      index()
+      await warm(objects)
+    }else if(key==='bank'||key==='far'||key==='ribs'){
+      const loaded=await packet(b,key,signal)
+      if(disposed)return
+      const objects=air.include(loaded)
+      for(const mesh of objects){
+        if(key==='ribs'||mesh.name==='rad')core.push(mesh)
+        else turned.push(mesh)
+      }
+      if(key==='far'||key==='bank'){
+        // Draw the assembled shadow casters, even if a panel is currently
+        // being inspected. Hidden core hardware sits outside this pass.
+        for(const m of core)m.visible=false
+        for(const m of turned)m.visible=true
+        air.shadows(renderer,lightMap)
+      }
+      for(const mesh of objects)mesh.visible=false
+      index()
+      await warm(objects)
+    }else if(details.includes(key)){
+      const detail=key==='window'?aircraftWindow():await loadDetail(key,{base:subdir('details'),signal})
+      if(disposed){detail.dispose();signal.throwIfAborted();return}
+      resources[key]=detail
+      detail.origin=detail.group.position.clone()
+      detail.delta=new T.Vector3().fromArray(air.meta.assembly.find(g=>g.code==='engine2').delta)
+      detail.flex=new T.Vector3().fromArray(air.meta.fans['2']).sub(detail.origin)
+      detail.group.visible=false
+      scene.add(detail.group)
+      await warm([detail.group])
+    }else throw Error('Unknown shot')
+    if(!disposed&&!signal.aborted)onStep(key)
+  }
+  function prepare(key){
+    if(!pending[key])pending[key]=load(key).catch(e=>{delete pending[key];throw e})
+    return pending[key]
+  }
+  let panorama=null
+  function fillSky(options={}){
+    // A lower-frequency version is present at every angle from frame one.
+    // These optional sectors must never hold up a tour or an orbit.
+    panorama??=(async()=>{
+      for(const i of [3,2,1]){
+        if(signal.aborted||disposed)return
+        await tick()
+        if(signal.aborted||disposed)return
+        try{
+          await sky.segment(i,renderer,options.fade?.()??false)
+          if(!signal.aborted)options.draw?.()
+        }catch(e){
+          if(qa&&!signal.aborted)console.warn('Optional sky sector',i,e)
+        }
+      }
+    })()
+    return panorama
+  }
+  function direct(t,time=0,x=0,y=0,epoch=time-t){
+    return timeline(camera.aspect,air.meta,time,t,x,y,epoch)
+  }
+  function hit(px,py){
+    const bounds=canvas.getBoundingClientRect()
+    const ray=new T.Raycaster()
+    ray.setFromCamera(new T.Vector2((px-bounds.x)*2/bounds.width-1,1-(py-bounds.y)*2/bounds.height),camera)
+    const targets=[]
+    master.traverseVisible(o=>{if(o.isMesh)targets.push(o)})
+    const pick=ray.intersectObjects(targets,false)
+    const point=pick.find(it=>{
+      const piece=it.object.name
+      const p=it.point.clone().sub(it.object.parent.position)
+      if(air.surface.opened.value>.5&&p.x>air.surface.edge.value){
+        if(/^(skin|keel|body|trim)[LR]$/.test(piece)&&
+          piece.endsWith(air.surface.side.value>0?'R':'L'))return false
+      }
+      return true
+    })
+    if(!point)return null
+    const code=point.object.name
+    const {x,y,z}=point.point.clone().sub(point.object.parent.position)
+    return {x,y,z,code}
+  }
+  return {renderer,camera,meta:air.meta,hit,resources,draw,direct,resize,dispose,prepare,fillSky,
+    ...(globalThis.__FLIGHT_DEBUG__?{subject:master}:{}),
+    get lost(){return lost},get count(){return pieces.length},get factor(){return factor}}
+}

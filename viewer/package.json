@@ -1,0 +1,19 @@
+{
+  "name": "a380-atlas-viewer",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "three": "^0.180.0",
+    "meshoptimizer": "^0.25.0",
+    "fflate": "^0.8.2"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2",
+    "esbuild": "0.28.2",
+    "gltf-validator": "2.0.0-dev.3.10"
+  }
+}

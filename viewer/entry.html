@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#091522">
+<title>Airbus A380 · D-AIMK</title>
+<link rel="icon" href="<!--mark-->">
+<link rel="preload" as="image" href="<!--cover-->">
+<style>
+:root{
+ --paper:#f8fafc;--cloud:#c1cedc;--gold:#ffcf54;--ink:#091522;--navy:#132437;--edge:rgba(197,218,239,.17);
+ --pad:clamp(34px,5vw,120px);--head:clamp(76px,10.5svh,112px);--safe:env(safe-area-inset-bottom,0px);
+ color-scheme:dark;font:normal 16px/1.48 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+ background:var(--ink);color:var(--paper);font-synthesis:none
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body,h1,h2,h3,p,ul{margin:0}
+body{min-width:300px;letter-spacing:-.012em}
+body:has(#aircraft:not([hidden])){overflow-x:hidden}
+a,button{color:inherit;text-decoration:none;background:none;border:0;padding:0;cursor:pointer;font:inherit;letter-spacing:inherit;-webkit-tap-highlight-color:transparent;outline-offset:3px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;display:block;flex-shrink:0}
+img{display:block;-webkit-user-drag:none}
+a:focus-visible,button:focus-visible,video:focus-visible{outline:2px solid var(--gold)}
+h1,h2,h3{line-height:1.03;font-weight:625;letter-spacing:-.045em}
+nav,a,button,.actions,.railTop,.links{display:flex;align-items:center}
+header{height:var(--head);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:env(safe-area-inset-top) var(--pad) 0;position:relative;z-index:3}
+.brand{font-size:23px;font-weight:665;letter-spacing:-.054em;gap:13px;width:max-content}
+.brand img{width:37px;transform:rotate(33deg)}
+.model{justify-self:end;font-size:13px;letter-spacing:.085em;font-weight:560;font-variant-numeric:tabular-nums;color:#f5f8fc}
+.model i{opacity:.52;font-style:normal;padding:0 10px}
+nav{background:#0918297a;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--edge);border-radius:30px;gap:2px;padding:4px}
+nav a{font-size:14px;min-height:36px;border-radius:26px;padding:0 19px;font-weight:525;color:#e3eaf3}
+nav a:hover,.minor:hover,.circle:hover{background:#ffffff24}
+nav a[aria-current=page]{background:#f9fbfe;color:#132337;font-weight:610}
+main{width:100%}
+#aircraft{min-height:calc(100svh - var(--head));display:flex;flex-direction:column;isolation:isolate;position:relative}
+.night{position:absolute;inset:calc(-1 * var(--head)) 0 0;background:linear-gradient(180deg,#233043 0,#14253a 53%,var(--ink) 88%);z-index:-3;overflow:hidden}
+.sky{position:absolute;top:41%;width:100%;aspect-ratio:8/7;transform:translateY(-50%);
+ background:url("<!--cover-->") no-repeat center/100% 100%;
+ -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 9%,#000 66%,transparent 93%);
+ mask-image:linear-gradient(180deg,transparent 0%,#000 9%,#000 66%,transparent 93%)}
+.night:after{content:"";position:absolute;inset:0;
+ background:linear-gradient(0deg,#091522 0%,#091522 12%,rgba(9,21,34,.88) 20%,rgba(9,21,34,.39) 30%,transparent 47%,transparent 77%,rgba(8,19,32,.59)),
+ linear-gradient(90deg,rgba(8,21,36,.94) 0%,rgba(8,21,36,.63) 22%,transparent 50%)}
+.lead{padding:4.7vh var(--pad) 3vh;min-height:386px;flex:1;display:flex;flex-direction:column;justify-content:center;align-items:start}
+.eyebrow{font-weight:620;font-size:clamp(12px,.93vw,16px);text-transform:uppercase;letter-spacing:.18em;color:#e6edf6}
+.lead h1{font-size:clamp(98px,10.4vw,210px);letter-spacing:-.082em;line-height:.98;font-variant-numeric:lining-nums;margin:12px 0 18px -.049em}
+.lead p{font-size:clamp(16px,1.34vw,23px);color:var(--cloud);font-weight:415;letter-spacing:-.02em}
+.dot{padding:0 11px;color:#8da2b8}
+.actions{margin-top:clamp(26px,4.6vh,52px);gap:12px;flex-wrap:wrap}
+.action{gap:10px;justify-content:center;font-size:16px;font-weight:610;min-height:52px;padding:0 24px;border-radius:32px;transition:background .18s}
+.primary{color:#102239;background:var(--gold)}
+.primary:hover{background:#ffe192}
+.minor{border:1px solid #aac2d164;background:#10233869;color:#fff;backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px)}
+.rail{padding:0 0 calc(clamp(26px,4.4vh,74px) + var(--safe))}
+.railTop{justify-content:space-between;margin:0 var(--pad) 14px;min-height:34px}
+.rail h2{font-size:clamp(19px,1.4vw,26px);font-weight:585;letter-spacing:-.02em}
+.links{gap:8px}
+.circle{width:34px;height:34px;border-radius:50%;border:1px solid #b7cde340;justify-content:center;transition:background .18s}
+.circle:disabled{opacity:.37;cursor:default}
+.circle svg{width:17px}
+#rail{display:flex;gap:clamp(12px,1.14vw,25px);overflow-x:auto;scrollbar-width:none;scroll-padding:var(--pad);scroll-snap-type:x proximity;padding:5px var(--pad)}
+#rail::-webkit-scrollbar{display:none}
+#rail a{width:clamp(149px,12.25vw,302px);display:block;flex-shrink:0;scroll-snap-align:start}
+#rail span{display:block;margin-top:8px;font-size:clamp(14px,1.04vw,20px);font-weight:520;letter-spacing:-.015em}
+#rail img{width:100%;aspect-ratio:40/23;border-radius:10px;object-fit:cover;box-shadow:0 3px 12px #070d161a;transition:filter .25s,transform .28s}
+#rail a:hover img{filter:brightness(1.09);transform:translateY(-3px)}
+#rail a:hover,.doc:hover h3,.textlink:hover{color:var(--gold)}
+.content{max-width:1710px;margin:0 auto;padding:clamp(22px,3.8vh,64px) var(--pad) calc(var(--safe) + 60px)}
+.content>h2,.pageHeading h2{font-size:clamp(40px,4.15vw,80px);margin-bottom:clamp(26px,4vh,45px);letter-spacing:-.059em}
+.pageHeading{display:flex;align-items:center;justify-content:space-between;gap:26px;margin:0 0 32px}
+.pageHeading h2{margin:0}
+.textlink{font-weight:570;gap:9px;font-size:16px}
+.textlink svg{width:17px}
+.cinema{display:grid;gap:3.3vw;grid-template-columns:minmax(0,1fr) 25%;align-items:start}
+video{background:#050a12;border-radius:13px;display:block;width:100%;aspect-ratio:40 / 23;outline-offset:3px}
+#movies{display:flex;flex-direction:column}
+#movies button{gap:17px;flex:1;text-align:left;background:none;line-height:1.3}
+#movies button+button{margin-top:23px}
+#movies img{width:39%;aspect-ratio:40 /23;border-radius:7px;object-fit:cover}
+#movies [aria-pressed=true] img{outline:2px solid var(--gold);outline-offset:3px}
+#movies [aria-pressed=true] .filmName{color:var(--gold)}
+.filmName{font-weight:590;font-size:clamp(15px,1.2vw,22px)}
+#movies small,.detail{display:block;font-weight:430;color:#aabed2;margin-top:5px;line-height:1.35;font-size:14px;letter-spacing:0;font-variant-numeric:tabular-nums}
+#playing{margin-top:19px;display:flex;justify-content:space-between;align-items:center}
+#playing h3{font-size:25px;font-weight:575;letter-spacing:-.026em}
+#download{color:var(--cloud)}
+#download:hover{color:var(--gold)}
+#docs{display:grid;grid-template-columns:1fr 1fr;gap:clamp(16px,2.4vw,60px)}
+.doc{display:block;min-width:0}
+.doc>img{width:100%;aspect-ratio:1.414;object-fit:contain;box-shadow:1px 5px 19px #03081343}
+.doc h3{font-size:clamp(20px,1.59vw,26px);margin:0 0 10px;letter-spacing:-.025em;font-weight:580;transition:color .15s}
+.row{display:flex;align-items:center;justify-content:space-between;margin-top:21px;gap:14px}
+#docs .detail{font-size:15px}
+.row svg{width:24px;height:24px}
+#drawings .actions{margin-top:32px;flex-wrap:wrap}
+@media(max-width:700px){#drawings .actions{display:grid;grid-template-columns:1fr;gap:12px}}
+.filegrid{display:grid;grid-template-columns:1fr 1fr;gap:7.6vw}
+.group+.group{margin-top:38px}
+.group h3{font-size:23px;letter-spacing:-.03em;font-weight:595;margin-bottom:12px}
+.file{gap:17px;border-bottom:1px solid var(--edge);padding:15px 0;font-weight:560;transition:color .2s}
+.file b{font-weight:575;font-size:17px;letter-spacing:-.015em}
+.file img{width:82px;aspect-ratio:40 /23;object-fit:cover;border-radius:6px}
+.file svg{margin-left:auto;color:var(--cloud)}
+.file:hover,.file:hover svg{color:var(--gold)}
+.note{margin-top:18px;font-size:15px;color:var(--cloud);max-width:44ch}
+.note strong{font-weight:600;color:#f1f5fa}
+.context{margin-top:42px;padding-top:22px;border-top:1px solid var(--edge);color:var(--cloud);font-size:14px;max-width:94ch;line-height:1.65}
+@media(min-aspect-ratio:19/10) and (min-width:900px){
+ .lead{padding-top:2vh;min-height:315px}
+ .lead h1{font-size:clamp(83px,15vh,170px)}
+ .rail{padding-bottom:22px}
+ #rail a{width:clamp(153px,20vh,279px)}
+}
+@media(max-width:1050px){
+ .model{font-size:12px}.model i{padding:0 5px}.brand{font-size:21px;gap:10px}.brand img{width:33px}nav a{padding:0 15px}
+ .cinema{grid-template-columns:1fr}.cinema video{max-height:62svh}#movies{display:grid;grid-template-columns:repeat(4,1fr);margin-top:9px;gap:24px}
+ #movies button{display:block}#movies img{width:100%;margin-bottom:12px}#movies button+button{margin:0}
+ .action{padding:0 19px;min-height:48px;font-size:15px}
+ .lead{justify-content:end;padding-bottom:6svh}.lead h1{font-size:clamp(98px,13vw,132px)}
+}
+@media(max-width:845px){
+ .model{display:none}header{grid-template-columns:1fr auto}.brand{font-size:20px}
+ .filegrid{gap:4.5vw}.file img{width:65px}.file{gap:12px}.file b{font-size:16px}
+ .action{font-size:15px}
+}
+@media(max-width:700px){
+ :root{--pad:22px;--head:calc(66px + env(safe-area-inset-top,0px))}
+ header{grid-template-columns:min-content auto;gap:13px}
+ .brand span{display:none}.brand img{width:32px}
+ nav{justify-self:end;padding:3px;gap:0;max-width:100%}
+ nav a{font-size:13px;min-height:31px;padding:0 clamp(9px,2.78vw,16px)}
+ .lead{justify-content:center;padding:clamp(190px,57vw,407px) var(--pad) 32px;min-height:0}
+ .lead h1{font-size:clamp(82px,23vw,124px);margin:9px 0 9px -.044em}
+ .lead p{font-size:16px}.actions{margin-top:26px;gap:10px;flex-wrap:nowrap}
+ .action{font-size:15px;min-height:47px;padding:0 18px;gap:8px}
+ .rail{padding-bottom:calc(24px + var(--safe))}.railTop{margin-bottom:9px}
+ .rail h2{font-size:18px}#rail span{font-size:14px;margin-top:6px}
+ .content{padding-top:23px}.content>h2,.pageHeading h2{font-size:37px}
+ .pageHeading{flex-direction:column;align-items:start;gap:14px;margin-bottom:24px}
+ #docs,.filegrid,.cinema{display:block}.doc+.doc,.filegrid>div+div{margin-top:31px}
+ .row{margin-top:14px}.doc h3{margin-bottom:6px}#docs .detail{font-size:14px}
+ .group h3{font-size:20px;margin-bottom:4px}
+ .group+.group{margin-top:29px}.file{padding:13px 0}.file img{width:74px}.file .detail{font-size:13px}
+ .note{font-size:14px}.context{margin-top:29px}
+ #movies{display:grid;grid-template-columns:1fr 1fr;gap:24px 18px;margin-top:36px}
+ #movies button{align-self:start}#movies img{margin-bottom:9px}#movies small{font-size:13px}
+ #playing{margin-top:12px}#playing h3{font-size:21px}#playing a{font-size:15px}
+}
+@media(max-width:365px){
+ :root{--pad:16px}nav a{font-size:12px;padding:0 8px}.action{font-size:14px;padding:0 12px}header{gap:8px}.lead p{font-size:15px}
+}
+@media(min-width:701px) and (max-width:1050px) and (min-aspect-ratio:6/5){
+ .lead{justify-content:center;padding-bottom:0}.lead h1{font-size:10.8vw}
+}
+@media(max-aspect-ratio:6/5){
+ .sky{top:29%;left:50%;width:140%;transform:translate(-62.6%,-50%)}
+ .night:after{background:linear-gradient(180deg,#0b192c77,transparent 23%,transparent 34%,#091522b5 49%,#091522 74%)}
+ .lead{padding-top:37vw;padding-bottom:4svh;justify-content:center}
+}
+@media(max-width:700px){
+ .sky{top:calc(var(--head) + 32vw);left:50%;width:144%;transform:translate(-62.6%,-50%)}
+ .lead{padding-top:clamp(182px,56vw,405px);padding-bottom:32px}
+ .night:after{background:linear-gradient(180deg,#031123a8,transparent calc(var(--head) + 13vw),
+ transparent calc(var(--head) + 33vw),#091522cc calc(var(--head) + 61vw),#091522 calc(var(--head) + 80vw))}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <a href="#aircraft" class="brand" aria-label="A380 Atlas home"><img src="<!--mark-->" alt=""><span>A380 Atlas</span></a>
+ <nav aria-label="Collection">
+   <a href="#aircraft" aria-current="page">Aircraft</a><a href="#films">Films</a><a href="#drawings">Drawings</a><a href="#files">Files</a>
+ </nav>
+ <div class="model">A380-841<i> / </i>D-AIMK</div>
+</header>
+<main>
+<section id="aircraft" aria-label="Lufthansa D-AIMK">
+ <div class="night"><div class="sky"></div></div>
+ <div class="lead">
+   <div class="eyebrow">Airbus <span class="dot">·</span> Lufthansa</div>
+   <h1>A380</h1>
+   <p>Two passenger decks<span class="dot">·</span>509 seats</p>
+   <div class="actions">
+     <a class="action primary" href="Explore%20A380.html" data-pre="cube">Explore in 3D</a>
+     <a class="action minor" href="Inside%20A380.html" data-pre="split">See inside</a>
+   </div>
+ </div>
+ <div class="rail">
+   <div class="railTop"><h2>On board</h2><div class="links"><button aria-label="Previous views" id="prev" class="circle" data-pre="left"></button><button aria-label="More views" id="next" class="circle" data-pre="right"></button></div></div>
+   <div id="rail"></div>
+ </div>
+</section>
+<section class="content" id="films" aria-label="Films" hidden>
+ <h2>Films</h2>
+ <div class="cinema">
+  <div>
+   <video controls playsinline preload="metadata"></video>
+   <div id="playing"><h3 id="movieName"></h3><a id="download" href="#" download data-pre="down">Save film</a></div>
+  </div>
+  <div id="movies"></div>
+ </div>
+</section>
+<section class="content" id="drawings" aria-label="Drawings" hidden>
+ <div class="pageHeading"><h2>Drawings</h2><a class="textlink" href="Explore%20A380.html#atlas" data-post="open">Inspect the cutaway in 3D</a></div>
+ <div id="docs"></div>
+ <div class="actions">
+  <a class="action primary" href="A380%20Drawings.html" data-pre="split">Compare with Airbus CAD</a>
+  <a class="action minor" href="A380%20Drawings.html#Scan" data-pre="scan">Scan 267 sections</a>
+  <a class="action minor" href="A380%20-%20Cutaway.png" data-pre="expand">View 24,000 px image</a>
+ </div>
+</section>
+<section class="content" id="files" aria-label="Files" hidden>
+ <h2>Model files</h2>
+ <div class="filegrid"><div id="models"></div><div id="others"></div></div>
+ <p class="context">A visual reconstruction using Airbus planning drawings and Lufthansa’s 509-seat layout. The internal fittings, mechanisms and flight sequence are illustrative. Scenes 46 and 47 show the full-length beds. In the recliner animation, the pads shorten to fit the fixed seat shells.</p>
+</section>
+</main>
+<script>
+'use strict'
+const data=/*MODEL*/null
+const $=q=>document.querySelector(q)
+const paths={
+ cube:'M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10',
+ scan:'M12 2v20 M8 4a9 9 0 0 0 0 16 M16 4a9 9 0 0 1 0 16 M4 10h16 M4 15h16',
+ split:'M9 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5 M15 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5 M12 2v20 M16 12h3 M5 12h3',
+ left:'M14.5 5.5L8 12l6.5 6.5',right:'M9.5 5.5L16 12l-6.5 6.5',
+ open:'M5 19 19 5M6 5h13v13',down:'M12 3v12m-5-5 5 5 5-5 M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4',
+ expand:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6 M4 4l5 5m6 6 5 5'
+}
+function icon(name){
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path')
+ svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true')
+ p.setAttribute('d',paths[name]);svg.append(p);return svg
+}
+function element(parent,tag,cls='',text){
+ const e=document.createElement(tag);if(cls)e.className=cls
+ if(text)e.textContent=text
+ parent.append(e);return e
+}
+function thumb(parent,src){const image=element(parent,'img');image.alt='';image.src=src;return image}
+for(const b of document.querySelectorAll('[data-pre]'))b.prepend(icon(b.dataset.pre))
+for(const b of document.querySelectorAll('[data-post]'))b.append(icon(b.dataset.post))
+if(data.small){
+ $('nav').hidden=true
+ for(const s of document.querySelectorAll('main .content'))s.remove()
+ $('header').style.gridTemplateColumns='1fr auto'
+}
+const rail=$('#rail'),prev=$('#prev'),next=$('#next')
+for(const shot of data.rail){
+ const a=element(rail,'a')
+ a.href=shot.link
+ thumb(a,shot.img)
+ element(a,'span','',shot.name)
+}
+function railState(){
+ prev.disabled=rail.scrollLeft<2
+ next.disabled=rail.scrollWidth-rail.clientWidth-rail.scrollLeft<2
+}
+function advance(dir){
+ const w=rail.children[1].offsetLeft-rail.children[0].offsetLeft
+ const amount=Math.max(1,Math.floor((rail.clientWidth-rail.firstChild.offsetLeft*2)/w)-1)*w
+ rail.scrollBy({left:dir*amount,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+}
+prev.onclick=()=>advance(-1)
+next.onclick=()=>advance(1)
+rail.addEventListener('scroll',railState,{passive:true})
+new ResizeObserver(railState).observe(rail)
+railState()
+const player=$('video')
+let current=-1
+function movie(i,play=false){
+ const v=data.films[i]
+ if(current!==i){
+   const keepGoing=!player.paused&&!player.ended
+   player.pause()
+   player.poster=v.poster
+   if(v.src)player.src=v.src
+   else{player.removeAttribute('src');player.load()}
+   player.setAttribute('aria-label',v.name)
+   $('#movieName').textContent=v.name
+   $('#download').href=v.src
+   $('#download').hidden=!v.src
+   const items=$('#movies').children
+   for(let j=0;j<items.length;j++)items[j].setAttribute('aria-pressed',j===i)
+   current=i
+   play=play||keepGoing
+ }
+ if(play&&v.src)player.play().catch(()=>{})
+ if(location.hash.startsWith('#films')){
+   try{history.replaceState(null,'','#films/'+(i+1))}catch{}
+ }
+}
+data.films.forEach((v,i)=>{
+ const b=element($('#movies'),'button')
+ thumb(b,v.thumb)
+ const txt=element(b,'span')
+ element(txt,'span','filmName',v.name)
+ element(txt,'small','',v.duration)
+ b.onclick=()=>movie(i,true)
+})
+for(const d of data.docs){
+ const a=element($('#docs'),'a','doc');a.href=d.link
+ thumb(a,d.preview)
+ const row=element(a,'div','row'),box=element(row,'div')
+ element(box,'h3','',d.name)
+ element(box,'div','detail',d.caption+'  ·  '+d.size)
+ row.append(icon('open'))
+}
+Object.entries(data.files).forEach(([name,entries],i)=>{
+ const group=element(i<2?$('#models'):$('#others'),'div','group')
+ element(group,'h3','',name)
+ for(const x of entries){
+  const a=element(group,'a','file')
+  a.href=x.link
+  if(x.kind==='USDZ')a.rel='ar'
+  else if(!['HTML','PNG','MD'].includes(x.kind))a.download=x.file.split('/').pop()
+  else if(x.kind==='MD')a.download='Sources.md'
+  a.title=x.file
+  thumb(a,x.img)
+  const box=element(a,'span')
+  element(box,'b','',x.name)
+  element(box,'span','detail',x.kind+(x.size?'  ·  '+x.size:''))
+  a.append(icon(a.download?'down':'open'))
+ }
+ if(i===0){
+   const tip=element(group,'p','note')
+   tip.append('For seat search and section controls on Mac, double-click ')
+   element(tip,'strong','','Open A380.command')
+   tip.append(' in this folder. Blender 5.2 is required. Keep A380 Sections.blend beside A380.blend to use the section camera.')
+ }
+})
+function select(){
+ const [choice,n]=location.hash.slice(1).split('/')
+ const id=!data.small&&['films','drawings','files'].includes(choice)?choice:'aircraft'
+ for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==id
+ for(const a of document.querySelectorAll('nav a')){
+  if(a.hash==='#'+id)a.setAttribute('aria-current','page')
+  else a.removeAttribute('aria-current')
+ }
+ if(id==='films')movie(Math.max(0,Math.min(data.films.length-1,Number(n)-1||0)))
+ else player?.pause()
+ if(id==='aircraft')railState()
+ scrollTo(0,0)
+}
+window.addEventListener('hashchange',select)
+for(const a of document.querySelectorAll('header a'))a.addEventListener('click',e=>{
+ if(e.ctrlKey||e.shiftKey||e.metaKey||e.altKey||e.button!==0)return
+ e.preventDefault()
+ try{history.pushState(null,'',a.hash);select()}catch{location.hash=a.hash}
+})
+window.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey)return
+ if(e.key==='Escape'&&!document.fullscreenElement&&$('#aircraft').hidden)location.hash='aircraft'
+ if(!$('#aircraft').hidden&&e.target===document.body&&['ArrowRight','ArrowLeft'].includes(e.key))advance(e.key==='ArrowRight'?1:-1)
+})
+select()
+</script>
+</body>
+</html>

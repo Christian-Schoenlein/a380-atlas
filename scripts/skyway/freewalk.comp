@@ -1,0 +1,67 @@
+// Each bit records visibility of a cluster of original triangles from
+// some point inside this cell. The colour and depth images never leave
+// the interactive WebGL renderer. This pass only measures line of sight.
+#version 460
+#extension GL_EXT_ray_query : require
+
+layout(local_size_x=8,local_size_y=8) in;
+layout(binding=0) uniform accelerationStructureEXT cabin;
+layout(std430,binding=1) buffer Visibility { uint hits[]; };
+layout(binding=2) uniform accelerationStructureEXT shell;
+layout(push_constant) uniform Work {
+    vec4 lo;
+    vec4 span;
+    uint samples;
+    uint seed;
+    uint shift;
+    uint offset;
+} job;
+
+uint hash(uint a) {
+    a^=a>>16; a*=0x7feb352du; a^=a>>15; a*=0x846ca68bu;
+    return a^(a>>16);
+}
+float rand(inout uint state) {
+    state=1664525u*state+1013904223u;
+    return float(state>>8)*(1./16777216.);
+}
+void main() {
+    uvec3 p=gl_GlobalInvocationID;
+    if(any(greaterThanEqual(p.xy,uvec2(job.samples))))return;
+    uint state=hash(job.seed+65537u*p.z+92821u*gl_WorkGroupID.x+68917u*gl_WorkGroupID.y);
+    // Stratify the origins as well as the ray directions. Neighbouring
+    // rays remain coherent at the granularity of a warp.
+    vec3 origin=job.lo.xyz+job.span.xyz*vec3(rand(state),rand(state),rand(state));
+    state=hash(state^gl_LocalInvocationIndex);
+    vec2 uv=2.*(vec2(p.xy)+vec2(rand(state),rand(state)))/float(job.samples)-1.;
+    float d=(p.z&1u)!=0u?1.:-1.;
+    vec3 direction=p.z<2u?vec3(d,uv):p.z<4u?vec3(uv.x,d,uv.y):vec3(uv,d);
+    float reach=85.;
+    rayQueryEXT q;
+    rayQueryInitializeEXT(q,cabin,gl_RayFlagsOpaqueEXT,255,origin,.0062,direction,85.);
+    while(rayQueryProceedEXT(q)){}
+    if(rayQueryGetIntersectionTypeEXT(q,true)!=gl_RayQueryCommittedIntersectionNoneEXT){
+        uint cluster=uint(rayQueryGetIntersectionPrimitiveIndexEXT(q,true))>>job.shift;
+        atomicOr(hits[cluster>>5u],1u<<(cluster&31u));
+        // The finite footprint of a fragment spans edges and seams.
+        // Retain the trim, stitches and recessed graphics just behind
+        // the first hit. A solid surface never blocks its own lining.
+        float t=rayQueryGetIntersectionTEXT(q,true);
+        float margin=.015+min(.12,t*.011);
+        reach=t+margin;
+        rayQueryEXT layer;
+        rayQueryInitializeEXT(layer,cabin,gl_RayFlagsNoOpaqueEXT,255,origin,max(.0062,t-.0005),direction,t+margin);
+        while(rayQueryProceedEXT(layer)){
+            uint other=uint(rayQueryGetIntersectionPrimitiveIndexEXT(layer,false))>>job.shift;
+            if(other!=cluster)atomicOr(hits[other>>5u],1u<<(other&31u));
+        }
+    }
+    // The full wing is visible through a window. Include *all* layers
+    // of both resolutions along a ray that gets past the furnishings.
+    rayQueryEXT exterior;
+    rayQueryInitializeEXT(exterior,shell,gl_RayFlagsNoOpaqueEXT,255,origin,.0062,direction,reach);
+    while(rayQueryProceedEXT(exterior)){
+        uint other=job.offset+(uint(rayQueryGetIntersectionPrimitiveIndexEXT(exterior,false))>>job.shift);
+        atomicOr(hits[other>>5u],1u<<(other&31u));
+    }
+}

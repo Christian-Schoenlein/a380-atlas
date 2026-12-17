@@ -1,0 +1,66 @@
+# A380 Atlas
+
+[![A Lufthansa A380 climbing over clouds in the evening light](docs/images/flight.jpg)](https://a380.christianschoenlein.de/)
+
+**[Explore in 3D](https://a380.christianschoenlein.de/)**  ·  [Watch the aircraft come apart](https://a380.christianschoenlein.de/?take=10#tour)  ·  [Walk the cabin](https://a380.christianschoenlein.de/#walk/1)  ·  [Browse the gallery](https://a380.christianschoenlein.de/#gallery)
+
+A380 Atlas is an editable reconstruction of Lufthansa’s Airbus A380-841 **D-AIMK**. Python builds the aircraft in Blender, from the wing spars down to the buckles on all 509 seats. The Three.js viewer lets you peel back the fuselage in flight, step onto either passenger deck and look out the window from a seat you choose.
+
+Try [seat 71A](https://a380.christianschoenlein.de/#sit/71A), then [slice through the aircraft at the same seat](https://a380.christianschoenlein.de/#scan/71A). Both views use the same underlying geometry.
+
+| [Flight deck](https://a380.christianschoenlein.de/#model/25-15) | [First Class · 1A](https://a380.christianschoenlein.de/#bed/1A/27-01) |
+|:---:|:---:|
+| [![Flight deck from the observer seat](docs/images/cockpit.jpg)](https://a380.christianschoenlein.de/#model/25-15) | [![First Class suite and window-side console](docs/images/suite.jpg)](https://a380.christianschoenlein.de/#bed/1A/27-01) |
+| **[Inside the nacelle](https://a380.christianschoenlein.de/#model/48-07)** | **[Exploded assembly](https://a380.christianschoenlein.de/#assembly)** |
+| [![Trent 970 with its cowling open](docs/images/engine.jpg)](https://a380.christianschoenlein.de/#model/48-07) | [![Airframe, engines and cabin decks separated](docs/images/assembly.jpg)](https://a380.christianschoenlein.de/#assembly) |
+
+## Build the aircraft
+
+With Blender 5.2.1 on your PATH, run these commands from the repository root. The parked aircraft builds from the included assets without downloading the web edition.
+
+```bash
+mkdir -p build
+blender --background --factory-startup --python-exit-code 1 --python build.py -- --save build/aircraft.blend
+```
+
+Open `build/aircraft.blend` in Blender. For the flight rig, motion studies and cross sections, see the [studio build guide](STUDIO.md#rebuild-the-blender-file).
+
+## Run the web viewer
+
+Use Python 3.11 or later, Node.js 26 and Bun. The first run downloads **about 4.5 GB** of model data, rendered lighting and media. It checks each file against the [Flight 7 checksums](docs/Flight7.sha256) and reuses verified files after an interruption.
+
+```bash
+bun install --cwd viewer --frozen-lockfile
+python3 scripts/flight7.py --download
+python3 scripts/skyway/serve.py 8080 build/flight7
+```
+
+Open [localhost:8080](http://127.0.0.1:8080/) in a WebGL 2 browser. After editing the viewer, run this in another terminal and refresh.
+
+```bash
+python3 scripts/flight7.py --code-only
+```
+
+Already have an extracted Flight 7 site? Replace the download command with this one, pointing to the folder containing `index.html`.
+
+```bash
+python3 scripts/flight7.py --from-folder "/path/to/A380 Flight 7"
+```
+
+## Where to start in the code
+
+| To change | Start here |
+|---|---|
+| Fuselage shape and wing profiles | [Cross sections](src/section.py) and [airfoils](src/foils.py) |
+| Seat geometry and layout | [Seats](src/seats.py) |
+| Camera moves and Zero G separation | [Tour director](viewer/skyway/flight/director.js) and [separation](viewer/skyway/flight/separation.js) |
+| Streaming and baked lighting | [Geometry streaming](viewer/skyway/stream/README.md) and [lighting transfer](viewer/skyway/transfer/README.md) |
+| Seatback cameras and music | [Camera feeds](viewer/skyway/inflight/feeds/README.md) and [sound synthesis](viewer/skyway/inflight/music/README.md) |
+
+The [production workflow](viewer/skyway/README.md) describes the intermediate caches needed to regenerate web assets. The finished Blender files, private production history, render caches and external reference files are excluded from this repository. See [hosting and controls](docs/Flight.md) for deep links and deployment details.
+
+## Accuracy and licensing
+
+This independent visual study draws on [public drawings, seat plans and photographs](SOURCES.md). Hidden equipment, routing, finishes and motion are partly inferred. Do not use the model for engineering, maintenance or flight training.
+
+The original source code is [MIT licensed](LICENSE). The license excludes the artwork, model data and branding. See [attribution and asset terms](NOTICE.md) for details.

@@ -1,0 +1,78 @@
+#version 460
+#extension GL_EXT_ray_query : require
+layout(local_size_x=64) in;
+struct Site { vec4 p,n; };
+struct Record { vec4 mean,side,key,bent,sun; };
+layout(binding=0) uniform accelerationStructureEXT scene;
+layout(binding=7,std430) restrict readonly buffer Points{ Site sites[]; };
+layout(binding=8,std430) restrict writeonly buffer Results{ Record records[]; };
+layout(push_constant) uniform Work { uint first,samples,depth,direct,kind,total,end,pad; } work;
+const float pi=3.141592653589793;
+float nearest(vec3 p,vec3 d,float distance){
+ rayQueryEXT q;
+ rayQueryInitializeEXT(q,scene,gl_RayFlagsOpaqueEXT,255u,p,.00018,d,distance);
+ while(rayQueryProceedEXT(q)){}
+ return rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT?
+   distance:rayQueryGetIntersectionTEXT(q,true);
+}
+bool clearPath(vec3 p,vec3 d,float distance){
+ rayQueryEXT q;
+ rayQueryInitializeEXT(q,scene,gl_RayFlagsOpaqueEXT|gl_RayFlagsTerminateOnFirstHitEXT,255u,p,.00018,d,distance);
+ while(rayQueryProceedEXT(q)){}
+ return rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT;
+}
+vec2 disk(float u,float v){return sqrt(u)*vec2(cos(2.*pi*v),sin(2.*pi*v));}
+vec3 world(vec3 n,vec2 xy){
+ vec3 t=normalize(cross(n,abs(n.z)<.87?vec3(0,0,1):vec3(0,1,0)));
+ return n*sqrt(max(0.,1.-dot(xy,xy)))+t*xy.x+cross(n,t)*xy.y;
+}
+float panel(vec3 p,vec3 n,vec3 q){
+ vec3 dir=q-p;
+ float d=length(dir);
+ dir/=max(.0001,d);
+ float m=max(0.,dot(n,dir))/(.38+d*d);
+ if(m<=0.||d<.01)return 0.;
+ return clearPath(p,dir,d-.005)?m:0.;
+}
+float shadow(vec3 p,vec3 n,vec3 dir,vec2 offset,float range){
+ vec3 ray=world(normalize(dir),offset);
+ float m=max(0.,dot(n,ray));
+ if(m<=0.)return 0.;
+ return clearPath(p,ray,range)?m:0.;
+}
+
+// A380 main deck. Up to x=21.8925 the port windows have a 635 mm
+// pitch, followed by the run at 660.4 mm. The real liner in the ray
+// acceleration structure stops light at the blocked windows and exits.
+void main(){
+ uint j=work.first+gl_GlobalInvocationID.x;
+ if(j>=work.end)return;
+ vec3 n=sites[j].n.xyz;
+ if(dot(n,n)<.5)n=vec3(0,0,1);
+ n=normalize(n);
+ vec3 p=sites[j].p.xyz+n*.00029;
+ float signY=p.y<0.?-1.:1.;
+ float dx=p.x<22.21?.635:.6604;
+ float start=p.x<22.21?7.9225:22.5275;
+ float window=start+round((p.x+.30-start)/dx)*dx;
+ float phi=fract(float(j%1024u)*.279295);
+ vec4 ao=vec4(0),key=vec4(0),side=vec4(0),sun=vec4(0);
+ float total=float(work.samples);
+ for(uint i=0;i<work.samples;i++){
+  vec2 uv=vec2((float(i)+.5)/total,fract(phi+float(i)*.618033988749895));
+  vec2 xy=disk(uv.x,uv.y);
+  float d=nearest(p,world(n,xy),.59);
+  vec4 spread=vec4(.007,.036,.16,.54);
+  ao+=smoothstep(.04*spread,spread,vec4(d));
+  vec3 o=vec3(window+xy.x*.134,3.456*signY,6.187+xy.y*.177);
+  side.x+=panel(p,n,o-vec3(dx,0,0));
+  side.y+=panel(p,n,o);
+  side.z+=panel(p,n,o+vec3(dx,0,0));
+  float x=p.x+(uv.x-.40)*2.65;
+  // Diffusers in both pelmets above the aisle.
+  key.x+=panel(p,n,vec3(x,(.528+.06*(uv.y-.5))*signY,7.421));
+  key.y+=panel(p,n,vec3(x,(2.217+.07*(uv.y-.5))*signY,7.42));
+  sun.x+=shadow(p,n,vec3(.86,-1.,.165),xy*.058,6.);
+ }
+ records[j]=Record(ao/total,side/total,key/total,vec4(0),sun/total);
+}

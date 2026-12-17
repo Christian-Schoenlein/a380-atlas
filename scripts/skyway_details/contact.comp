@@ -1,0 +1,103 @@
+#version 460
+#extension GL_EXT_ray_query : require
+layout(local_size_x=64) in;
+struct Site { vec4 p,n; };
+struct Record { vec4 mean,side,key,bent,sun; };
+layout(binding=0) uniform accelerationStructureEXT scene;
+layout(binding=7,std430) restrict readonly buffer Points{ Site sites[]; };
+layout(binding=8,std430) restrict writeonly buffer Results{ Record records[]; };
+layout(push_constant) uniform Work { uint first,samples,depth,direct,kind,total,end,pad; } work;
+const float pi=3.141592653589793;
+float nearest(vec3 p,vec3 d,float distance){
+ rayQueryEXT q;
+ rayQueryInitializeEXT(q,scene,gl_RayFlagsOpaqueEXT,255u,p,.00018,d,distance);
+ while(rayQueryProceedEXT(q)){}
+ return rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT?
+   distance:rayQueryGetIntersectionTEXT(q,true);
+}
+bool clearPath(vec3 p,vec3 d,float distance){
+ rayQueryEXT q;
+ rayQueryInitializeEXT(q,scene,gl_RayFlagsOpaqueEXT|gl_RayFlagsTerminateOnFirstHitEXT,255u,p,.00018,d,distance);
+ while(rayQueryProceedEXT(q)){}
+ return rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT;
+}
+vec2 disk(float u,float v){return sqrt(u)*vec2(cos(2.*pi*v),sin(2.*pi*v));}
+vec3 world(vec3 n,vec2 xy){
+ vec3 t=normalize(cross(n,abs(n.z)<.87?vec3(0,0,1):vec3(0,1,0)));
+ return n*sqrt(max(0.,1.-dot(xy,xy)))+t*xy.x+cross(n,t)*xy.y;
+}
+float panel(vec3 p,vec3 n,vec3 q){
+ vec3 dir=q-p;
+ float d=length(dir);
+ dir/=max(.0001,d);
+ float m=max(0.,dot(n,dir))/(.38+d*d);
+ if(m<=0.||d<.01)return 0.;
+ return clearPath(p,dir,d-.005)?m:0.;
+}
+float shadow(vec3 p,vec3 n,vec3 dir,vec2 offset,float range){
+ vec3 ray=world(normalize(dir),offset);
+ float m=max(0.,dot(n,ray));
+ if(m<=0.)return 0.;
+ return clearPath(p,ray,range)?m:0.;
+}
+void main(){
+ uint j=work.first+gl_GlobalInvocationID.x;
+ if(j>=work.end)return;
+ bool engine=work.depth==0u,cabin=work.depth==1u;
+ vec3 n=sites[j].n.xyz;
+ if(dot(n,n)<.5)n=vec3(0,0,1);
+ n=normalize(n);
+ vec3 p=sites[j].p.xyz+n*(engine?.00043:.00029);
+ float phi=fract(float(j%1024u)*.279295);
+ vec4 ao=vec4(0),key=vec4(0),side=vec4(0),sun=vec4(0);
+ vec3 bent=vec3(0);
+ float total=float(work.samples);
+ for(uint i=0;i<work.samples;i++){
+  vec2 uv=vec2((float(i)+.5)/total,fract(phi+float(i)*.618033988749895));
+  vec2 xy=disk(uv.x,uv.y);
+  vec3 ray=world(n,xy);
+  float d=nearest(p,ray,engine?.36:.56);
+  vec4 spread=engine?vec4(.006,.034,.11,.34):vec4(.009,.051,.172,.51);
+  vec4 w=smoothstep(.04*spread,spread,vec4(d));
+  ao+=w;
+  bent+=w.z*ray;
+  if(engine)continue;
+  if(work.depth==3u){
+   // Two opposed rows of recessed service lights above the transfer deck.
+   vec3 slot=vec3(.54*(uv.x-.5),.11*(uv.y-.5),0.);
+   side.x+=panel(p,n,vec3(10.194,-1.602,4.873)+slot);
+   side.y+=panel(p,n,vec3(10.194, 1.602,4.873)+slot);
+   side.z+=panel(p,n,vec3(11.835,-1.602,4.873)+slot);
+   key.x+=panel(p,n,vec3(11.835, 1.602,4.873)+slot);
+   key.y+=panel(p,n,vec3(13.477, 1.602,4.873)+slot);
+  }else if(work.depth==4u){
+   vec3 pool=vec3(.41*xy.x,.155*xy.y,0.);
+   side.x+=panel(p,n,vec3(20.092,0,4.836)+pool);
+   side.y+=panel(p,n,vec3(22.58,0,4.836)+pool);
+   // Each personal reading light is recessed in the head end of its berth.
+   float sideSign=sign(p.y);
+   float x=(p.x<21.672?20.594:22.75)-.816*sideSign;
+   vec3 lamp=vec3(x,.955*sideSign,(p.z<4.008?3.57:4.47));
+   side.z+=panel(p,n,lamp+vec3(xy*.055,0));
+   key.x+=panel(p,n,vec3(21.69+4.14*(uv.x-.5),.534*sideSign,4.867));
+   key.y+=panel(p,n,vec3(21.69+4.14*(uv.x-.5),-.534*sideSign,4.867));
+  }else if(cabin){
+   vec3 aperture=vec3(xy.x*.133,xy.y*.069,xy.y*.184);
+   side.x+=panel(p,n,vec3(13.01,-2.81,8.95)+aperture);
+   side.y+=panel(p,n,vec3(13.64,-2.81,8.95)+aperture);
+   side.z+=panel(p,n,vec3(14.27,-2.81,8.95)+aperture);
+   key.x+=panel(p,n,vec3(13.706,-1.835,9.525)+vec3(xy*.055,0));
+   key.y+=panel(p,n,vec3(13.83,-2.063,9.486)+vec3(uv.x*2.35-1.175,uv.y*.1,0));
+   sun.x+=shadow(p,n,vec3(-.84,-1.,.26),xy*.068,3.);
+  }else{
+   vec3 port=vec3(.05*xy.x,.37*xy.x,.18*xy.y);
+   side.x+=panel(p,n,vec3(2.19,-.514,7.067)+port);
+   side.y+=panel(p,n,vec3(2.19,.514,7.067)+port);
+   side.z+=panel(p,n,vec3(2.96,-1.35,7.091)+vec3(.32*xy.x,0,.175*xy.y));
+   key.x+=panel(p,n,vec3(2.97,1.35,7.091)+vec3(.32*xy.x,0,.175*xy.y));
+   key.y+=panel(p,n,vec3(3.21,0,7.29)+vec3(xy*.336,0));
+   sun.x+=shadow(p,n,vec3(-.63,-1.,.215),xy*.064,4.);
+  }
+ }
+ records[j]=Record(ao/total,side/total,key/total,vec4(bent/total,0),sun/total);
+}

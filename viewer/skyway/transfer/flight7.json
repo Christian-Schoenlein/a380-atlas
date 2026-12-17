@@ -1,0 +1,2455 @@
+{
+  "cabin-01": {
+    "recipe": [
+      "rgb",
+      3525120,
+      576
+    ],
+    "size": 8878278
+  },
+  "cabin-19": {
+    "recipe": [
+      "rgb",
+      3525120,
+      576
+    ],
+    "size": 8946036
+  },
+  "cabin-24": {
+    "base": "cabin-01",
+    "size": 1010669
+  },
+  "cabin-25": {
+    "base": "cabin-01",
+    "size": 1773114
+  },
+  "cabin-27": {
+    "recipe": [
+      "rgb",
+      3525120,
+      576
+    ],
+    "size": 8103292
+  },
+  "cabin-46": {
+    "recipe": [
+      "rgb",
+      1797250,
+      650
+    ],
+    "size": 5152736
+  },
+  "cabin-47": {
+    "recipe": [
+      "rgb",
+      1797250,
+      650
+    ],
+    "size": 4889443
+  },
+  "cabin-bed24": {
+    "base": "cabin-46",
+    "size": 527198
+  },
+  "cabin-bed25": {
+    "base": "cabin-46",
+    "size": 1110746
+  },
+  "cabin-detail-01-10": {
+    "recipe": [
+      "rgb",
+      44350
+    ],
+    "size": 53883
+  },
+  "cabin-detail-01-11": {
+    "recipe": [
+      "rgb",
+      199975
+    ],
+    "size": 302172
+  },
+  "cabin-detail-01-12": {
+    "recipe": [
+      "rgb",
+      194913
+    ],
+    "size": 321695
+  },
+  "cabin-detail-01-13": {
+    "recipe": [
+      "rgb",
+      170254
+    ],
+    "size": 231266
+  },
+  "cabin-detail-01-14": {
+    "recipe": [
+      "rgb",
+      283848
+    ],
+    "size": 502551
+  },
+  "cabin-detail-01-15": {
+    "recipe": [
+      "rgb",
+      323557
+    ],
+    "size": 496777
+  },
+  "cabin-detail-01-16": {
+    "recipe": [
+      "rgb",
+      365930
+    ],
+    "size": 639074
+  },
+  "cabin-detail-01-17": {
+    "recipe": [
+      "rgb",
+      198549
+    ],
+    "size": 354997
+  },
+  "cabin-detail-01-18": {
+    "recipe": [
+      "rgb",
+      13195
+    ],
+    "size": 10148
+  },
+  "cabin-detail-01-2": {
+    "recipe": [
+      "rgb",
+      277771
+    ],
+    "size": 411851
+  },
+  "cabin-detail-01-20": {
+    "recipe": [
+      "rgb",
+      123146
+    ],
+    "size": 301238
+  },
+  "cabin-detail-01-21": {
+    "recipe": [
+      "rgb",
+      634584
+    ],
+    "size": 1545394
+  },
+  "cabin-detail-01-22": {
+    "recipe": [
+      "rgb",
+      507186
+    ],
+    "size": 1072757
+  },
+  "cabin-detail-01-23": {
+    "recipe": [
+      "rgb",
+      730648
+    ],
+    "size": 1709076
+  },
+  "cabin-detail-01-24": {
+    "recipe": [
+      "rgb",
+      876789
+    ],
+    "size": 1876178
+  },
+  "cabin-detail-01-25": {
+    "recipe": [
+      "rgb",
+      745856
+    ],
+    "size": 1476674
+  },
+  "cabin-detail-01-26": {
+    "recipe": [
+      "rgb",
+      736898
+    ],
+    "size": 1409835
+  },
+  "cabin-detail-01-27": {
+    "recipe": [
+      "rgb",
+      873894
+    ],
+    "size": 1833156
+  },
+  "cabin-detail-01-28": {
+    "recipe": [
+      "rgb",
+      874665
+    ],
+    "size": 1802281
+  },
+  "cabin-detail-01-29": {
+    "recipe": [
+      "rgb",
+      888132
+    ],
+    "size": 1858546
+  },
+  "cabin-detail-01-3": {
+    "recipe": [
+      "rgb",
+      339882
+    ],
+    "size": 480923
+  },
+  "cabin-detail-01-30": {
+    "recipe": [
+      "rgb",
+      884151
+    ],
+    "size": 1910200
+  },
+  "cabin-detail-01-31": {
+    "recipe": [
+      "rgb",
+      873429
+    ],
+    "size": 1882737
+  },
+  "cabin-detail-01-32": {
+    "recipe": [
+      "rgb",
+      878829
+    ],
+    "size": 1853314
+  },
+  "cabin-detail-01-33": {
+    "recipe": [
+      "rgb",
+      879586
+    ],
+    "size": 1866318
+  },
+  "cabin-detail-01-34": {
+    "recipe": [
+      "rgb",
+      790389
+    ],
+    "size": 1664620
+  },
+  "cabin-detail-01-35": {
+    "recipe": [
+      "rgb",
+      866521
+    ],
+    "size": 1783589
+  },
+  "cabin-detail-01-36": {
+    "recipe": [
+      "rgb",
+      907877
+    ],
+    "size": 1974801
+  },
+  "cabin-detail-01-37": {
+    "recipe": [
+      "rgb",
+      844444
+    ],
+    "size": 1860141
+  },
+  "cabin-detail-01-38": {
+    "recipe": [
+      "rgb",
+      549996
+    ],
+    "size": 1156890
+  },
+  "cabin-detail-01-39": {
+    "recipe": [
+      "rgb",
+      2034
+    ],
+    "size": 2556
+  },
+  "cabin-detail-01-4": {
+    "recipe": [
+      "rgb",
+      406118
+    ],
+    "size": 696550
+  },
+  "cabin-detail-01-41": {
+    "recipe": [
+      "rgb",
+      194205
+    ],
+    "size": 336498
+  },
+  "cabin-detail-01-42": {
+    "recipe": [
+      "rgb",
+      296484
+    ],
+    "size": 502749
+  },
+  "cabin-detail-01-43": {
+    "recipe": [
+      "rgb",
+      765954
+    ],
+    "size": 1735528
+  },
+  "cabin-detail-01-44": {
+    "recipe": [
+      "rgb",
+      653059
+    ],
+    "size": 1481789
+  },
+  "cabin-detail-01-45": {
+    "recipe": [
+      "rgb",
+      558794
+    ],
+    "size": 1290489
+  },
+  "cabin-detail-01-46": {
+    "recipe": [
+      "rgb",
+      565705
+    ],
+    "size": 1251741
+  },
+  "cabin-detail-01-47": {
+    "recipe": [
+      "rgb",
+      671527
+    ],
+    "size": 1538926
+  },
+  "cabin-detail-01-48": {
+    "recipe": [
+      "rgb",
+      648952
+    ],
+    "size": 1556997
+  },
+  "cabin-detail-01-49": {
+    "recipe": [
+      "rgb",
+      608017
+    ],
+    "size": 1384614
+  },
+  "cabin-detail-01-5": {
+    "recipe": [
+      "rgb",
+      279133
+    ],
+    "size": 491451
+  },
+  "cabin-detail-01-50": {
+    "recipe": [
+      "rgb",
+      617426
+    ],
+    "size": 1412883
+  },
+  "cabin-detail-01-51": {
+    "recipe": [
+      "rgb",
+      622831
+    ],
+    "size": 1423156
+  },
+  "cabin-detail-01-52": {
+    "recipe": [
+      "rgb",
+      746322
+    ],
+    "size": 1796105
+  },
+  "cabin-detail-01-53": {
+    "recipe": [
+      "rgb",
+      521710
+    ],
+    "size": 1058341
+  },
+  "cabin-detail-01-54": {
+    "recipe": [
+      "rgb",
+      642060
+    ],
+    "size": 1527135
+  },
+  "cabin-detail-01-55": {
+    "recipe": [
+      "rgb",
+      647014
+    ],
+    "size": 1470352
+  },
+  "cabin-detail-01-56": {
+    "recipe": [
+      "rgb",
+      681029
+    ],
+    "size": 1632424
+  },
+  "cabin-detail-01-57": {
+    "recipe": [
+      "rgb",
+      613649
+    ],
+    "size": 1558824
+  },
+  "cabin-detail-01-58": {
+    "recipe": [
+      "rgb",
+      295571
+    ],
+    "size": 599497
+  },
+  "cabin-detail-01-6": {
+    "recipe": [
+      "rgb",
+      250897
+    ],
+    "size": 551086
+  },
+  "cabin-detail-01-7": {
+    "recipe": [
+      "rgb",
+      271825
+    ],
+    "size": 562107
+  },
+  "cabin-detail-01-8": {
+    "recipe": [
+      "rgb",
+      20469
+    ],
+    "size": 19087
+  },
+  "cabin-detail-19-10": {
+    "recipe": [
+      "rgb",
+      51030
+    ],
+    "size": 65309
+  },
+  "cabin-detail-19-11": {
+    "recipe": [
+      "rgb",
+      225872
+    ],
+    "size": 346277
+  },
+  "cabin-detail-19-12": {
+    "recipe": [
+      "rgb",
+      228870
+    ],
+    "size": 376726
+  },
+  "cabin-detail-19-13": {
+    "recipe": [
+      "rgb",
+      224608
+    ],
+    "size": 288146
+  },
+  "cabin-detail-19-14": {
+    "recipe": [
+      "rgb",
+      338835
+    ],
+    "size": 566508
+  },
+  "cabin-detail-19-15": {
+    "recipe": [
+      "rgb",
+      367128
+    ],
+    "size": 605571
+  },
+  "cabin-detail-19-16": {
+    "recipe": [
+      "rgb",
+      389442
+    ],
+    "size": 707417
+  },
+  "cabin-detail-19-17": {
+    "recipe": [
+      "rgb",
+      226926
+    ],
+    "size": 407892
+  },
+  "cabin-detail-19-18": {
+    "recipe": [
+      "rgb",
+      27750
+    ],
+    "size": 14870
+  },
+  "cabin-detail-19-2": {
+    "recipe": [
+      "rgb",
+      312797
+    ],
+    "size": 468956
+  },
+  "cabin-detail-19-20": {
+    "recipe": [
+      "rgb",
+      123397
+    ],
+    "size": 302169
+  },
+  "cabin-detail-19-21": {
+    "recipe": [
+      "rgb",
+      633470
+    ],
+    "size": 1547447
+  },
+  "cabin-detail-19-22": {
+    "recipe": [
+      "rgb",
+      503773
+    ],
+    "size": 1081745
+  },
+  "cabin-detail-19-23": {
+    "recipe": [
+      "rgb",
+      745226
+    ],
+    "size": 1731841
+  },
+  "cabin-detail-19-24": {
+    "recipe": [
+      "rgb",
+      887295
+    ],
+    "size": 1894907
+  },
+  "cabin-detail-19-25": {
+    "recipe": [
+      "rgb",
+      741808
+    ],
+    "size": 1485569
+  },
+  "cabin-detail-19-26": {
+    "recipe": [
+      "rgb",
+      743040
+    ],
+    "size": 1428531
+  },
+  "cabin-detail-19-27": {
+    "recipe": [
+      "rgb",
+      876621
+    ],
+    "size": 1838852
+  },
+  "cabin-detail-19-28": {
+    "recipe": [
+      "rgb",
+      878191
+    ],
+    "size": 1812684
+  },
+  "cabin-detail-19-29": {
+    "recipe": [
+      "rgb",
+      888586
+    ],
+    "size": 1863712
+  },
+  "cabin-detail-19-3": {
+    "recipe": [
+      "rgb",
+      378648
+    ],
+    "size": 518974
+  },
+  "cabin-detail-19-30": {
+    "recipe": [
+      "rgb",
+      885731
+    ],
+    "size": 1915347
+  },
+  "cabin-detail-19-31": {
+    "recipe": [
+      "rgb",
+      874614
+    ],
+    "size": 1885787
+  },
+  "cabin-detail-19-32": {
+    "recipe": [
+      "rgb",
+      880051
+    ],
+    "size": 1855684
+  },
+  "cabin-detail-19-33": {
+    "recipe": [
+      "rgb",
+      881440
+    ],
+    "size": 1870942
+  },
+  "cabin-detail-19-34": {
+    "recipe": [
+      "rgb",
+      792698
+    ],
+    "size": 1672606
+  },
+  "cabin-detail-19-35": {
+    "recipe": [
+      "rgb",
+      873538
+    ],
+    "size": 1794995
+  },
+  "cabin-detail-19-36": {
+    "recipe": [
+      "rgb",
+      915215
+    ],
+    "size": 1986117
+  },
+  "cabin-detail-19-37": {
+    "recipe": [
+      "rgb",
+      837204
+    ],
+    "size": 1852136
+  },
+  "cabin-detail-19-38": {
+    "recipe": [
+      "rgb",
+      562539
+    ],
+    "size": 1183143
+  },
+  "cabin-detail-19-39": {
+    "recipe": [
+      "rgb",
+      2145
+    ],
+    "size": 2559
+  },
+  "cabin-detail-19-4": {
+    "recipe": [
+      "rgb",
+      455310
+    ],
+    "size": 750310
+  },
+  "cabin-detail-19-41": {
+    "recipe": [
+      "rgb",
+      194301
+    ],
+    "size": 336152
+  },
+  "cabin-detail-19-42": {
+    "recipe": [
+      "rgb",
+      296457
+    ],
+    "size": 503493
+  },
+  "cabin-detail-19-43": {
+    "recipe": [
+      "rgb",
+      765835
+    ],
+    "size": 1737629
+  },
+  "cabin-detail-19-44": {
+    "recipe": [
+      "rgb",
+      655379
+    ],
+    "size": 1489781
+  },
+  "cabin-detail-19-45": {
+    "recipe": [
+      "rgb",
+      560554
+    ],
+    "size": 1298829
+  },
+  "cabin-detail-19-46": {
+    "recipe": [
+      "rgb",
+      563823
+    ],
+    "size": 1260766
+  },
+  "cabin-detail-19-47": {
+    "recipe": [
+      "rgb",
+      674078
+    ],
+    "size": 1553168
+  },
+  "cabin-detail-19-48": {
+    "recipe": [
+      "rgb",
+      652383
+    ],
+    "size": 1567760
+  },
+  "cabin-detail-19-49": {
+    "recipe": [
+      "rgb",
+      608303
+    ],
+    "size": 1386069
+  },
+  "cabin-detail-19-5": {
+    "recipe": [
+      "rgb",
+      343439
+    ],
+    "size": 567824
+  },
+  "cabin-detail-19-50": {
+    "recipe": [
+      "rgb",
+      620087
+    ],
+    "size": 1419146
+  },
+  "cabin-detail-19-51": {
+    "recipe": [
+      "rgb",
+      624781
+    ],
+    "size": 1429120
+  },
+  "cabin-detail-19-52": {
+    "recipe": [
+      "rgb",
+      746898
+    ],
+    "size": 1798637
+  },
+  "cabin-detail-19-53": {
+    "recipe": [
+      "rgb",
+      522448
+    ],
+    "size": 1059201
+  },
+  "cabin-detail-19-54": {
+    "recipe": [
+      "rgb",
+      644325
+    ],
+    "size": 1536708
+  },
+  "cabin-detail-19-55": {
+    "recipe": [
+      "rgb",
+      650530
+    ],
+    "size": 1481737
+  },
+  "cabin-detail-19-56": {
+    "recipe": [
+      "rgb",
+      683141
+    ],
+    "size": 1640729
+  },
+  "cabin-detail-19-57": {
+    "recipe": [
+      "rgb",
+      615277
+    ],
+    "size": 1562844
+  },
+  "cabin-detail-19-58": {
+    "recipe": [
+      "rgb",
+      295500
+    ],
+    "size": 598376
+  },
+  "cabin-detail-19-6": {
+    "recipe": [
+      "rgb",
+      294558
+    ],
+    "size": 603714
+  },
+  "cabin-detail-19-7": {
+    "recipe": [
+      "rgb",
+      300911
+    ],
+    "size": 607491
+  },
+  "cabin-detail-19-8": {
+    "recipe": [
+      "rgb",
+      26085
+    ],
+    "size": 21925
+  },
+  "cabin-detail-24-10": {
+    "base": "cabin-detail-01-10",
+    "size": 1734
+  },
+  "cabin-detail-24-11": {
+    "base": "cabin-detail-01-11",
+    "size": 13709
+  },
+  "cabin-detail-24-12": {
+    "base": "cabin-detail-01-12",
+    "size": 20905
+  },
+  "cabin-detail-24-13": {
+    "base": "cabin-detail-01-13",
+    "size": 22712
+  },
+  "cabin-detail-24-14": {
+    "base": "cabin-detail-01-14",
+    "size": 60446
+  },
+  "cabin-detail-24-15": {
+    "base": "cabin-detail-01-15",
+    "size": 109436
+  },
+  "cabin-detail-24-16": {
+    "base": "cabin-detail-01-16",
+    "size": 126874
+  },
+  "cabin-detail-24-17": {
+    "base": "cabin-detail-01-17",
+    "size": 32808
+  },
+  "cabin-detail-24-18": {
+    "base": "cabin-detail-01-18",
+    "size": 1157
+  },
+  "cabin-detail-24-2": {
+    "base": "cabin-detail-01-2",
+    "size": 62374
+  },
+  "cabin-detail-24-20": {
+    "base": "cabin-detail-01-20",
+    "size": 83636
+  },
+  "cabin-detail-24-21": {
+    "base": "cabin-detail-01-21",
+    "size": 326764
+  },
+  "cabin-detail-24-22": {
+    "base": "cabin-detail-01-22",
+    "size": 171174
+  },
+  "cabin-detail-24-23": {
+    "base": "cabin-detail-01-23",
+    "size": 338770
+  },
+  "cabin-detail-24-24": {
+    "base": "cabin-detail-01-24",
+    "size": 327724
+  },
+  "cabin-detail-24-25": {
+    "base": "cabin-detail-01-25",
+    "size": 170340
+  },
+  "cabin-detail-24-26": {
+    "base": "cabin-detail-01-26",
+    "size": 188333
+  },
+  "cabin-detail-24-27": {
+    "base": "cabin-detail-01-27",
+    "size": 262027
+  },
+  "cabin-detail-24-28": {
+    "base": "cabin-detail-01-28",
+    "size": 249955
+  },
+  "cabin-detail-24-29": {
+    "base": "cabin-detail-01-29",
+    "size": 253179
+  },
+  "cabin-detail-24-3": {
+    "base": "cabin-detail-01-3",
+    "size": 113748
+  },
+  "cabin-detail-24-30": {
+    "base": "cabin-detail-01-30",
+    "size": 229117
+  },
+  "cabin-detail-24-31": {
+    "base": "cabin-detail-01-31",
+    "size": 236121
+  },
+  "cabin-detail-24-32": {
+    "base": "cabin-detail-01-32",
+    "size": 264379
+  },
+  "cabin-detail-24-33": {
+    "base": "cabin-detail-01-33",
+    "size": 281744
+  },
+  "cabin-detail-24-34": {
+    "base": "cabin-detail-01-34",
+    "size": 229094
+  },
+  "cabin-detail-24-35": {
+    "base": "cabin-detail-01-35",
+    "size": 275652
+  },
+  "cabin-detail-24-36": {
+    "base": "cabin-detail-01-36",
+    "size": 339754
+  },
+  "cabin-detail-24-37": {
+    "base": "cabin-detail-01-37",
+    "size": 247420
+  },
+  "cabin-detail-24-38": {
+    "base": "cabin-detail-01-38",
+    "size": 123969
+  },
+  "cabin-detail-24-39": {
+    "base": "cabin-detail-01-39",
+    "size": 197
+  },
+  "cabin-detail-24-4": {
+    "base": "cabin-detail-01-4",
+    "size": 130190
+  },
+  "cabin-detail-24-41": {
+    "base": "cabin-detail-01-41",
+    "size": 30668
+  },
+  "cabin-detail-24-42": {
+    "base": "cabin-detail-01-42",
+    "size": 40535
+  },
+  "cabin-detail-24-43": {
+    "base": "cabin-detail-01-43",
+    "size": 140437
+  },
+  "cabin-detail-24-44": {
+    "base": "cabin-detail-01-44",
+    "size": 218707
+  },
+  "cabin-detail-24-45": {
+    "base": "cabin-detail-01-45",
+    "size": 194051
+  },
+  "cabin-detail-24-46": {
+    "base": "cabin-detail-01-46",
+    "size": 126966
+  },
+  "cabin-detail-24-47": {
+    "base": "cabin-detail-01-47",
+    "size": 213369
+  },
+  "cabin-detail-24-48": {
+    "base": "cabin-detail-01-48",
+    "size": 261196
+  },
+  "cabin-detail-24-49": {
+    "base": "cabin-detail-01-49",
+    "size": 234824
+  },
+  "cabin-detail-24-5": {
+    "base": "cabin-detail-01-5",
+    "size": 77470
+  },
+  "cabin-detail-24-50": {
+    "base": "cabin-detail-01-50",
+    "size": 238215
+  },
+  "cabin-detail-24-51": {
+    "base": "cabin-detail-01-51",
+    "size": 241616
+  },
+  "cabin-detail-24-52": {
+    "base": "cabin-detail-01-52",
+    "size": 302497
+  },
+  "cabin-detail-24-53": {
+    "base": "cabin-detail-01-53",
+    "size": 131819
+  },
+  "cabin-detail-24-54": {
+    "base": "cabin-detail-01-54",
+    "size": 261423
+  },
+  "cabin-detail-24-55": {
+    "base": "cabin-detail-01-55",
+    "size": 258180
+  },
+  "cabin-detail-24-56": {
+    "base": "cabin-detail-01-56",
+    "size": 194895
+  },
+  "cabin-detail-24-57": {
+    "base": "cabin-detail-01-57",
+    "size": 264663
+  },
+  "cabin-detail-24-58": {
+    "base": "cabin-detail-01-58",
+    "size": 76843
+  },
+  "cabin-detail-24-6": {
+    "base": "cabin-detail-01-6",
+    "size": 52122
+  },
+  "cabin-detail-24-7": {
+    "base": "cabin-detail-01-7",
+    "size": 50462
+  },
+  "cabin-detail-24-8": {
+    "base": "cabin-detail-01-8",
+    "size": 1919
+  },
+  "cabin-detail-25-10": {
+    "base": "cabin-detail-01-10",
+    "size": 1656
+  },
+  "cabin-detail-25-11": {
+    "base": "cabin-detail-01-11",
+    "size": 13628
+  },
+  "cabin-detail-25-12": {
+    "base": "cabin-detail-01-12",
+    "size": 20600
+  },
+  "cabin-detail-25-13": {
+    "base": "cabin-detail-01-13",
+    "size": 22251
+  },
+  "cabin-detail-25-14": {
+    "base": "cabin-detail-01-14",
+    "size": 62111
+  },
+  "cabin-detail-25-15": {
+    "base": "cabin-detail-01-15",
+    "size": 116888
+  },
+  "cabin-detail-25-16": {
+    "base": "cabin-detail-01-16",
+    "size": 132680
+  },
+  "cabin-detail-25-17": {
+    "base": "cabin-detail-01-17",
+    "size": 30996
+  },
+  "cabin-detail-25-18": {
+    "base": "cabin-detail-01-18",
+    "size": 974
+  },
+  "cabin-detail-25-2": {
+    "base": "cabin-detail-01-2",
+    "size": 69427
+  },
+  "cabin-detail-25-20": {
+    "recipe": [
+      "rgb",
+      123146
+    ],
+    "size": 300880
+  },
+  "cabin-detail-25-21": {
+    "recipe": [
+      "rgb",
+      634584
+    ],
+    "size": 1545684
+  },
+  "cabin-detail-25-22": {
+    "base": "cabin-detail-01-22",
+    "size": 220822
+  },
+  "cabin-detail-25-23": {
+    "base": "cabin-detail-01-23",
+    "size": 414462
+  },
+  "cabin-detail-25-24": {
+    "base": "cabin-detail-01-24",
+    "size": 401283
+  },
+  "cabin-detail-25-25": {
+    "base": "cabin-detail-01-25",
+    "size": 200992
+  },
+  "cabin-detail-25-26": {
+    "base": "cabin-detail-01-26",
+    "size": 275499
+  },
+  "cabin-detail-25-27": {
+    "base": "cabin-detail-01-27",
+    "size": 413736
+  },
+  "cabin-detail-25-28": {
+    "base": "cabin-detail-01-28",
+    "size": 409214
+  },
+  "cabin-detail-25-29": {
+    "base": "cabin-detail-01-29",
+    "size": 416151
+  },
+  "cabin-detail-25-3": {
+    "base": "cabin-detail-01-3",
+    "size": 122064
+  },
+  "cabin-detail-25-30": {
+    "base": "cabin-detail-01-30",
+    "size": 357291
+  },
+  "cabin-detail-25-31": {
+    "base": "cabin-detail-01-31",
+    "size": 376430
+  },
+  "cabin-detail-25-32": {
+    "base": "cabin-detail-01-32",
+    "size": 426091
+  },
+  "cabin-detail-25-33": {
+    "base": "cabin-detail-01-33",
+    "size": 412411
+  },
+  "cabin-detail-25-34": {
+    "base": "cabin-detail-01-34",
+    "size": 306362
+  },
+  "cabin-detail-25-35": {
+    "base": "cabin-detail-01-35",
+    "size": 353655
+  },
+  "cabin-detail-25-36": {
+    "base": "cabin-detail-01-36",
+    "size": 425273
+  },
+  "cabin-detail-25-37": {
+    "base": "cabin-detail-01-37",
+    "size": 283245
+  },
+  "cabin-detail-25-38": {
+    "base": "cabin-detail-01-38",
+    "size": 129021
+  },
+  "cabin-detail-25-39": {
+    "base": "cabin-detail-01-39",
+    "size": 193
+  },
+  "cabin-detail-25-4": {
+    "base": "cabin-detail-01-4",
+    "size": 137783
+  },
+  "cabin-detail-25-41": {
+    "base": "cabin-detail-01-41",
+    "size": 31009
+  },
+  "cabin-detail-25-42": {
+    "base": "cabin-detail-01-42",
+    "size": 40855
+  },
+  "cabin-detail-25-43": {
+    "base": "cabin-detail-01-43",
+    "size": 150548
+  },
+  "cabin-detail-25-44": {
+    "base": "cabin-detail-01-44",
+    "size": 325275
+  },
+  "cabin-detail-25-45": {
+    "base": "cabin-detail-01-45",
+    "size": 291563
+  },
+  "cabin-detail-25-46": {
+    "base": "cabin-detail-01-46",
+    "size": 161628
+  },
+  "cabin-detail-25-47": {
+    "base": "cabin-detail-01-47",
+    "size": 325234
+  },
+  "cabin-detail-25-48": {
+    "base": "cabin-detail-01-48",
+    "size": 408961
+  },
+  "cabin-detail-25-49": {
+    "base": "cabin-detail-01-49",
+    "size": 378035
+  },
+  "cabin-detail-25-5": {
+    "base": "cabin-detail-01-5",
+    "size": 75873
+  },
+  "cabin-detail-25-50": {
+    "base": "cabin-detail-01-50",
+    "size": 386318
+  },
+  "cabin-detail-25-51": {
+    "base": "cabin-detail-01-51",
+    "size": 394609
+  },
+  "cabin-detail-25-52": {
+    "base": "cabin-detail-01-52",
+    "size": 469447
+  },
+  "cabin-detail-25-53": {
+    "base": "cabin-detail-01-53",
+    "size": 191828
+  },
+  "cabin-detail-25-54": {
+    "base": "cabin-detail-01-54",
+    "size": 398953
+  },
+  "cabin-detail-25-55": {
+    "base": "cabin-detail-01-55",
+    "size": 395375
+  },
+  "cabin-detail-25-56": {
+    "base": "cabin-detail-01-56",
+    "size": 290108
+  },
+  "cabin-detail-25-57": {
+    "base": "cabin-detail-01-57",
+    "size": 378907
+  },
+  "cabin-detail-25-58": {
+    "base": "cabin-detail-01-58",
+    "size": 110694
+  },
+  "cabin-detail-25-6": {
+    "base": "cabin-detail-01-6",
+    "size": 52097
+  },
+  "cabin-detail-25-7": {
+    "base": "cabin-detail-01-7",
+    "size": 49920
+  },
+  "cabin-detail-25-8": {
+    "base": "cabin-detail-01-8",
+    "size": 1909
+  },
+  "cabin-detail-27-10": {
+    "recipe": [
+      "rgb",
+      44350
+    ],
+    "size": 49037
+  },
+  "cabin-detail-27-11": {
+    "recipe": [
+      "rgb",
+      199975
+    ],
+    "size": 277861
+  },
+  "cabin-detail-27-12": {
+    "recipe": [
+      "rgb",
+      194913
+    ],
+    "size": 305095
+  },
+  "cabin-detail-27-13": {
+    "recipe": [
+      "rgb",
+      170254
+    ],
+    "size": 222299
+  },
+  "cabin-detail-27-14": {
+    "recipe": [
+      "rgb",
+      283848
+    ],
+    "size": 470977
+  },
+  "cabin-detail-27-15": {
+    "recipe": [
+      "rgb",
+      323557
+    ],
+    "size": 443522
+  },
+  "cabin-detail-27-16": {
+    "recipe": [
+      "rgb",
+      365930
+    ],
+    "size": 590410
+  },
+  "cabin-detail-27-17": {
+    "recipe": [
+      "rgb",
+      198549
+    ],
+    "size": 328884
+  },
+  "cabin-detail-27-18": {
+    "recipe": [
+      "rgb",
+      13195
+    ],
+    "size": 5791
+  },
+  "cabin-detail-27-2": {
+    "recipe": [
+      "rgb",
+      277771
+    ],
+    "size": 368038
+  },
+  "cabin-detail-27-20": {
+    "recipe": [
+      "rgb",
+      123146
+    ],
+    "size": 271777
+  },
+  "cabin-detail-27-21": {
+    "recipe": [
+      "rgb",
+      634584
+    ],
+    "size": 1398637
+  },
+  "cabin-detail-27-22": {
+    "recipe": [
+      "rgb",
+      507186
+    ],
+    "size": 1006278
+  },
+  "cabin-detail-27-23": {
+    "recipe": [
+      "rgb",
+      730648
+    ],
+    "size": 1599340
+  },
+  "cabin-detail-27-24": {
+    "recipe": [
+      "rgb",
+      876789
+    ],
+    "size": 1744395
+  },
+  "cabin-detail-27-25": {
+    "recipe": [
+      "rgb",
+      745856
+    ],
+    "size": 1387397
+  },
+  "cabin-detail-27-26": {
+    "recipe": [
+      "rgb",
+      736898
+    ],
+    "size": 1273969
+  },
+  "cabin-detail-27-27": {
+    "recipe": [
+      "rgb",
+      873894
+    ],
+    "size": 1709076
+  },
+  "cabin-detail-27-28": {
+    "recipe": [
+      "rgb",
+      874665
+    ],
+    "size": 1666498
+  },
+  "cabin-detail-27-29": {
+    "recipe": [
+      "rgb",
+      888132
+    ],
+    "size": 1733856
+  },
+  "cabin-detail-27-3": {
+    "recipe": [
+      "rgb",
+      339882
+    ],
+    "size": 426178
+  },
+  "cabin-detail-27-30": {
+    "recipe": [
+      "rgb",
+      884151
+    ],
+    "size": 1811589
+  },
+  "cabin-detail-27-31": {
+    "recipe": [
+      "rgb",
+      873429
+    ],
+    "size": 1793209
+  },
+  "cabin-detail-27-32": {
+    "recipe": [
+      "rgb",
+      878829
+    ],
+    "size": 1729263
+  },
+  "cabin-detail-27-33": {
+    "recipe": [
+      "rgb",
+      879586
+    ],
+    "size": 1730028
+  },
+  "cabin-detail-27-34": {
+    "recipe": [
+      "rgb",
+      790389
+    ],
+    "size": 1534006
+  },
+  "cabin-detail-27-35": {
+    "recipe": [
+      "rgb",
+      866521
+    ],
+    "size": 1599347
+  },
+  "cabin-detail-27-36": {
+    "recipe": [
+      "rgb",
+      907877
+    ],
+    "size": 1830883
+  },
+  "cabin-detail-27-37": {
+    "recipe": [
+      "rgb",
+      844444
+    ],
+    "size": 1769616
+  },
+  "cabin-detail-27-38": {
+    "recipe": [
+      "rgb",
+      549996
+    ],
+    "size": 1050612
+  },
+  "cabin-detail-27-4": {
+    "recipe": [
+      "rgb",
+      406118
+    ],
+    "size": 629827
+  },
+  "cabin-detail-27-41": {
+    "recipe": [
+      "rgb",
+      194205
+    ],
+    "size": 325250
+  },
+  "cabin-detail-27-42": {
+    "recipe": [
+      "rgb",
+      296484
+    ],
+    "size": 487705
+  },
+  "cabin-detail-27-43": {
+    "recipe": [
+      "rgb",
+      765954
+    ],
+    "size": 1601756
+  },
+  "cabin-detail-27-44": {
+    "recipe": [
+      "rgb",
+      653059
+    ],
+    "size": 1327084
+  },
+  "cabin-detail-27-45": {
+    "recipe": [
+      "rgb",
+      558794
+    ],
+    "size": 1128499
+  },
+  "cabin-detail-27-46": {
+    "recipe": [
+      "rgb",
+      565705
+    ],
+    "size": 1102137
+  },
+  "cabin-detail-27-47": {
+    "recipe": [
+      "rgb",
+      671527
+    ],
+    "size": 1414394
+  },
+  "cabin-detail-27-48": {
+    "recipe": [
+      "rgb",
+      648952
+    ],
+    "size": 1434327
+  },
+  "cabin-detail-27-49": {
+    "recipe": [
+      "rgb",
+      608017
+    ],
+    "size": 1267286
+  },
+  "cabin-detail-27-5": {
+    "recipe": [
+      "rgb",
+      279133
+    ],
+    "size": 461537
+  },
+  "cabin-detail-27-50": {
+    "recipe": [
+      "rgb",
+      617426
+    ],
+    "size": 1305725
+  },
+  "cabin-detail-27-51": {
+    "recipe": [
+      "rgb",
+      622831
+    ],
+    "size": 1304255
+  },
+  "cabin-detail-27-52": {
+    "recipe": [
+      "rgb",
+      746322
+    ],
+    "size": 1662702
+  },
+  "cabin-detail-27-53": {
+    "recipe": [
+      "rgb",
+      521710
+    ],
+    "size": 992024
+  },
+  "cabin-detail-27-54": {
+    "recipe": [
+      "rgb",
+      642060
+    ],
+    "size": 1401499
+  },
+  "cabin-detail-27-55": {
+    "recipe": [
+      "rgb",
+      647014
+    ],
+    "size": 1349414
+  },
+  "cabin-detail-27-56": {
+    "recipe": [
+      "rgb",
+      681029
+    ],
+    "size": 1526584
+  },
+  "cabin-detail-27-57": {
+    "recipe": [
+      "rgb",
+      613649
+    ],
+    "size": 1493393
+  },
+  "cabin-detail-27-58": {
+    "recipe": [
+      "rgb",
+      295571
+    ],
+    "size": 539354
+  },
+  "cabin-detail-27-6": {
+    "recipe": [
+      "rgb",
+      250897
+    ],
+    "size": 570842
+  },
+  "cabin-detail-27-7": {
+    "recipe": [
+      "rgb",
+      271825
+    ],
+    "size": 576884
+  },
+  "cabin-detail-27-8": {
+    "recipe": [
+      "rgb",
+      20469
+    ],
+    "size": 15852
+  },
+  "cabin-detail-46-22": {
+    "recipe": [
+      "rgb",
+      2420
+    ],
+    "size": 5187
+  },
+  "cabin-detail-46-23": {
+    "recipe": [
+      "rgb",
+      541
+    ],
+    "size": 1760
+  },
+  "cabin-detail-46-38": {
+    "recipe": [
+      "rgb",
+      700
+    ],
+    "size": 2678
+  },
+  "cabin-detail-46-41": {
+    "recipe": [
+      "rgb",
+      45807
+    ],
+    "size": 67080
+  },
+  "cabin-detail-46-42": {
+    "recipe": [
+      "rgb",
+      292281
+    ],
+    "size": 496478
+  },
+  "cabin-detail-46-43": {
+    "recipe": [
+      "rgb",
+      760358
+    ],
+    "size": 1723169
+  },
+  "cabin-detail-46-44": {
+    "recipe": [
+      "rgb",
+      619421
+    ],
+    "size": 1313131
+  },
+  "cabin-detail-46-45": {
+    "recipe": [
+      "rgb",
+      523162
+    ],
+    "size": 1103289
+  },
+  "cabin-detail-46-46": {
+    "recipe": [
+      "rgb",
+      552636
+    ],
+    "size": 1217282
+  },
+  "cabin-detail-46-47": {
+    "recipe": [
+      "rgb",
+      652808
+    ],
+    "size": 1494736
+  },
+  "cabin-detail-46-48": {
+    "recipe": [
+      "rgb",
+      631290
+    ],
+    "size": 1511254
+  },
+  "cabin-detail-46-49": {
+    "recipe": [
+      "rgb",
+      619418
+    ],
+    "size": 1444067
+  },
+  "cabin-detail-46-50": {
+    "recipe": [
+      "rgb",
+      622797
+    ],
+    "size": 1455944
+  },
+  "cabin-detail-46-51": {
+    "recipe": [
+      "rgb",
+      628341
+    ],
+    "size": 1473591
+  },
+  "cabin-detail-46-52": {
+    "recipe": [
+      "rgb",
+      704332
+    ],
+    "size": 1694696
+  },
+  "cabin-detail-46-53": {
+    "recipe": [
+      "rgb",
+      569954
+    ],
+    "size": 1225170
+  },
+  "cabin-detail-46-54": {
+    "recipe": [
+      "rgb",
+      605454
+    ],
+    "size": 1455461
+  },
+  "cabin-detail-46-55": {
+    "recipe": [
+      "rgb",
+      655713
+    ],
+    "size": 1522052
+  },
+  "cabin-detail-46-56": {
+    "recipe": [
+      "rgb",
+      648059
+    ],
+    "size": 1524793
+  },
+  "cabin-detail-46-57": {
+    "recipe": [
+      "rgb",
+      611896
+    ],
+    "size": 1550847
+  },
+  "cabin-detail-46-58": {
+    "recipe": [
+      "rgb",
+      289932
+    ],
+    "size": 584251
+  },
+  "cabin-detail-47-22": {
+    "recipe": [
+      "rgb",
+      2420
+    ],
+    "size": 5056
+  },
+  "cabin-detail-47-41": {
+    "recipe": [
+      "rgb",
+      45807
+    ],
+    "size": 65003
+  },
+  "cabin-detail-47-42": {
+    "recipe": [
+      "rgb",
+      292281
+    ],
+    "size": 483095
+  },
+  "cabin-detail-47-43": {
+    "recipe": [
+      "rgb",
+      760358
+    ],
+    "size": 1591465
+  },
+  "cabin-detail-47-44": {
+    "recipe": [
+      "rgb",
+      619421
+    ],
+    "size": 1186671
+  },
+  "cabin-detail-47-45": {
+    "recipe": [
+      "rgb",
+      523162
+    ],
+    "size": 949011
+  },
+  "cabin-detail-47-46": {
+    "recipe": [
+      "rgb",
+      552636
+    ],
+    "size": 1079402
+  },
+  "cabin-detail-47-47": {
+    "recipe": [
+      "rgb",
+      652808
+    ],
+    "size": 1380900
+  },
+  "cabin-detail-47-48": {
+    "recipe": [
+      "rgb",
+      631290
+    ],
+    "size": 1367861
+  },
+  "cabin-detail-47-49": {
+    "recipe": [
+      "rgb",
+      619418
+    ],
+    "size": 1298298
+  },
+  "cabin-detail-47-50": {
+    "recipe": [
+      "rgb",
+      622797
+    ],
+    "size": 1320343
+  },
+  "cabin-detail-47-51": {
+    "recipe": [
+      "rgb",
+      628341
+    ],
+    "size": 1325463
+  },
+  "cabin-detail-47-52": {
+    "recipe": [
+      "rgb",
+      704332
+    ],
+    "size": 1546617
+  },
+  "cabin-detail-47-53": {
+    "recipe": [
+      "rgb",
+      569954
+    ],
+    "size": 1138337
+  },
+  "cabin-detail-47-54": {
+    "recipe": [
+      "rgb",
+      605454
+    ],
+    "size": 1322539
+  },
+  "cabin-detail-47-55": {
+    "recipe": [
+      "rgb",
+      655713
+    ],
+    "size": 1365639
+  },
+  "cabin-detail-47-56": {
+    "recipe": [
+      "rgb",
+      648059
+    ],
+    "size": 1417535
+  },
+  "cabin-detail-47-57": {
+    "recipe": [
+      "rgb",
+      611896
+    ],
+    "size": 1486925
+  },
+  "cabin-detail-47-58": {
+    "recipe": [
+      "rgb",
+      289932
+    ],
+    "size": 528489
+  },
+  "cabin-detail-bed24-22": {
+    "base": "cabin-detail-46-22",
+    "size": 247
+  },
+  "cabin-detail-bed24-23": {
+    "recipe": [
+      "rgb",
+      541
+    ],
+    "size": 1759
+  },
+  "cabin-detail-bed24-41": {
+    "base": "cabin-detail-46-41",
+    "size": 4017
+  },
+  "cabin-detail-bed24-42": {
+    "base": "cabin-detail-46-42",
+    "size": 40124
+  },
+  "cabin-detail-bed24-43": {
+    "base": "cabin-detail-46-43",
+    "size": 139781
+  },
+  "cabin-detail-bed24-44": {
+    "base": "cabin-detail-46-44",
+    "size": 192107
+  },
+  "cabin-detail-bed24-45": {
+    "base": "cabin-detail-46-45",
+    "size": 169899
+  },
+  "cabin-detail-bed24-46": {
+    "base": "cabin-detail-46-46",
+    "size": 122384
+  },
+  "cabin-detail-bed24-47": {
+    "base": "cabin-detail-46-47",
+    "size": 208037
+  },
+  "cabin-detail-bed24-48": {
+    "base": "cabin-detail-46-48",
+    "size": 253597
+  },
+  "cabin-detail-bed24-49": {
+    "base": "cabin-detail-46-49",
+    "size": 246317
+  },
+  "cabin-detail-bed24-50": {
+    "base": "cabin-detail-46-50",
+    "size": 244332
+  },
+  "cabin-detail-bed24-51": {
+    "base": "cabin-detail-46-51",
+    "size": 243722
+  },
+  "cabin-detail-bed24-52": {
+    "base": "cabin-detail-46-52",
+    "size": 278872
+  },
+  "cabin-detail-bed24-53": {
+    "base": "cabin-detail-46-53",
+    "size": 158905
+  },
+  "cabin-detail-bed24-54": {
+    "base": "cabin-detail-46-54",
+    "size": 258690
+  },
+  "cabin-detail-bed24-55": {
+    "base": "cabin-detail-46-55",
+    "size": 263554
+  },
+  "cabin-detail-bed24-56": {
+    "base": "cabin-detail-46-56",
+    "size": 177479
+  },
+  "cabin-detail-bed24-57": {
+    "base": "cabin-detail-46-57",
+    "size": 262672
+  },
+  "cabin-detail-bed24-58": {
+    "base": "cabin-detail-46-58",
+    "size": 76097
+  },
+  "cabin-detail-bed25-22": {
+    "base": "cabin-detail-46-22",
+    "size": 263
+  },
+  "cabin-detail-bed25-23": {
+    "recipe": [
+      "rgb",
+      541
+    ],
+    "size": 1753
+  },
+  "cabin-detail-bed25-38": {
+    "recipe": [
+      "rgb",
+      700
+    ],
+    "size": 2687
+  },
+  "cabin-detail-bed25-41": {
+    "base": "cabin-detail-46-41",
+    "size": 4626
+  },
+  "cabin-detail-bed25-42": {
+    "base": "cabin-detail-46-42",
+    "size": 40114
+  },
+  "cabin-detail-bed25-43": {
+    "base": "cabin-detail-46-43",
+    "size": 148261
+  },
+  "cabin-detail-bed25-44": {
+    "base": "cabin-detail-46-44",
+    "size": 285915
+  },
+  "cabin-detail-bed25-45": {
+    "base": "cabin-detail-46-45",
+    "size": 254973
+  },
+  "cabin-detail-bed25-46": {
+    "base": "cabin-detail-46-46",
+    "size": 156236
+  },
+  "cabin-detail-bed25-47": {
+    "base": "cabin-detail-46-47",
+    "size": 313637
+  },
+  "cabin-detail-bed25-48": {
+    "base": "cabin-detail-46-48",
+    "size": 408540
+  },
+  "cabin-detail-bed25-49": {
+    "recipe": [
+      "rgb",
+      619418
+    ],
+    "size": 1440702
+  },
+  "cabin-detail-bed25-50": {
+    "recipe": [
+      "rgb",
+      622797
+    ],
+    "size": 1451607
+  },
+  "cabin-detail-bed25-51": {
+    "recipe": [
+      "rgb",
+      628341
+    ],
+    "size": 1468891
+  },
+  "cabin-detail-bed25-52": {
+    "base": "cabin-detail-46-52",
+    "size": 444378
+  },
+  "cabin-detail-bed25-53": {
+    "base": "cabin-detail-46-53",
+    "size": 237578
+  },
+  "cabin-detail-bed25-54": {
+    "base": "cabin-detail-46-54",
+    "size": 394422
+  },
+  "cabin-detail-bed25-55": {
+    "base": "cabin-detail-46-55",
+    "size": 406520
+  },
+  "cabin-detail-bed25-56": {
+    "base": "cabin-detail-46-56",
+    "size": 272155
+  },
+  "cabin-detail-bed25-57": {
+    "base": "cabin-detail-46-57",
+    "size": 376997
+  },
+  "cabin-detail-bed25-58": {
+    "base": "cabin-detail-46-58",
+    "size": 108746
+  },
+  "exhibit-detail-02": {
+    "recipe": [
+      "study",
+      2648734,
+      1,
+      24,
+      129569,
+      131086
+    ],
+    "size": 13747801
+  },
+  "exhibit-detail-03": {
+    "recipe": [
+      "study",
+      4356522,
+      2,
+      24,
+      1,
+      131086
+    ],
+    "size": 24801089
+  },
+  "exhibit-detail-04": {
+    "recipe": [
+      "study",
+      3995798,
+      2,
+      24,
+      1,
+      131086
+    ],
+    "size": 23858839
+  },
+  "exhibit-detail-05": {
+    "recipe": [
+      "study",
+      4480064,
+      2,
+      24,
+      4259841,
+      131086
+    ],
+    "size": 22937358
+  },
+  "exhibit-detail-06": {
+    "recipe": [
+      "study",
+      4571827,
+      2,
+      24,
+      1,
+      131086
+    ],
+    "size": 25714180
+  },
+  "exhibit-detail-07": {
+    "recipe": [
+      "study",
+      3400324,
+      1,
+      24,
+      65536,
+      131086
+    ],
+    "size": 21109624
+  },
+  "exhibit-detail-08": {
+    "recipe": [
+      "study",
+      3640250,
+      1,
+      24,
+      0,
+      131086
+    ],
+    "size": 33656024
+  },
+  "exhibit-detail-09": {
+    "recipe": [
+      "study",
+      3643599,
+      1,
+      24,
+      1,
+      131086
+    ],
+    "size": 25891591
+  },
+  "exhibit-detail-10": {
+    "recipe": [
+      "study",
+      1701800,
+      1,
+      24,
+      68129,
+      131086
+    ],
+    "size": 16276988
+  },
+  "exhibit-detail-11": {
+    "recipe": [
+      "study",
+      3962232,
+      1,
+      24,
+      1,
+      131086
+    ],
+    "size": 28118933
+  },
+  "exhibit-detail-12": {
+    "recipe": [
+      "study",
+      1986056,
+      1,
+      24,
+      65537,
+      131086
+    ],
+    "size": 13650141
+  },
+  "exhibit-detail-13": {
+    "recipe": [
+      "study",
+      1960942,
+      1,
+      24,
+      66080,
+      131086
+    ],
+    "size": 11449028
+  },
+  "exhibit-detail-14": {
+    "recipe": [
+      "study",
+      1912333,
+      1,
+      24,
+      65537,
+      131086
+    ],
+    "size": 14091760
+  },
+  "exhibit-detail-15": {
+    "recipe": [
+      "study",
+      2126277,
+      1,
+      24,
+      65569,
+      131086
+    ],
+    "size": 16198205
+  },
+  "exhibit-detail-16": {
+    "recipe": [
+      "study",
+      2629586,
+      1,
+      24,
+      1,
+      131086
+    ],
+    "size": 23777491
+  },
+  "exhibit-detail-17": {
+    "recipe": [
+      "study",
+      1611094,
+      1,
+      24,
+      65537,
+      131086
+    ],
+    "size": 11507725
+  },
+  "exhibit-detail-18": {
+    "recipe": [
+      "study",
+      3256521,
+      1,
+      24,
+      66080,
+      131086
+    ],
+    "size": 20264454
+  },
+  "exhibit-detail-19-doors": {
+    "recipe": [
+      "study",
+      2288334,
+      1,
+      24,
+      65537,
+      131086
+    ],
+    "size": 10379731
+  },
+  "exhibit-detail-20": {
+    "recipe": [
+      "study",
+      3764619,
+      1,
+      24,
+      1,
+      131086
+    ],
+    "size": 19903674
+  },
+  "exhibit-detail-21": {
+    "recipe": [
+      "study",
+      4671612,
+      2,
+      24,
+      1,
+      131086
+    ],
+    "size": 21113030
+  },
+  "exhibit-detail-23": {
+    "recipe": [
+      "study",
+      4262350,
+      2,
+      24,
+      1,
+      131086
+    ],
+    "size": 21387472
+  },
+  "exhibit-detail-37": {
+    "recipe": [
+      "study",
+      1591955,
+      1,
+      30,
+      65569,
+      131214
+    ],
+    "size": 15622283
+  },
+  "exhibit-detail-38": {
+    "recipe": [
+      "study",
+      1594521,
+      1,
+      30,
+      66081,
+      131214
+    ],
+    "size": 16073063
+  },
+  "exhibit-detail-39": {
+    "recipe": [
+      "study",
+      1917320,
+      1,
+      30,
+      33,
+      131214
+    ],
+    "size": 17210217
+  },
+  "exhibit-detail-39-open": {
+    "recipe": [
+      "study",
+      2545767,
+      1,
+      30,
+      33,
+      131214
+    ],
+    "size": 22226702
+  },
+  "exhibit-detail-41": {
+    "recipe": [
+      "study",
+      3871483,
+      2,
+      30,
+      1,
+      131086
+    ],
+    "size": 26049123
+  },
+  "exhibit-detail-48-e1": {
+    "recipe": [
+      "study",
+      2953967,
+      1,
+      30,
+      68129,
+      131086
+    ],
+    "size": 19225927
+  },
+  "exhibit-detail-48-e2": {
+    "recipe": [
+      "study",
+      3278971,
+      1,
+      30,
+      68129,
+      131086
+    ],
+    "size": 19831598
+  },
+  "exhibit-detail-48-e3": {
+    "recipe": [
+      "study",
+      3284598,
+      1,
+      30,
+      66081,
+      131086
+    ],
+    "size": 19806365
+  },
+  "exhibit-detail-48-e4": {
+    "recipe": [
+      "study",
+      2958398,
+      1,
+      30,
+      66081,
+      131086
+    ],
+    "size": 19124850
+  },
+  "exhibit-detail-48-gear": {
+    "recipe": [
+      "study",
+      4379677,
+      1,
+      22,
+      65537,
+      131086
+    ],
+    "size": 19193979
+  },
+  "exhibit-detail-48-nose": {
+    "recipe": [
+      "study",
+      3583002,
+      1,
+      22,
+      65537,
+      131086
+    ],
+    "size": 17467036
+  },
+  "exhibit-detail-48-tail": {
+    "recipe": [
+      "study",
+      3548267,
+      1,
+      28,
+      33,
+      131086
+    ],
+    "size": 19986064
+  },
+  "travel-light": {
+    "recipe": [
+      "travel",
+      1642623
+    ],
+    "size": 21448809
+  }
+}

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Run a single build, bake or verification job in the local Linux toolchain.
+# No host-wide driver or package changes. Paths are relative to the project.
+set -euo pipefail
+if (( $# == 0 )); then
+    printf '%s\n' 'Usage: scripts/rt/run-local <command> [arguments...]' >&2
+    exit 2
+fi
+cd -- "$(dirname -- "$0")/../.."
+if [[ "$(uname -s)" != Linux ]]; then
+    printf '%s\n' 'Use this launcher on the Linux render host.' >&2
+    exit 2
+fi
+for bin in build/tools/blender-5.2.1-linux-x64 build/local/usr/bin .venv/bin; do
+    if [[ -d "$bin" ]]; then PATH="$PWD/$bin:$PATH"; fi
+done
+export PATH
+if [[ -r /sys/module/nvidia/version ]]; then
+    version=$(cat /sys/module/nvidia/version)
+    lib="$PWD/build/gpu-libs-$version/usr/lib/x86_64-linux-gnu"
+    if [[ -f "$lib/libcuda.so.$version" ]]; then
+        export LD_LIBRARY_PATH="$lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    fi
+    icd=/usr/share/vulkan/icd.d/nvidia_icd.json
+    if [[ -z "${VK_DRIVER_FILES:-}" && -z "${VK_ICD_FILENAMES:-}" && -f "$icd" ]]; then
+        export VK_DRIVER_FILES="$icd"
+    fi
+fi
+if [[ -z "${XDG_RUNTIME_DIR:-}" && -d /run/user/"$UID" ]]; then
+    export XDG_RUNTIME_DIR=/run/user/"$UID"
+fi
+exec "$@"

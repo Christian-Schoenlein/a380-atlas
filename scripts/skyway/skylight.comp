@@ -1,0 +1,34 @@
+#version 460
+#extension GL_EXT_ray_query : require
+layout(local_size_x=64) in;
+struct Record { vec4 value,pad1,pad2,pad3,pad4; };
+struct Query { vec4 at,normal; };
+layout(binding=0) uniform accelerationStructureEXT scene;
+layout(binding=4,std430) restrict readonly buffer Lighting { vec4 sun,a,b; };
+layout(binding=7,std430) restrict readonly buffer Sites { Query site[]; };
+layout(binding=8,std430) restrict writeonly buffer Results { Record result[]; };
+layout(push_constant) uniform Work { uint first,samples,depth,direct,kind,total,end,pad; } work;
+
+void main(){
+  uint i=work.first+gl_GlobalInvocationID.x;
+  if(i>=work.end)return;
+  Query probe=site[i];
+  vec3 start=probe.at.xyz+probe.normal.xyz*.005;
+  float fraction=1.;
+  // The sky and sun positions are fixed in the in-flight rig. For very
+  // shallow angles leave the cosine to the real-time material integrator.
+  if(dot(probe.normal.xyz,sun.xyz)>-.016) {
+    uint count=0;
+    for(uint j=0u;j<work.samples;j++){
+      float r=sqrt((float(j)+.5)/float(work.samples));
+      float phase=float(j)*2.39996323;
+      vec3 ray=sun.xyz+(a.xyz*cos(phase)+b.xyz*sin(phase))*(r*sun.w);
+      rayQueryEXT shadow;
+      rayQueryInitializeEXT(shadow,scene,gl_RayFlagsOpaqueEXT|gl_RayFlagsTerminateOnFirstHitEXT,255u,start,.003,ray,139.);
+      while(rayQueryProceedEXT(shadow)){}
+      if(rayQueryGetIntersectionTypeEXT(shadow,true)==gl_RayQueryCommittedIntersectionNoneEXT)count++;
+    }
+    fraction=float(count)/float(work.samples);
+  }
+  result[i].value=vec4(fraction,0.,0.,0.);
+}

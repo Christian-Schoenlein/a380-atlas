@@ -1,0 +1,31 @@
+<button id="open3d" title="Open the 3D assembly" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z M3 7l9 5 9-5 M12 12v10"/></svg>Explore in 3D</button>
+<div id="orbitFrame" hidden>
+ <canvas id="pocketModel" tabindex="0" aria-label="Rotatable A380. Drag to turn, pinch to zoom, tap a part to isolate."></canvas>
+ <div id="orbitControls">
+  <button id="reverse3d"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6"/></svg>Photos</button>
+  <div id="assemblyModes" role="group" aria-label="Model configuration">
+   <button data-form="full" aria-pressed="true">Aircraft</button>
+   <button data-form="cut" aria-pressed="false">Cutaway</button>
+   <button data-form="parts" aria-pressed="false">Explode</button>
+  </div>
+  <button id="startOver" class="round" title="Reset view (R)" aria-label="Reset view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 9a8 8 0 1 1 1 8 M4 3v6h6"/></svg></button>
+ </div>
+ <div id="orbitBottom">
+  <div id="separation" hidden>
+   <button id="assemblyPlay" class="round" title="Play assembly" aria-label="Play assembly"><svg viewBox="0 0 20 20" aria-hidden="true"><path id="playIcon" d="M6 4l10 6-10 6z"/></svg></button>
+   <input type="range" min="0" max="1000" value="1000" id="position3d" aria-label="Assembly separation">
+   <output for="position3d" id="percent">100%</output>
+  </div>
+  <button id="backToAll" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6"/></svg>Show all</button>
+  <div id="partPick">
+   <button id="partPrev" hidden class="round" title="Previous part" aria-label="Previous part"><svg viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></svg></button>
+   <label title="Choose one of 60 assemblies"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5-9 5-9-5z M3 12l9 5 9-5 M3 17l9 5 9-5"/></svg><span id="partCount">Browse parts</span><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 11l4-4 4 4"/></svg><select id="groupSelect" aria-label="Select an assembly"><option value="">All assemblies</option></select></label>
+   <button id="partNext" hidden class="round" title="Next part" aria-label="Next part"><svg viewBox="0 0 20 20"><path d="M8 4l6 6-6 6"/></svg></button>
+  </div>
+  <div id="magnify3d">
+   <button id="zoomOut3d" class="round" aria-label="Zoom out"><svg viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button>
+   <button id="zoomIn3d" class="round" aria-label="Zoom in"><svg viewBox="0 0 20 20"><path d="M4 10h12M10 4v12"/></svg></button>
+  </div>
+ </div>
+ <span id="feedback" role="status">Opening the model…</span>
+</div>

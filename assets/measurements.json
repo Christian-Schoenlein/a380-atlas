@@ -1,0 +1,33 @@
+{
+  "scene": "01   A380-841 • D-AIMK",
+  "dimensions": [
+    72.73,
+    79.75212,
+    24.1
+  ],
+  "instances": 3426,
+  "unique_meshes": 2228,
+  "materials": 491,
+  "vertices": 22272814,
+  "unique_vertices": 10890890,
+  "triangles": 40945399,
+  "unique_triangles": 19465459,
+  "seats": {
+    "Premium Economy": 52,
+    "Economy": 371,
+    "First": 8,
+    "Business": 78
+  },
+  "ids": 509,
+  "frames": 162,
+  "ribs": 98,
+  "reservoirs": 10,
+  "fasteners": 54708,
+  "door_leaves": 19,
+  "zones": 15,
+  "grilles": 242,
+  "images": 54,
+  "unpacked": [],
+  "lights": 210,
+  "cameras": 84
+}

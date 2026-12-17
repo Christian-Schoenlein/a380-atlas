@@ -1,0 +1,42 @@
+#version 460
+#extension GL_EXT_ray_query : require
+
+// Sample all directions from the current eye and a small set of displaced
+// eyes. Build an OR of object IDs in shared storage. The host further merges
+// the sixteen partial masks. No RGB material is baked into the result.
+layout(local_size_x=64) in;
+layout(binding=0) uniform accelerationStructureEXT scene;
+layout(binding=1,std430) restrict readonly buffer Vertices{ float vertices[]; };
+layout(binding=2,std430) restrict readonly buffer Triangles{ uint indices[]; };
+layout(binding=7,std430) restrict readonly buffer Eyes { vec4 points[]; };
+layout(binding=8,std430) restrict writeonly buffer Results{ uint bits[]; };
+layout(push_constant) uniform Work { uint first,samples,depth,direct,kind,total,end,pad; } work;
+shared uint hits[512];
+
+void main(){
+  uint q=gl_GlobalInvocationID.x+work.first;
+  uint lane=gl_LocalInvocationID.x;
+  uint unit=q/64u;
+  uint shift=unit%16u;
+  vec3 eye=points[128u*unit].xyz;
+  for(uint j=lane;j<512;j+=64)hits[j]=0u;
+  barrier();
+  for(uint j=0u;j<512u;j++){
+    // Offset the rings slightly so no probes start along a repeated seam.
+    float i=float((j*64u+lane)*4u+shift%4u)+.5;
+    float z=1.-i*(2./131072.);
+    float a=mod(i,1024.)*2.39996323+floor(i/1024.)*.836892135;
+    float radius=sqrt(max(0.,1.-z*z));
+    vec3 d=vec3(cos(a)*radius,sin(a)*radius,z);
+    rayQueryEXT r;
+    rayQueryInitializeEXT(r,scene,gl_RayFlagsOpaqueEXT,255u,eye,.0025,d,140.);
+    while(rayQueryProceedEXT(r)){}
+    if(rayQueryGetIntersectionTypeEXT(r,true)!=gl_RayQueryCommittedIntersectionNoneEXT){
+      uint tri=rayQueryGetIntersectionPrimitiveIndexEXT(r,true);
+      uint id=uint(vertices[6u*indices[3u*tri]+3u]);
+      atomicOr(hits[id>>5u],1u<<(id&31u));
+    }
+  }
+  barrier();
+  for(uint j=lane;j<512u;j+=64u)bits[unit*512u+j]=hits[j];
+}

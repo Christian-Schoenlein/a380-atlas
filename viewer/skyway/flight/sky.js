@@ -1,0 +1,69 @@
+import skyShader from './sky.glsl'
+import * as T from 'three'
+import {artwork} from './print.js'
+import {picture} from './air.js'
+
+export function skyMaterial(uniforms={}){
+  return new T.ShaderMaterial({
+    uniforms,depthWrite:false,toneMapped:false,
+    vertexShader:`
+      varying vec2 corner;
+      void main(){corner=position.xy;gl_Position=vec4(corner,1.,1.);}`,
+    fragmentShader:skyShader})
+}
+
+export async function atmosphere(base,signal){
+  const [far,hi] = await Promise.all(['world','horizon'].map(key=>picture(base+key+'.webp',signal,true)))
+  far.wrapS=T.RepeatWrapping
+  const rest=[null,null,null]
+  const arrival=new T.Vector3(),since=[0,0,0]
+  const uniforms={
+    earth:{value:far},closer:{value:hi},
+    sky1:{value:hi},sky2:{value:hi},sky3:{value:hi},arrival:{value:arrival},
+    sensor:{value:new T.Matrix4()},axes:{value:new T.Matrix3()},
+    vapor:{value:null},density:{value:0},origin:{value:new T.Vector3()},
+    time:{value:0},dusk:{value:0}
+  }
+  const sky=new T.Mesh(new T.PlaneGeometry(2,2),skyMaterial(uniforms))
+  sky.frustumCulled=false
+  // With the quad at the far plane, early depth testing can skip cloud
+  // integration behind the airframe. Glass and vapour still follow the sky.
+  sky.renderOrder=9999
+  function update(camera,time=0,dusk=0){
+    camera.updateMatrixWorld(true)
+    uniforms.sensor.value.copy(camera.projectionMatrixInverse)
+    uniforms.axes.value.setFromMatrix4(camera.matrixWorld)
+    uniforms.origin.value.copy(camera.position)
+    uniforms.time.value=time
+    uniforms.dusk.value=dusk
+    const now=performance.now()
+    for(let i=0;i<3;i++)if(since[i]){
+      const mix=T.MathUtils.smoothstep(now-since[i],0,580)
+      arrival.setComponent(i,mix)
+      if(mix>=1)since[i]=0
+    }
+  }
+  async function segment(i,renderer,fade=false){
+    if(rest[i-1])return
+    const res=await fetch(base+'sky-'+i+'.webp',{signal})
+    if(!res.ok)throw Error('Cloud sector unavailable ('+res.status+')')
+    const high=await artwork(await res.blob(),signal,0)
+    if(signal.aborted){high.dispose();return}
+    // Keep the new sector to one quarter the size of RGBA. Decode
+    // first, then spread the three optional GPU uploads over frames.
+    try{renderer.initTexture(high)}
+    catch(e){high.dispose();throw e}
+    rest[i-1]=high
+    uniforms['sky'+i].value=high
+    if(fade)since[i-1]=performance.now()
+    else arrival.setComponent(i-1,1)
+  }
+  function dispose(){
+    rest.forEach(t=>t?.dispose())
+    far.dispose();hi.dispose()
+    sky.removeFromParent()
+    sky.geometry.dispose()
+    sky.material.dispose()
+  }
+  return {sky,update,dispose,uniforms,segment}
+}

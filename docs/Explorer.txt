@@ -1,0 +1,31 @@
+A380 LIGHT      /      OFFLINE EXPLORER      /      D-AIMK
+
+Extract this folder. Open Start here.html with a desktop browser.
+Keep the folders and the HTML files together. No server is required.
+
+Explore in 3D    Drag to orbit, scroll to zoom. Double-click a part to
+                 isolate it. Escape returns to the aircraft.
+See inside       Drag the divider across the aircraft. This smaller
+                 book, Inside A380.html, also opens on its own.
+
+The 3D view refines its lighting and edges as you stop moving. Each
+area loads its own light data. Leave the Atlas folder beside the viewer.
+Select Gallery to see the Blender render at a saved camera. Mirrors,
+glass and moving parts can differ slightly between the two views.
+
+Press / to search for a seat such as 71A. S opens the seating plan.
+Select Sit here to look around or open Gallery for the rendered view.
+The 86 First and Business places also offer a pillow view.
+Press W to walk the cabin. Press A for the 24K cutaway. Select any
+numbered detail to zoom in. Press C for a movable section or D to
+measure between two points. Press ? for all controls.
+
+The aircraft uses Lufthansa's 509-seat layout and Airbus planning
+views. Fittings and equipment behind closed panels are visual estimates.
+Movement and flex are illustrative. Animated recliner pads shorten to
+fit the shells. Choose Full-length beds for sleeping dimensions.
+See Sources.md for references and credits.
+
+The 3D mode needs WebGL 2. Gallery and Inside A380.html are useful on
+lower-memory devices. The separate Blender project holds the complete
+editable model.
