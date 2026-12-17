@@ -3,6 +3,7 @@ import { localizePanel, panelText } from '../lang/panels.js'
 import style from './style.css'
 import { icon as sharedIcon } from '../symbols.js'
 import { imageGesture } from './gesture.js'
+import { launch, trailer } from '../story/trailer.js'
 
 const icons = {
   prev: 'M15 5l-7 7 7 7',
@@ -66,6 +67,7 @@ export async function mountCinema(host, { base, view = 'gallery', wallState, onV
   if (!response.ok) throw new Error('Gallery unavailable (' + response.status + ')')
   const { gallery, films } = await response.json()
   if (de) for (const row of [...gallery, ...films]) row.title = translate(row.title)
+  films.unshift(launch)
   const photos = new Map(gallery.map((row) => [row.id, row]))
   const movies = new Map(films.map((row) => [row.id, row]))
   let active = '',
@@ -125,7 +127,7 @@ export async function mountCinema(host, { base, view = 'gallery', wallState, onV
           img.src = img.dataset.src = link(row.file)
         } else report(new Error('Cannot display ' + row.title))
       }
-      const poster = isGallery ? row : photos.get(row.poster)
+      const poster = isGallery ? row : row === launch ? { file: launch.poster } : photos.get(row.poster)
       if (isGallery && i > 0) {
         img.dataset.src = new URL('thumb/' + row.id + '.webp', base).href
         observer.observe(img)
@@ -221,8 +223,11 @@ export async function mountCinema(host, { base, view = 'gallery', wallState, onV
     player.setAttribute('aria-label', row.title)
     player.controls = player.playsInline = true
     player.preload = 'metadata'
-    player.poster = link(photos.get(row.poster).file)
-    player.src = link(row.file)
+    if (row === launch) trailer(player)
+    else {
+      player.poster = link(photos.get(row.poster).file)
+      player.src = link(row.file)
+    }
     player.onerror = () => {
       if (video === player) report(new Error('Cannot play ' + row.title))
     }

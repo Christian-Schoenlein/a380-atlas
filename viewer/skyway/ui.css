@@ -263,6 +263,17 @@ body:not([data-boot]) #gate{opacity:0;visibility:hidden;transition:opacity .47s 
 .about h1{font-size:clamp(58px,9vw,100px);font-weight:550;letter-spacing:-.08em;line-height:1;margin:0 0 42px -.04em}
 .about p{font-size:clamp(16px,1.8vw,20px);line-height:1.5;color:#c3d3e2;margin:0 0 1.1em;font-weight:410}
 .about p:first-of-type{color:var(--ink);font-weight:520}
+.about .build-link{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:17px;font-weight:550}
+.about .build-link svg{width:19px;height:19px;transition:transform .28s var(--go)}
+.about .build-link:hover svg{transform:translateX(4px)}
+@media(min-width:966px),(max-height:500px) and (min-width:700px){
+  #cards .card:is([data-view="build"],[data-view="films/launch"]){grid-column:span 2}
+  #cards .card:is([data-view="build"],[data-view="films/launch"]) img{aspect-ratio:3.58}
+}
+@media(min-width:651px) and (max-width:965px) and (min-height:501px){
+  #cards .card[data-view="build"]{grid-column:span 2}
+  #cards .card[data-view="build"] img{aspect-ratio:3.58}
+}
 .sources{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 20px;margin-top:30px}
 .sources a{min-height:44px;display:flex;align-items:center;color:var(--ice);gap:8px;white-space:nowrap}
 .sources a:hover{text-decoration:underline}

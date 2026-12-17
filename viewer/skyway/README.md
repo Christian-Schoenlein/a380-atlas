@@ -4,11 +4,24 @@
 
 Run the commands below from the repository root. The web edition ships as static files. It uses the geometry and lighting from the Light edition, a separate resolution budget for the airborne sequence and a progressive loader for the detailed inspector. Previous editions remain separate.
 
+## Film and article
+
+The [public installer](../../README.md#run-the-web-viewer) restores the media under `build/flight7/story/`. The [article](story/index.html) and its [viewer integration](story/trailer.js) share the same two film files and WebVTT tracks. The article imports Three.js and the section packet only near the interactive figure. To regenerate that packet from the 267 installed sections with NumPy, run `python3 scripts/skyway/story.py`.
+
+After a build, run the browser checks with the Playwright browsers installed.
+
+```sh
+FOLDER=build/flight7 node viewer/skyway/story/test.mjs
+FOLDER=build/flight7 MOBILE=1 WEBKIT=1 node viewer/skyway/story/test.mjs
+FOLDER=build/flight7 node viewer/skyway/cinema/test.mjs
+```
+
 ## Make another release
 
 Use Node 26 and the dependencies pinned in `viewer/bun.lock`. Run `bun install --frozen-lockfile` in `viewer` if needed. The content build also needs the local Light deliverable in `output/A380 Light` and the generated asset cache in `build/skyway`. The multi-gigabyte inputs are outside Git. Keep these alongside the repository. If you only need to host the existing version, use the ZIP directly.
 
 ```sh
+cp -R build/flight7/story/. build/skyway/story/
 node viewer/skyway/package.mjs build/flight-next
 .venv/bin/python scripts/skyway/export.py build/flight-next --media --zip build/flight-next.zip
 ```

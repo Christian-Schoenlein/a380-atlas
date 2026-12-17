@@ -12,7 +12,7 @@ import re
 import zipfile
 import zlib
 
-TEXT = {'.html', '.css', '.js', '.svg', '.txt', '.json'}
+TEXT = {'.html', '.css', '.js', '.svg', '.txt', '.json', '.vtt'}
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL = re.compile(rb'/Users/|/home/[a-z][a-z0-9._-]+/|\.ts\.net\b|\.local\b',re.I)
 

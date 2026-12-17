@@ -226,12 +226,18 @@ small:empty {
   opacity: 1;
 }
 #browse:not(.gallery) #wall {
-  align-content: center;
-  margin: auto;
-  width: min(
-    100%,
-    calc((100dvh - var(--top) - var(--bottom) - 74px) * 40 / 23 + var(--gap) + 2 * var(--pad))
-  );
+  grid-template-columns: repeat(6,minmax(0,1fr));
+  grid-template-rows: minmax(166px,1.35fr) minmax(136px,1fr);
+  margin: 0 auto;
+  width: min(100%, calc((100dvh - var(--top) - var(--bottom) - 74px) * 2.04 + 2 * var(--pad)));
+}
+#browse:not(.gallery) #wall button {
+  height: 100%;
+  aspect-ratio: auto;
+  grid-column: span 2;
+}
+#browse:not(.gallery) #wall button:nth-child(-n + 2) {
+  grid-column: span 3;
 }
 #browse:not(.gallery) button {
   padding: clamp(16px, 2.1vw, 34px);
@@ -464,14 +470,12 @@ video {
 @media (max-aspect-ratio: 4/5) {
   #browse:not(.gallery) #wall {
     grid-template-columns: 1fr;
-    grid-template-rows: repeat(4, minmax(112px, 1fr));
+    grid-template-rows: repeat(5, minmax(76px, 1fr));
     align-content: start;
     width: min(100%, calc(50dvh + var(--pad) * 2));
   }
-  #browse:not(.gallery) #wall button {
-    aspect-ratio: auto;
-    height: 100%;
-  }
+  #browse:not(.gallery) #wall button,
+  #browse:not(.gallery) #wall button:nth-child(-n + 2) { grid-column: auto }
 }
 @media (max-width: 380px) {
   .gallery h1 small {
@@ -492,7 +496,7 @@ video {
     right: 8px;
   }
 }
-@media (max-height: 500px) {
+@media (max-height: 500px) and (min-aspect-ratio: 4/5) {
   :host {
     --bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   }
@@ -504,7 +508,7 @@ video {
       100%,
       calc((100dvh - var(--top) - var(--bottom) - 66px) * 2.1 + var(--gap) + 2 * var(--pad))
     );
-    grid-template-rows: repeat(2, minmax(120px, 1fr));
+    grid-template-rows: repeat(2, minmax(96px, 1fr));
     align-content: start;
   }
   #browse:not(.gallery) #wall button {

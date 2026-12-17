@@ -1,4 +1,5 @@
 import {legal} from './legal.mjs'
+import {story} from './story/build.mjs'
 import * as esbuild from 'esbuild'
 import {fileURLToPath} from 'node:url'
 import fs from 'node:fs/promises'
@@ -47,12 +48,13 @@ if(!(process.env.RUSHES||process.env.PROOF)){
   const chooser=(await fs.readFile(path.join(here,'takes/index.html'),'utf8')).replace('<meta charset="utf-8">', head).replace('<!-- legal -->',notices).replace(/\{\{([a-z]+)\}\}/g,(_,name)=>icon(name))
   const takesCSS=await esbuild.transform(await fs.readFile(path.join(here,'takes/style.css'),'utf8'),{loader:'css',minify:options.minify})
   const [bundle]=await Promise.all([
-    esbuild.build({...options,entryPoints:{app:path.join(here,'app.js'),takes:path.join(here,'takes/app.js')},format:'esm',splitting:true,
+    esbuild.build({...options,entryPoints:{app:path.join(here,'app.js'),takes:path.join(here,'takes/app.js'),story:path.join(here,'story/app.js')},format:'esm',splitting:true,
       outdir:target,chunkNames:'code/[name]-[hash]',metafile:true,
       define:{'globalThis.__FLIGHT_DEBUG__':process.env.TEST?'true':'false'}}),
     fs.writeFile(path.join(target,'ui.css'),css.code),
     fs.writeFile(path.join(target,'takes.css'),takesCSS.code),
     fs.writeFile(path.join(target,'takes.html'),chooser),
+    story(target,head,notices,esbuild,options),
     fs.copyFile(path.join(here,'icon.svg'),path.join(target,'icon.svg')),
     fs.copyFile(path.join(here,'inflight/feeds/tail.bin'),path.join(target,'air/tail.bin')),
     licenses(target),

@@ -1,4 +1,4 @@
-import {de} from './lang/core.js'
+import {de,lang} from './lang/core.js'
 import {icon} from './symbols.js'
 
 export function mountAbout(host){
@@ -11,6 +11,7 @@ export function mountAbout(host){
     `<p>A digital reconstruction of Lufthansa’s D-AIMK, an Airbus A380-841 with 509 passenger seats on two decks.</p>
     <p>The aircraft was built in Blender from public drawings, seating plans and photographs. The opening flight runs live in Three.js. Each cross section comes from the same model.</p>
     <p>This independent project is unaffiliated with Airbus, Lufthansa, Star Alliance and Rolls-Royce. Their names and marks identify the aircraft and its equipment. Some internal details and movements are approximate.</p>`}
+    <a class="build-link" href="behind-the-build.html?lang=${lang}">${de?'So entstand der A380':'Behind the build'} ${icon('next')}</a>
     <div class="sources"></div>
   </div>`
   const names=['Bildatlas (EN)','Schnittposter (EN)','Quellen (EN)','Softwarelizenzen (EN)']

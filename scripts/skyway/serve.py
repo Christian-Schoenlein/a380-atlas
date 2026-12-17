@@ -14,11 +14,11 @@ TYPES = {
     '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
     '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
     '.webp': 'image/webp', '.json': 'application/json', '.mp4': 'video/mp4', '.m4a': 'audio/mp4',
-    '.pdf': 'application/pdf', '.wasm': 'application/wasm',
+    '.pdf': 'application/pdf', '.wasm': 'application/wasm', '.vtt': 'text/vtt; charset=utf-8',
     '.jet': 'application/octet-stream', '.bin': 'application/octet-stream',
     '.mesh': 'application/octet-stream'
 }
-TEXT = {'.js', '.html', '.css', '.txt', '.svg', '.json'}
+TEXT = {'.js', '.html', '.css', '.txt', '.svg', '.json', '.vtt'}
 
 
 @lru_cache(maxsize=48)
@@ -48,6 +48,8 @@ class Site(BaseHTTPRequestHandler):
         try:
             url = unquote(urlsplit(self.path).path, errors='strict')
             key = 'index.html' if url == '/' else url[1:]
+            if key == 'behind-the-build':
+                key += '.html'
             if not url.startswith('/') or any(p.startswith('.') or not p for p in key.split('/')):
                 return self.send_error(404)
             p = (self.server.root / key).resolve(strict=True)

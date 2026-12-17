@@ -13,7 +13,7 @@ export const parts={
      'A380 - Assembly.mp4','A380 - Cabin walk.mp4','A380 - Departure.mp4','A380 - In motion.mp4']
    .map(dir=>[dir,path.join(offline,dir)]))
 }
-export const generated=['air','dawn','decks','details','entertainment','covers','plate','sections','cinema','line','share.jpg','touch.png','takes']
+export const generated=['air','dawn','decks','details','entertainment','covers','plate','sections','cinema','line','share.jpg','touch.png','takes','story']
 export async function connect(){
   for(const [dir,src] of Object.entries(parts)){
     await fs.access(src)
@@ -36,6 +36,7 @@ export async function licenses(dest){
   const files=['three/LICENSE','meshoptimizer/LICENSE.md','fflate/LICENSE']
   const content=await Promise.all(files.map(async file=>file.split('/')[0]+'\n\n'+await fs.readFile(path.join(repo,'viewer/node_modules',file),'utf8')))
   content.push(await fs.readFile(path.join(repo,'docs/Octicons.txt'),'utf8'))
+  content.push('Launch trailer · Original score “Seat 71A”\nRendered with FluidSynth and MuseScore General.\n\n'+await fs.readFile(path.join(repo,'docs/MuseScore-General.txt'),'utf8'))
   await fs.writeFile(path.join(dest,'Notices.txt'),content.join('\n\n'))
   const sections=await Promise.all([process.env.FLIGHT7_ASSETS==='1'?path.join(repo,'SOURCES.md'):path.join(offline,'Sources.md'),path.join(source,'inflight/References.md')].map(file=>fs.readFile(file,'utf8')))
   await fs.writeFile(path.join(dest,'References.txt'),sections.join('\n\n'))

@@ -69,7 +69,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--from-folder', type=Path, help='Extracted Flight 7 site')
-    source.add_argument('--download', action='store_true', help='Fetch about 4.5 GB from the public site')
+    source.add_argument('--download', action='store_true', help='Fetch about 4.6 GB from the public site')
     source.add_argument('--code-only', action='store_true', help='Recompile after an initial restore')
     args = parser.parse_args()
     if not args.code_only:

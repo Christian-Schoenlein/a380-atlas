@@ -4,12 +4,18 @@ Serve the contents of `build/flight7/` over HTTPS after [building from source](.
 
 ## Host it
 
-1. Choose a static host or object store that accepts at least 8,300 files and an individual file of at least 221 MB. The complete folder is 4.50 GB. Assets load on demand.
+1. Choose a static host or object store that accepts at least 8,400 files and an individual file of at least 221 MB. The complete folder is about 4.6 GB. Assets load on demand.
 2. Upload the contents of the folder together. Keep the capitalization and spaces in filenames. The site works at the domain root or under a subfolder ending in a slash. Set the directory index to `index.html`.
-3. Serve JavaScript as `text/javascript` or `application/javascript`, CSS as `text/css`, WebP as `image/webp`, MP4 as `video/mp4` and M4A as `audio/mp4`. Allow byte ranges for films and music. Serve `.bin`, `.jet` and `.mesh` as `application/octet-stream`. Keep their internal compression intact.
+3. Serve JavaScript as `text/javascript` or `application/javascript`, CSS as `text/css`, WebP as `image/webp`, MP4 as `video/mp4`, VTT captions as `text/vtt` and M4A as `audio/mp4`. Allow byte ranges for films and music. Serve `.bin`, `.jet` and `.mesh` as `application/octet-stream`. Keep their internal compression intact.
 4. Preserve same-origin access for modules, workers and the model frame. Enable gzip or Brotli for text. Let browsers revalidate HTML and boot scripts and cache content-hashed files in `code/`. Keep missing-file responses as 404s.
 
 There is no backend or account setup. For an offline, double-click version, use **Start here.html** in the separate A380 Light edition.
+
+## Behind the build
+
+Open **behind-the-build.html** or choose **Library → Behind the build**. Drag the aircraft to isolate the section through seat 71A. Switch between four lighting comparisons and move the divider. The measurements at the stairs are from the model. The project statistics stop at the first Flight 7 package. Combined agent time includes overlapping sessions, and the token total includes cache reads.
+
+Add `#trailer` to the article address to open the 45-second film directly. Portrait phones get a separate camera edit. Rotating the device keeps the original playback position. English and German captions are available in the video controls. The 3D viewer also lists the trailer under **Films**.
 
 ## Language
 

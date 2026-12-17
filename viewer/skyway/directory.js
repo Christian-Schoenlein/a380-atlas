@@ -3,7 +3,8 @@ import {german,loadCatalogue,switchLanguage} from './lang/site.js'
 import {directory,labels} from './destinations.js'
 import {icon,setIcon} from './symbols.js'
 
-const thumb=k=>k?(/^\d\d-\d\d$/.test(k)?'cinema/thumb/':'covers/')+k+'.webp':null
+const thumb=k=>k?(/^\d\d-\d\d$/.test(k)?'cinema/thumb/':k==='build'||k==='trailer'?'story/':'covers/')+k+'.webp':null
+const destination=view=>view==='build'?'behind-the-build.html?lang='+lang:'#'+view
 const normal=t=>t.toLowerCase().replaceAll('ß','ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()
 const aliases = {
   'Full model':'Flugzeug Flugplatz Flughafen Modell', 'Cutaway':'Schnittbild Innenansicht',
@@ -72,7 +73,7 @@ export function mountDirectory(dlg,{navigate,exit,share,fullscreen}){
       if(seen.has(view))continue
       const tile=document.createElement('a')
       tile.className='card'
-      tile.href='#'+view
+      tile.href=destination(view)
       tile.dataset.view=view
       const img=new Image()
       img.alt=''
@@ -117,7 +118,7 @@ export function mountDirectory(dlg,{navigate,exit,share,fullscreen}){
       for(const row of rows.slice(from,from+56)){
         const link=document.createElement('a')
         link.dataset.view=row.view
-        link.href='#'+row.view
+        link.href=destination(row.view)
         if(row.card){
           const image=new Image()
           image.alt=''
@@ -230,8 +231,15 @@ export function mountDirectory(dlg,{navigate,exit,share,fullscreen}){
   shelves.onclick=e=>{
     const a=e.target.closest('a[data-view]')
     if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return
+    const saved={...shelf(),selected:a.dataset.view}
+    if(a.dataset.view==='build'){
+      // The article is a real document. Back must also work if the browser
+      // unloads the viewer before returning to these search results.
+      history.replaceState({...history.state,shelf:saved},'')
+      return
+    }
     e.preventDefault()
-    navigate(a.dataset.view,{...shelf(),selected:a.dataset.view})
+    navigate(a.dataset.view,saved)
   }
   return function open(sectionName,here,shelf){
     if(!sectionName){

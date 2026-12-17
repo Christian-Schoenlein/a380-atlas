@@ -33,7 +33,7 @@ async function fixture(route) {
   const relative = decodeURIComponent(new URL(route.request().url()).pathname.slice(1))
   if (!relative) return route.fulfill({ contentType: 'text/html', body: shell })
   const file = path.resolve(
-    relative.startsWith('cinema/') ? 'build/skyway' : 'output/A380 Light',
+    process.env.FOLDER || (/^(cinema\/|story\/|trailer-)/.test(relative) ? 'build/skyway' : 'output/A380 Light'),
     relative,
   )
   if (file.endsWith('.mp4')) {
@@ -190,7 +190,7 @@ for (const engine of process.env.ENGINE ? [process.env.ENGINE] : ['chromium', 'w
       await ready()
       assert.ok(await page.evaluate(() => $('#wall').scrollHeight <= $('#wall').clientHeight + 1))
       await shot('films')
-      for (const id of ['assembly', 'departure', 'motion', 'walk']) {
+      for (const id of ['launch', 'assembly', 'departure', 'motion', 'walk']) {
         await click('[data-view="films/' + id + '"]')
         const video = page.locator('video')
         assert.equal(await last(), 'films/' + id)

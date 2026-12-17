@@ -12,7 +12,7 @@ const folder=path.resolve(FOLDER)
 export const out=path.resolve('qa/skyway',OUT)
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.mjs':'application/javascript',
   '.json':'application/json','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.png':'image/png','.mp4':'video/mp4',
-  '.woff2':'font/woff2','.txt':'text/plain','.wasm':'application/wasm','.m4a':'audio/mp4'}
+  '.woff2':'font/woff2','.txt':'text/plain','.wasm':'application/wasm','.m4a':'audio/mp4','.vtt':'text/vtt'}
 const [width,height]=(SIZE||(MOBILE?'390x844':'1440x900')).split('x').map(Number)
 export async function test(callback,opts={}){
   await fs.mkdir(out,{recursive:true})

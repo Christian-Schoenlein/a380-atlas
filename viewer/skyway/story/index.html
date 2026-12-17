@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#08121f">
+  <meta name="color-scheme" content="dark">
+  <title>Behind the build · A380 Atlas</title>
+  <meta name="description" content="Watch the 45-second trailer and explore how an AI coding agent helped turn public drawings into a 509-seat A380 you can visit in your browser.">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Behind the build · A380 Atlas">
+  <meta property="og:description" content="From a whole aircraft to seat 71A. Watch the film, cut through the model and compare the first and final lighting.">
+  <meta property="og:image" content="https://a380.christianschoenlein.de/story/share.jpg">
+  <meta property="og:image:alt" content="The A380 suspended in midair, separated into its two decks, fuselage panels and engines.">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="touch.png">
+  <link rel="stylesheet" href="story.css">
+  <script type="module" src="story.js"></script>
+</head>
+<body id="top">
+  <header class="mast">
+    <a class="wordmark" data-view="home" href="./">{{back}} A380 Atlas</a>
+    <div class="languages" role="group" data-label="Language|Sprache">
+      <button lang="en" aria-label="English">EN</button>
+      <button lang="de" aria-label="Deutsch">DE</button>
+    </div>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="headline">
+      <div class="hero-art">
+        <img src="story/hero.webp" srcset="story/hero-small.webp 1280w, story/hero.webp 2640w"
+          sizes="(max-width:760px) 140vw, 95vw" width="2640" height="2112" fetchpriority="high" alt="">
+      </div>
+      <div class="wrap title">
+        <h1 id="headline">[[Behind<br>the build.|So entstand<br>der A380.]]</h1>
+        <a class="primary" href="story/launch.mp4" id="watch">{{play}} [[Watch trailer|Trailer ansehen]] <time datetime="PT45S">0:45</time></a>
+      </div>
+      <div class="wrap next"><a href="#story">{{down}} [[The story|Die Geschichte]]</a></div>
+    </section>
+    <article id="story">
+      <section class="wrap opening">
+        <h2>[[How do you build an A380 with AI?|Wie baut man einen A380 mit KI?]]</h2>
+        <div>
+          <p>[[Christian Schönlein asked GPT‑6.3 Astra in Codex to model a whole Airbus A380, inside and out. He reviewed the result in recorded walkthroughs and pointed out what felt off.|Christian Schönlein gab GPT‑6.3 Astra in Codex den Auftrag, einen kompletten Airbus A380 zu modellieren, innen und außen. In Bildschirmaufnahmen zeigte er, was sich noch nicht richtig anfühlte.]]</p>
+          <p>[[The AI agents wrote Python scripts for Blender, checked the renders and built the 3D viewer in Three.js. To see how those pieces fit together, follow one window seat.|Die KI-Agenten schrieben Python-Skripte für Blender, prüften die Renderings und entwickelten die 3D-Ansicht mit Three.js. Wie das zusammenspielt, zeigt ein Fensterplatz.]]</p>
+        </div>
+      </section>
+      <section class="geometry" aria-labelledby="geometry">
+        <div class="wrap inset">
+          <div class="measure">
+            <h2 id="geometry">[[50,214,903|50.214.903]]</h2>
+            <p>[[triangles in the parked A380|Dreiecke im Modell am Boden]]</p>
+          </div>
+          <div>
+            <p>[[Airbus drawings set the shape. A Lufthansa seat plan placed 509 seats on two decks. Cutting through the model at 267 points along the fuselage produced the outlines below.|Airbus-Zeichnungen gaben die Form vor. Der Lufthansa-Sitzplan lieferte die Anordnung der 509 Sitze auf zwei Decks. Aus 267 Schnitten entlang des Rumpfs entstanden die Konturen unten.]]</p>
+            <a class="more" href="https://github.com/Christian-Schoenlein/a380-atlas/blob/main/SOURCES.md" target="_blank" rel="noopener noreferrer">[[See the sources|Zu den Quellen]] {{open}}</a>
+          </div>
+        </div>
+        <figure id="scanner" class="wrap" aria-describedby="scan-help">
+          <div class="scan-art">
+            <img class="xray" src="story/xray.webp" alt="" width="1440" height="810" loading="lazy">
+            <canvas data-label="The model’s cross sections, from the entire plane to the main deck at row 71|Querschnitte vom ganzen Flugzeug bis zur Reihe 71 auf dem Hauptdeck" role="img"></canvas>
+            <div class="locator" hidden>71A</div>
+          </div>
+          <figcaption class="scan-foot">
+            <div class="rail">
+              <button type="button" value="0">[[A380|A380]]</button>
+              <input id="focus" type="range" min="0" max="1000" value="0" aria-describedby="scan-help" data-label="Move through the sections to seat 71A|Durch die Schnitte bis zum Sitz 71A">
+              <button type="button" value="1000">71A</button>
+            </div>
+            <p id="scan-help">[[Drag from the aircraft to the window seat.|Zieh den Regler vom Flugzeug zum Fensterplatz.]]</p>
+            <a class="more" data-view="sit/71A" href="./#sit/71A">[[See the view from 71A|Blick aus Sitz 71A]] {{forward}}</a>
+          </figcaption>
+        </figure>
+      </section>
+      <section class="wrap lighting" aria-labelledby="lighting">
+        <div class="pair">
+          <h2 id="lighting">[[Bringing in<br>the light.|Wie das Licht<br>an Bord kam.]]</h2>
+          <div>
+            <p>[[The first cabin looked flat. Watch what happens to the overhead bins when light bounces off the seats and ceiling.|Die erste Kabine wirkte flach. Schau dir die Gepäckfächer an, wenn Sitze und Decke das Licht zurückwerfen.]]</p>
+            <p>[[A Linux PC with an RTX 3080 Ti calculated the light in advance. One cockpit pass alone started 256 light paths at each of 890,289 points. The browser reuses the result as you move.|Ein Linux-PC mit einer RTX 3080 Ti berechnete das Licht vorab. Allein für einen Durchgang im Cockpit starteten an 890.289 Punkten jeweils 256 Lichtpfade. Der Browser nutzt das Ergebnis, während du dich bewegst.]]</p>
+          </div>
+        </div>
+        <div class="options" id="scene" role="group" data-label="Compare lighting|Beleuchtung vergleichen">
+          <button value="cabin" aria-pressed="true">[[Cabin|Kabine]]</button>
+          <button value="cockpit" aria-pressed="false">Cockpit</button>
+          <button value="engine" aria-pressed="false">[[Engine|Triebwerk]]</button>
+          <button value="flight" aria-pressed="false">[[Flight|Flug]]</button>
+        </div>
+        <figure class="compare" id="lighting-view">
+          <img src="story/cabin-baked.webp" loading="lazy" decoding="async" alt="" width="1280" height="1000">
+          <img class="early" src="story/cabin-early.webp" loading="lazy" decoding="async" alt="" width="1280" height="1000">
+          <figcaption><span>[[Before|Vorher]]</span><span>[[After|Nachher]]</span></figcaption>
+          <div class="division"><i>{{drag}}</i></div>
+          <input type="range" id="wipe" min="0" max="100" value="46" data-label="Reveal original and updated lighting|Frühere und neue Beleuchtung einblenden">
+        </figure>
+        <a class="more" id="in-3d" data-view="model/01-42" href="./#model/01-42">[[Open this view in 3D|Ansicht in 3D öffnen]] {{forward}}</a>
+      </section>
+      <section class="rack" aria-labelledby="stairs">
+        <div class="wrap">
+          <div class="pair">
+            <h2 id="stairs">[[The magazine<br>rack problem.|Die Engstelle<br>an der Treppe.]]</h2>
+            <div>
+              <p>[[At the top of the forward stairs, the magazine rack left just 35.8 cm to turn into First Class. Recessing the rack nearly doubled the gap without shrinking a single magazine.|Oben an der vorderen Treppe blieben neben dem Zeitschriftenregal nur 35,8 cm zum Abbiegen in die First Class. Das versenkte Regal ließ fast doppelt so viel Platz. Alle sechs Hefte behielten ihre Größe.]]</p>
+              <a class="more" data-view="model/01-18" href="./#model/01-18">[[See the stairs in 3D|Treppe in 3D ansehen]] {{forward}}</a>
+            </div>
+          </div>
+          <figure id="turn">
+            <div class="landing">
+              <img src="story/rack-early.webp" width="1184" height="632" alt="" loading="lazy">
+              <img src="story/rack-late.webp" width="1184" height="632" alt="" loading="lazy">
+              <div class="ruler"><output for="rack" aria-live="polite">[[35.8 cm|35,8 cm]]</output></div>
+            </div>
+            <figcaption>
+              <div class="options" id="rack" role="group" data-label="Magazine rack|Zeitschriftenregal">
+                <button value="early" aria-pressed="true">[[Original|Vorher]]</button>
+                <button value="late" aria-pressed="false">[[Recessed|Versenkt]]</button>
+              </div>
+              <p>[[Measured on the model, 71.8 cm above the floor. The actual clearance is unknown.|Am Modell gemessen, 71,8 cm über dem Boden. Der tatsächliche Abstand im Flugzeug ist unbekannt.]]</p>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section class="wrap record" aria-labelledby="record-title">
+        <div>
+          <h2 id="record-title">[[From the first<br>prompt to<br>Flight 7.|Vom ersten<br>Prompt bis<br>zu Flight 7.]]</h2>
+          <p>[[One lead session and 43 subagents worked on the original release, sometimes five at once. The figures include three interrupted sessions. They stop at the Flight 7 package, before publication and translation.|Eine Hauptsitzung und 43 Unteragenten arbeiteten an der ersten Veröffentlichung, zeitweise fünf gleichzeitig. Die Zahlen enthalten drei abgebrochene Sitzungen und enden beim fertigen Paket von Flight 7, vor Veröffentlichung und Übersetzung.]]</p>
+        </div>
+        <div class="figures">
+          <div class="options" id="numbers" role="group" data-label="Project statistics|Projektzahlen">
+            <button value="time" aria-pressed="true">[[Time|Zeit]]</button>
+            <button value="tokens" aria-pressed="false">Tokens</button>
+          </div>
+          <div id="time" class="chart">
+            <strong>76 <small>h</small> 55 <small>min</small></strong>
+            <p>[[Elapsed from 12 to 16 December 2026|Vergangene Zeit vom 12. bis zum 16. Dezember 2026]]</p>
+            <dl>
+              <div style="--pct:100%"><dt>[[Elapsed|Gesamtdauer]]</dt><dd>76 h 55 min</dd></div>
+              <div style="--pct:63.71%"><dt>[[At least one agent active|Mindestens ein Agent aktiv]]</dt><dd>49 h 00 min</dd></div>
+              <div style="--pct:88.16%"><dt>[[Combined agent time|Summe der Agentenzeit]]</dt><dd>67 h 49 min</dd></div>
+            </dl>
+            <p class="note">[[Combined time counts overlapping sessions separately, including time spent waiting for tools.|Die Summe zählt parallele Sitzungen einzeln, einschließlich der Wartezeit auf Werkzeuge.]]</p>
+          </div>
+          <div id="tokens" class="chart" hidden>
+            <strong>[[3.04 billion|3,04 Mrd.]]</strong>
+            <p>[[3,037,174,110 tokens processed by GPT‑6.3 Astra|3.037.174.110 von GPT‑6.3 Astra verarbeitete Tokens]]</p>
+            <dl>
+              <div style="--pct:98.57%"><dt>[[Cached input|Aus dem Cache]]</dt><dd>[[2,993,709,824|2.993.709.824]]</dd></div>
+              <div style="--pct:1.21%"><dt>[[New input|Neue Eingabe]]</dt><dd>[[36,660,207|36.660.207]]</dd></div>
+              <div style="--pct:0.22%"><dt>[[Output|Ausgabe]]</dt><dd>[[6,804,079|6.804.079]]</dd></div>
+            </dl>
+            <p class="note">[[98.57% of the total was input the model read again from its cache.|98,57 % der Tokens stammen aus Eingaben, die das Modell erneut aus dem Cache gelesen hat.]]</p>
+          </div>
+        </div>
+      </section>
+    </article>
+    <section class="outro">
+      <div class="wrap">
+        <h2>[[Pick a seat.|Wähl deinen<br>Platz.]]</h2>
+        <a class="primary" data-view="decks" href="./#decks">[[Open seat map|Zum Sitzplan]] {{forward}}</a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a href="https://github.com/Christian-Schoenlein/a380-atlas" target="_blank" rel="noopener noreferrer">GitHub {{open}}</a>
+    <a data-view="about" href="./#about">[[About|Über das Projekt]]</a>
+    <!-- legal -->
+    <a href="#top" class="up" data-label="Back to top|Nach oben">{{up}}</a>
+  </footer>
+  <dialog id="film" aria-labelledby="film-title">
+    <div class="player">
+      <h2 id="film-title">[[A380 Atlas · Launch trailer|A380 Atlas · Trailer]]</h2>
+      <video controls playsinline preload="none" aria-labelledby="film-title"></video>
+      <button type="button" class="start" data-label="Play trailer|Trailer abspielen" hidden>{{play}}</button>
+      <div class="finished" hidden>
+        <a class="primary" data-view="flight" href="./#flight">[[Explore in 3D|In 3D erkunden]] {{forward}}</a>
+        <button type="button" class="again">{{replay}} [[Replay|Noch einmal]]</button>
+      </div>
+      <button type="button" class="close" data-label="Close trailer|Trailer schließen">{{close}}</button>
+      <a class="more fallback" href="story/launch.mp4">[[Open film|Film öffnen]] {{open}}</a>
+    </div>
+  </dialog>
+</body>
+</html>

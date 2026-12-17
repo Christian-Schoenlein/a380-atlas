@@ -2,7 +2,7 @@
 
 [![A Lufthansa A380 climbing over clouds in the evening light](docs/images/flight.jpg)](https://a380.christianschoenlein.de/)
 
-**[Explore in 3D](https://a380.christianschoenlein.de/)**  ·  [Watch the aircraft come apart](https://a380.christianschoenlein.de/?take=10#tour)  ·  [Walk the cabin](https://a380.christianschoenlein.de/#walk/1)  ·  [Browse the gallery](https://a380.christianschoenlein.de/#gallery)
+**[Explore in 3D](https://a380.christianschoenlein.de/)**  ·  [Watch the 45-second trailer](https://a380.christianschoenlein.de/behind-the-build#trailer)  ·  [Behind the build](https://a380.christianschoenlein.de/behind-the-build)  ·  [Walk the cabin](https://a380.christianschoenlein.de/#walk/1)  ·  [Browse the gallery](https://a380.christianschoenlein.de/#gallery)
 
 [English](https://a380.christianschoenlein.de/?lang=en) · [Deutsch](https://a380.christianschoenlein.de/?lang=de) &nbsp; | &nbsp; [Legal notice](https://a380.christianschoenlein.de/legal) · [Privacy](https://a380.christianschoenlein.de/privacy) · [Impressum](https://a380.christianschoenlein.de/impressum) · [Datenschutz](https://a380.christianschoenlein.de/datenschutz)
 
@@ -29,7 +29,7 @@ Open `build/aircraft.blend` in Blender. For the flight rig, motion studies and c
 
 ## Run the web viewer
 
-Use Python 3.11 or later, Node.js 26 and Bun. The first run downloads **about 4.5 GB** of model data, rendered lighting and media. It checks each file against the [Flight 7 checksums](docs/Flight7.sha256) and reuses verified files after an interruption.
+Use Python 3.11 or later, Node.js 26 and Bun. The first run downloads **about 4.6 GB** of model data, rendered lighting and media. It checks each file against the [Flight 7 checksums](docs/Flight7.sha256) and reuses verified files after an interruption.
 
 ```bash
 bun install --cwd viewer --frozen-lockfile
