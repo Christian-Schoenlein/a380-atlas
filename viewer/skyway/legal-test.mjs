@@ -5,6 +5,10 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 
 await test(async ({page}) => {
+  const de = process.env.LANGUAGE === 'de'
+  const pages = de ? [['Impressum','impressum'],['Datenschutz','datenschutz']] :
+    [['Legal notice','legal'],['Privacy policy','privacy']]
+  await page.addInitScript(lang=>Object.defineProperty(navigator,'language',{value:lang}),de?'de-DE':'en-US')
   const sources = new Set()
   page.on('request', r => sources.add(new URL(r.url()).origin))
   const links = async selector => {
@@ -17,7 +21,7 @@ await test(async ({page}) => {
         throw Error('Inaccessible link: '+a.textContent)
       return [a.innerText, new URL(a.href).pathname]
     }))
-    assert.deepEqual(labels, [['Impressum','/impressum.html'],['Datenschutz','/datenschutz.html']])
+    assert.deepEqual(labels, pages.map(([title,file])=>[title.replace(' policy',''),'/'+file+'.html']))
   }
   await page.goto(home,{waitUntil:'domcontentloaded'})
   await page.waitForSelector('body[data-ready]:not([data-boot]) #explore')
@@ -48,9 +52,9 @@ await test(async ({page}) => {
   await page.click('#list button:last-child')
   await page.click('#use')
   assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage)),[])
-  for (const title of ['Impressum','Datenschutz']) {
+  for (const [title,file] of pages) {
     if (REMOTE) {
-      const a=page.locator('footer .legal a',{hasText:title})
+      const a=page.locator('footer .legal a',{hasText:title.replace(' policy','')})
       await a.focus()
       const [tab]=await Promise.all([page.waitForEvent('popup'),MOBILE?a.tap():page.keyboard.press('Enter')])
       try {
@@ -59,14 +63,18 @@ await test(async ({page}) => {
         assert(await tab.evaluate(()=>window.opener===null))
       } finally { await tab.close() }
     }
-    const url=home+title.toLowerCase()+'.html'
+    const url=home+file+'.html'
     await page.goto(url)
     assert.equal(await page.locator('h1').innerText(),title)
     assert(await page.locator('address a[href^="mailto:"]').count())
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     assert.equal(await page.locator('script').count(),0)
+    assert.equal(await page.locator('html').getAttribute('lang'),de?'de':'en')
+    assert.equal(await page.locator('nav [hreflang]').getAttribute('hreflang'),de?'en':'de')
+    if (file==='privacy'||file==='datenschutz') assert.match(await page.innerText('main'),/a380.language/)
+    if (file==='privacy') assert.match(await page.innerText('main'),/Cloudflare Pages and R2/)
     if (title==='Datenschutz') assert.match(await page.locator('main').innerText(),/Cloudflare Pages und R2/)
-    await page.screenshot({path:path.join(out,title+'.png'),mask:[page.locator('address'),page.locator('p:has-text("Identifikationsnummer")')]})
+    await page.screenshot({path:path.join(out,title+'.png'),mask:[page.locator('address'),page.locator('p:has-text("Identifikationsnummer"),p:has-text("VAT identification")')]})
     await page.goto(home+'takes.html')
   }
   assert.deepEqual([...sources].filter(s=>s!=='null'),[new URL(home).origin])

@@ -1,3 +1,4 @@
+import {lang} from '../lang/core.js'
 import skin from './skin.css'
 import {languages,phrases,crane,icon,movies,music,clock,remaining,timecode} from './panel.js'
 import {approach,poster,stations,preview} from './glass.js'
@@ -25,7 +26,7 @@ export function seatback(panel,saved,{signal,leave,paint,done}){
   const $=s=>root.querySelector(s)
   const dlg=$('dialog'),box=$('.case'),back=$('.leave'),lcd=$('.display')
   const header=$('header'),page=$('.page'),footer=$('footer'),aside=$('aside'),video=$('video')
-  let state={lang:'en',volume:65,brightness:panel.night?86:100,camera:'tail',times:{},
+  let state={lang,volume:65,brightness:panel.night?86:100,camera:'tail',times:{},
     page:'home',filter:'all',sort:'featured',mapCamera:{},...saved}
   let t=phrases(state.lang),view,screen,live,closing=false,off=false,stamp=0,taps=0,popup,interval
   let expanded=false

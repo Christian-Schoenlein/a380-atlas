@@ -87,6 +87,11 @@ function showFailure(err){`)
   source=replace(source,"  previousStrip=''\n  if(reload)",`  previousStrip=''
   toggleStrip(false)
   if(reload)`)
+  source=replace(source,'function results(){',`function results(){
+  indexInspector(shots,A.items,partIDs,normalize)`)
+  source=replace(source,'q.replace(/^seat\\s*/,','q.replace(/^(?:seat|sitz(?:platz)?)\\s*/,')
+  source=replace(source,'normalize(A.items[seats.get(id)].subtitle).includes(q)',
+    'normalize(A.items[seats.get(id)].subtitle+" "+inspectorText(A.items[seats.get(id)].subtitle)).includes(q)')
   source=replace(source,'  const list=pano?[{label:',`  const list=pano?[{label:`)
   source=replace(source,"if(!panos.length)sphereMode.hidden=true\nfromURL()",`if(!panos.length)sphereMode.hidden=true\n`+await read('skyway/inspector/bridge.js'))
   const bundle=await build({...flags,define:{'globalThis.__A380_LIGHT_MIP__':'true','globalThis.__FLIGHT_DEBUG__':process.env.TEST?'true':'false'},plugins:[streamPlugin(),transferPlugin({exclusive:true,target}),packedMorphs()],

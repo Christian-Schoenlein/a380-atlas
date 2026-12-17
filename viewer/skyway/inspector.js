@@ -1,8 +1,9 @@
+import {site} from './lang/site.js'
 // An isolated renderer inside the shared site. It never writes to the
 // outer history stack, opens a new tab or navigates the visitor away.
 export async function mountInspector(host,opts){
   const frame=document.createElement('iframe')
-  frame.title='Detailed A380 model'
+  frame.title=site('Detailed A380 model')
   frame.allow='fullscreen'
   frame.src='model.html#'+opts.view
   const life=new AbortController()

@@ -1,3 +1,5 @@
+import { de, t as translate } from '../lang/core.js'
+import { localizePanel, panelText, decimalLabel } from '../lang/panels.js'
 import { readPlate, Tiles } from './tiles.js'
 import { Camera, clamp } from './camera.js'
 import { Labels, number } from './labels.js'
@@ -7,6 +9,7 @@ import style from './style.css'
 const normalize = (s) =>
   s
     .toLowerCase()
+    .replace(/ß/g, 'ss')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
@@ -19,6 +22,7 @@ export async function mountPlate(host, { base, view = '', onView, onOpen3D, onSc
   const wrapper = document.createElement('div')
   const root = wrapper.attachShadow({ mode: 'open' })
   root.innerHTML = '<style>' + style + '</style>' + html
+  localizePanel(root)
   host.append(wrapper)
   const $ = (id) => root.getElementById(id)
   const stage = $('stage'),
@@ -27,22 +31,29 @@ export async function mountPlate(host, { base, view = '', onView, onOpen3D, onSc
   const life = new AbortController(),
     { signal } = life
   const pointers = new Map()
-  const records = Object.entries(meta.parts).map(([code, part]) => ({
-    code: Number(code),
-    id: part[0],
-    name: part[1],
-    path: part[2],
-    x: part[3],
-    y: part[4],
-    radius: part[7],
-    text: normalize(part[1] + ' ' + part[2]),
-  }))
+  const records = Object.entries(meta.parts).map(([code, part]) => {
+    const name = translate(part[1])
+    const path = translate(part[2])
+    return {
+      code: Number(code),
+      id: part[0],
+      name,
+      path,
+      x: part[3],
+      y: part[4],
+      radius: part[7],
+      text: normalize([part[1], part[2], ...(de ? [name, path] : [])].join(' ')),
+    }
+  })
   const byId = new Map(records.map((r) => [r.id, r]))
-  const markers = meta.markers.map((m, i) => ({
-    ...m,
-    i,
-    text: normalize(number(i + 1) + ' ' + m.label + ' ' + m.group),
-  }))
+  const markers = meta.markers.map((m, i) => {
+    const label = translate(m.label)
+    const group = translate(m.group)
+    return {
+      ...m, i, label, group, note: translate(m.note),
+      text: normalize([number(i + 1), m.label, m.group, ...(de ? [label, group] : [])].join(' ')),
+    }
+  })
   let raf = 0,
     dpr = 1,
     selected = null,
@@ -61,7 +72,7 @@ export async function mountPlate(host, { base, view = '', onView, onOpen3D, onSc
     zooming = false
   const cam = new Camera(meta, draw)
   const tiles = new Tiles(base, meta, draw, fail)
-  const labels = new Labels($, meta, (index) => go(index))
+  const labels = new Labels($, { markers }, (index) => go(index))
   cam.prefetch = (to) => tiles.prefetch(Object.assign(Object.create(cam), to), dpr)
   let layout = ''
   function fail(err) {
@@ -107,7 +118,7 @@ export async function mountPlate(host, { base, view = '', onView, onOpen3D, onSc
       layout = key
     }
     const zoom = turnOverride == null ? cam.zoom : cam.scale / cam.frame(turnOverride).scale
-    $('zoom').textContent = (home && !moving ? '1' : zoom.toFixed(zoom < 10 ? 1 : 0).replace(/\.0$/, '')) + '×'
+    $('zoom').textContent = (home && !moving ? '1' : decimalLabel(zoom.toFixed(zoom < 10 ? 1 : 0).replace(/\.0$/, ''))) + '×'
     $('less').disabled = home && !moving
     $('more').disabled = cam.scale >= 2.799
   }
@@ -147,16 +158,16 @@ export async function mountPlate(host, { base, view = '', onView, onOpen3D, onSc
     if (!selected) return
     const m = markers[selected.index]
     const p = meta.parts[selected.code]
-    $('group').textContent = m ? m.group : 'Selected part'
-    $('name').textContent = m ? m.label : p[1]
-    $('note').textContent = m ? m.note : p[2]
+    $('group').textContent = m ? m.group : panelText('Selected part')
+    $('name').textContent = m ? m.label : translate(p[1])
+    $('note').textContent = m ? m.note : translate(p[2])
     $('note').hidden = !$('note').textContent
     const gallery = !onOpen3D && onGallery
     $('visit').hidden = !gallery && (!m || !onOpen3D)
     if (gallery) {
-      $('visit').querySelector('span').textContent = 'Gallery'
-      $('visit').title = 'Open gallery'
-      $('visit').setAttribute('aria-label', 'Open gallery')
+      $('visit').querySelector('span').textContent = panelText('Gallery')
+      $('visit').title = panelText('Open gallery')
+      $('visit').setAttribute('aria-label', panelText('Open gallery'))
     }
     $('isolate').hidden = !onOpen3D
     $('scan').hidden = !onScan
@@ -166,7 +177,7 @@ export async function mountPlate(host, { base, view = '', onView, onOpen3D, onSc
   function update() {
     info()
     const i = selected?.index
-    $('counter').textContent = i == null ? 'Landmarks' : number(i + 1) + ' / ' + markers.length
+    $('counter').textContent = i == null ? panelText('Landmarks') : number(i + 1) + ' / ' + markers.length
     $('labels').setAttribute('aria-pressed', String(showLabels))
     $('labels').querySelector('svg').outerHTML = icon(showLabels ? 'labels' : 'hidden')
     draw()
@@ -348,14 +359,14 @@ export async function mountPlate(host, { base, view = '', onView, onOpen3D, onSc
     shown = 0
     if (!results.length) {
       const p = document.createElement('p')
-      p.textContent = 'No matches.'
+      p.textContent = panelText('No matches.')
       list.append(p)
     } else append()
   }
   function setTab(key, clear = false) {
     tab = key
     for (const id of ['parts', 'landmarks']) $(id).setAttribute('aria-pressed', String(tab === id))
-    $('query').placeholder = key === 'landmarks' ? 'Find a landmark' : 'Find a part or seat'
+    $('query').placeholder = key === 'landmarks' ? panelText('Find a landmark') : panelText('Find a part or seat')
     if (clear) $('query').value = ''
     filter()
   }
@@ -373,7 +384,7 @@ export async function mountPlate(host, { base, view = '', onView, onOpen3D, onSc
     const r = e.target.getBoundingClientRect()
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.target.close()
   }
-  $('count').textContent = meta.visible.toLocaleString('en-US')
+  $('count').textContent = meta.visible.toLocaleString(de ? 'de-DE' : 'en-US')
   $('results').onscroll = () => {
     const r = $('results')
     if (shown < results.length && r.scrollTop + r.clientHeight > r.scrollHeight - 280) append()
@@ -429,7 +440,7 @@ export async function mountPlate(host, { base, view = '', onView, onOpen3D, onSc
       tip.hidden = !code
       canvas.style.cursor = code ? 'pointer' : ''
       if (code) {
-        tip.textContent = meta.parts[code][1]
+        tip.textContent = translate(meta.parts[code][1])
         tip.style.left = clamp(pt.x + 14, 5, cam.w - tip.offsetWidth - 5) + 'px'
         tip.style.top = clamp(pt.y + 16, 5, cam.h - tip.offsetHeight - 6) + 'px'
       }

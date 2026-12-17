@@ -29,14 +29,16 @@
     // a reload and the independent illustrated edition available then.
     document.getElementById('start').addEventListener('error',()=>{
       function offline(){
+        const de=document.documentElement.lang==='de'
         const get=id=>document.getElementById(id)
         document.body.removeAttribute('data-boot')
         get('world').hidden=true
-        get('failure').textContent='This view didn’t load'
-        get('reason').textContent=location.protocol==='file:'?
+        get('failure').textContent=de?'Ansicht nicht verfügbar':'This view didn’t load'
+        get('reason').textContent=de?'Prüfe deine Verbindung oder öffne den Bildatlas.':location.protocol==='file:'?
           'Open this web edition from an HTTP or HTTPS address.':'Check your connection or open the illustrated atlas.'
-        get('noGpu').textContent='Open atlas'
+        get('noGpu').textContent=de?'Bildatlas öffnen':'Open atlas'
         get('noGpu').onclick=()=>location.assign('pdf/A380 Atlas.pdf?v=model-edges')
+        if(de)get('retry').textContent='Erneut versuchen'
         get('retry').onclick=()=>location.reload()
         get('notice').hidden=false
         get('retry').focus({preventScroll:true})

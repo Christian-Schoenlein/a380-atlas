@@ -1,10 +1,15 @@
+import { de, t } from '../lang/core.js'
+import { decimalLabel, panelText } from '../lang/panels.js'
+
+const locale = de ? 'de-DE' : 'en-GB'
+
 // Export the same unrounded integer coordinates used by the section renderer.
 // Port is to the right in the front elevation. On the drawing U = -Y and V = Z.
 export function saveSection({ current, row, index, active, book, $, setButton, options }) {
   const dlg = $('saveCut')
   const { parts, groups, cad, units_per_m } = book.scan
   const number = String(index).padStart(3, '0')
-  const section = (row.mm / 1000).toFixed(3) + ' m'
+  const section = decimalLabel((row.mm / 1000).toFixed(3)) + ' m'
   const whole = [...current.sections.values()]
   const chosen = current.sections.get(active)
   const unit = units_per_m / 1000
@@ -24,7 +29,7 @@ export function saveSection({ current, row, index, active, book, $, setButton, o
   function chooseScope(scope) {
     const isolate = scope === 'part' && chosen
     const items = isolate ? [chosen] : whole
-    const name = isolate ? parts[chosen.id][0].trim() : 'Complete cross section'
+    const name = isolate ? t(parts[chosen.id][0]).trim() : panelText('Complete cross section')
     const lox = Math.round(1000 * Math.min(...items.map((q) => q.x0)) * unit) / unit
     const hix = Math.round(1000 * Math.max(...items.map((q) => q.x1)) * unit) / unit
     const loy = Math.round(1000 * Math.min(...items.map((q) => q.y0)) * unit) / unit
@@ -42,8 +47,9 @@ export function saveSection({ current, row, index, active, book, $, setButton, o
     const zoom = Math.max(h * 1.14, w * 1.08)
     cut = { items, isolate, name, n, scale, ratio, lox, hix, loy, hiy, cx, cy, w, h, zoom, key }
     setButton('scope', scope)
-    $('paper').textContent = 'A3 print at ' + ratio
-    $('saveMeta').textContent = name + ' · ' + n.toLocaleString('en-GB') + (n === 1 ? ' line' : ' lines')
+    $('paper').textContent = (de ? 'A3-Druck in ' : 'A3 print at ') + ratio
+    $('saveMeta').textContent = name + ' · ' + n.toLocaleString(locale) +
+      (de ? (n === 1 ? ' Linie' : ' Linien') : (n === 1 ? ' line' : ' lines'))
   }
   function dxf() {
     const data = cut
@@ -83,7 +89,7 @@ export function saveSection({ current, row, index, active, book, $, setButton, o
     // across the range from a single hinge to the whole frame.
     const unit = 10 ** Math.floor(Math.log10(scale * 23))
     const step = unit * [1, 2, 2.5, 5, 10].find((a) => a * unit >= 23 * scale)
-    const metric = (q) => decimal(q / 1000).replace('-', '−')
+    const metric = (q) => decimalLabel(decimal(q / 1000)).replace('-', '−')
     const grid = ['<g font-size="2.66" font-family="Helvetica,Arial,sans-serif" fill="#62798f">']
     for (let i = Math.ceil((cx - 179 * scale) / step); i * step <= cx + 179 * scale; i++) {
       const x = decimal(210 + (i * step - cx) / scale)
@@ -118,21 +124,21 @@ export function saveSection({ current, row, index, active, book, $, setButton, o
     const { items, name, n, scale, ratio, cx, cy } = cut
     const k = scale * unit
     const article = (name.length > 80 ? name.slice(0, 78) + '…' : name).replace(/\s+/g, ' ')
-    const code = row.frame ? '   /   Frame ' + row.frame : ''
+    const code = row.frame ? (de ? '   /   Spant ' : '   /   Frame ') + row.frame : ''
     const page = [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="297mm" viewBox="0 0 420 297">',
-      '<title>A380-841 / Section ' + number + ' / ' + esc(name) + '</title>',
-      '<desc>Scale ' +
-        ratio +
-        ' on A3. Each labelled path is a cut through an original mesh. Origin on runway at the centreline. Port is positive horizontal.</desc>',
+      '<title>A380-841 / ' + (de ? 'Schnitt ' : 'Section ') + number + ' / ' + esc(name) + '</title>',
+      de
+        ? '<desc>Maßstab ' + ratio + ' auf A3. Jeder beschriftete Pfad ist ein Schnitt durch das ursprüngliche 3D-Netz. Der Ursprung liegt auf der Mittellinie der Startbahn. Die horizontale Achse ist nach Backbord positiv.</desc>'
+        : '<desc>Scale ' + ratio + ' on A3. Each labelled path is a cut through an original mesh. Origin on runway at the centreline. Port is positive horizontal.</desc>',
       '<rect width="420" height="297" fill="#ffffff"/>',
       '<g font-family="Helvetica,Arial,sans-serif" fill="#163751">',
       '<g font-size="3.1" letter-spacing=".45" font-weight="bold"><text x="16" y="16">A380 Atlas</text><text x="404" y="16" text-anchor="end">D-AIMK   /   ' +
         number +
-        '   OF   267</text></g>',
+        (de ? '   VON   ' : '   OF   ') + book.scan.stations.length + '</text></g>',
       '<text x="16" y="27.5" font-weight="bold" font-size="6.1">' + esc(article) + '</text>',
-      '<text x="404" y="27.5" text-anchor="end" font-size="4.3">' + section + ' from nose' + code + '</text>',
+      '<text x="404" y="27.5" text-anchor="end" font-size="4.3">' + section + (de ? ' ab Flugzeugnase' : ' from nose') + code + '</text>',
       '<path d="M16 33H404M16 263H404" fill="none" stroke="#90a5b7" stroke-width=".25"/>',
       lattice(cx, cy, scale),
       '<g id="aircraft" fill="none" stroke-width="' +
@@ -159,37 +165,37 @@ export function saveSection({ current, row, index, active, book, $, setButton, o
             '" stroke="' +
             colors[groups[g][1]] +
             '"><title>' +
-            esc(groups[g][0]) +
+            esc(t(groups[g][0])) +
             '</title>',
         )
       }
       let path = ''
       for (let i = q.first; i < q.end; i += 5)
         path += 'M' + raw[i + 1] + ' ' + raw[i + 2] + 'L' + raw[i + 3] + ' ' + raw[i + 4]
-      page.push('<path id="part-' + q.id + '" d="' + path + '"><title>' + esc(label) + '</title></path>')
+      page.push('<path id="part-' + q.id + '" d="' + path + '"><title>' + esc(t(label)) + '</title></path>')
     }
     const chosen =
       [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000]
         .filter((s) => s <= 45 * scale)
         .at(-1) || 1
     const bar = chosen / scale
-    const value = chosen >= 1000 ? decimal(chosen / 1000) + ' m' : chosen + ' mm'
+    const value = chosen >= 1000 ? decimalLabel(decimal(chosen / 1000)) + ' m' : chosen + ' mm'
     page.push(
       '</g></g><g font-size="3.35">',
-      '<text x="16" y="272" font-weight="bold">A380-841   /   Looking aft</text>',
-      '<text x="16" y="280" fill="#53708a">Port positive   ·   Heights above the runway</text>',
+      '<text x="16" y="272" font-weight="bold">A380-841   /   ' + (de ? 'Blick zum Heck' : 'Looking aft') + '</text>',
+      '<text x="16" y="280" fill="#53708a">' + (de ? 'Backbord positiv   ·   Höhe über der Startbahn' : 'Port positive   ·   Heights above the runway') + '</text>',
       '<text x="145" y="272" font-weight="bold">' +
-        n.toLocaleString('en-GB') +
+        n.toLocaleString(locale) +
         ' ' +
-        (n > 1 ? 'segments' : 'segment') +
+        (de ? (n > 1 ? 'Segmente' : 'Segment') : (n > 1 ? 'segments' : 'segment')) +
         '   /   ' +
         items.length +
         ' ' +
-        (items.length > 1 ? 'parts' : 'part') +
+        (de ? (items.length > 1 ? 'Teile' : 'Teil') : (items.length > 1 ? 'parts' : 'part')) +
         '</text>',
-      '<text x="145" y="280" fill="#53708a">Visual reconstruction   ·   For illustration only</text>',
-      '<text x="320" y="272" text-anchor="end" font-weight="bold">SCALE  ' + ratio + '</text>',
-      '<text x="320" y="280" text-anchor="end" fill="#53708a">A3 at actual size</text>',
+      '<text x="145" y="280" fill="#53708a">' + (de ? 'Rekonstruktion   ·   Nur zur Veranschaulichung' : 'Visual reconstruction   ·   For illustration only') + '</text>',
+      '<text x="320" y="272" text-anchor="end" font-weight="bold">' + (de ? 'MASSSTAB  ' : 'SCALE  ') + ratio + '</text>',
+      '<text x="320" y="280" text-anchor="end" fill="#53708a">' + (de ? 'A3 in Originalgröße' : 'A3 at actual size') + '</text>',
       '<g transform="translate(' +
         decimal(404 - bar) +
         ' 0)"><text y="272">0</text><text x="' +
@@ -212,8 +218,8 @@ export function saveSection({ current, row, index, active, book, $, setButton, o
     a.remove()
     setTimeout(() => URL.revokeObjectURL(uri), 60000)
   }
-  $('saveTitle').textContent = 'Export section ' + number
-  $('saveSubject').textContent = section + ' from the nose'
+  $('saveTitle').textContent = de ? 'Schnitt ' + number + ' exportieren' : 'Export section ' + number
+  $('saveSubject').textContent = section + (de ? ' ab Flugzeugnase' : ' from the nose')
   $('scope').hidden = !chosen
   options('scope').forEach((button) => (button.onclick = () => chooseScope(button.dataset.scope)))
   chooseScope(chosen ? 'part' : 'all')

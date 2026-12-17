@@ -1,8 +1,11 @@
-import {takes,preference,parseTake,choiceKey,defaultTake,length} from '../flight/choices.js'
+import {de} from '../lang/core.js'
+import {takes,link} from './language.js'
+import {preference,parseTake,choiceKey,defaultTake,length} from '../flight/choices.js'
 import {icon,setIcon} from '../symbols.js'
 import {makeFilms} from './films.js'
 
 const $=id=>document.getElementById(id)
+$('home').href=link()
 const query=new URLSearchParams(location.search)
 const stage=$('stage'),sky=$('sky'),panes=$('panes'),seek=$('seek')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -61,8 +64,8 @@ function captions(){
   const n=active(),[name,summary]=takes[n]
   $('name').innerHTML=(n?'<small>'+label(n)+'</small>':'')+name
   $('name').title=summary
-  document.title=name+' · A380 openings'
-  $('watch').href='./?take='+n+'#tour'
+  document.title=name+(de?' · A380 Startanimationen':' · A380 openings')
+  $('watch').href=link(n,true)
   $('watch').setAttribute('aria-label','Watch the full intro with '+name)
   const use=$('use')
   use.innerHTML=n===saved?check+'In use':n?'Use '+label(n):'Use'
@@ -123,7 +126,7 @@ function save(){
     captions()
     toast(name+' will play when you explore on this browser.')
   }catch{
-    $('home').href='./?take='+n
+    $('home').href=link(n)
     toast('Storage is off. Open Full intro to use this take.')
   }
 }
@@ -132,7 +135,7 @@ async function share(){
   try{
     await navigator.clipboard.writeText(href)
     toast(pair?'Comparison link copied':'Take link copied')
-  }catch{window.prompt('Copy link',href)}
+  }catch{window.prompt(de?'Link kopieren':'Copy link',href)}
 }
 function playback(on){
   moving=on
@@ -154,10 +157,10 @@ function repaint(){
   const ms=rounding(elapsed),p=elapsed/length
   if(+seek.value!==ms)seek.value=ms
   seek.style.setProperty('--pct',(p*100).toFixed(3)+'%')
-  const digits=elapsed.toFixed(1)+' s'
+  const digits=elapsed.toFixed(1).replace('.',de?',':'.')+' s'
   if($('clock').textContent!==digits){
     $('clock').textContent=digits
-    seek.setAttribute('aria-valuetext',digits+' of '+length+' s')
+    seek.setAttribute('aria-valuetext',digits+(de?' von '+String(length).replace('.',','):' of '+length)+' s')
   }
 }
 function wake(){

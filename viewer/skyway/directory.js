@@ -1,27 +1,50 @@
+import {de,lang} from './lang/core.js'
+import {german,loadCatalogue,switchLanguage} from './lang/site.js'
 import {directory,labels} from './destinations.js'
 import {icon,setIcon} from './symbols.js'
 
 const thumb=k=>k?(/^\d\d-\d\d$/.test(k)?'cinema/thumb/':'covers/')+k+'.webp':null
-const normal=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
-const prepared=a=>a.map(([view,name,tag,card,hints])=>({view,name,tag,card,full:normal(name+' '+tag+' '+hints+' '+view),key:normal(name)}))
-const destinations=prepared(Object.values(directory).flat().map(([name,view,card,hints])=>[view,name,'',card,hints]))
+const normal=t=>t.toLowerCase().replaceAll('ß','ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()
+const aliases = {
+  'Full model':'Flugzeug Flugplatz Flughafen Modell', 'Cutaway':'Schnittbild Innenansicht',
+  Assembly:'Explosionszeichnung zerlegen', 'Flight deck':'Pilot Kapitän Flugdeck',
+  'Cabin walk':'Kabine Rundgang', 'Open engine':'Motor Turbine', 'Cross sections':'Schnittbilder Scanner',
+  'Seat map':'Sitzplatz Sitzplätze Plätze', 'Forward stairs':'Treppe vorne', 'Rear stairs':'Wendeltreppe hinten',
+  Washroom:'WC Toilette Bad', Galley:'Küche Kaffee', 'Crew rest':'Schlafraum Besatzung Bett',
+  'Cargo hold':'Gepäck Koffer Fracht', 'Landing gear':'Räder Reifen', Wing:'Flügel Tragflügel',
+  Cooling:'Klimaanlage', Drawings:'Bauplan Seitenansicht', About:'Quellen Informationen Downloads'
+}
+function prepared(rows,translate){
+  return rows.map(([view,name,tag,card,hints])=>{
+    const title=translate(name),subtitle=translate(tag)
+    const words=[name,tag,hints,view,title,subtitle,aliases[name]].join(' ')
+    const full=normal(/[äöü]/i.test(words)?words+' '+words.replace(/([äöü])/gi,'$1e'):words)
+    return {view,name:de?title:name,tag:de?subtitle:tag,card,full,keys:[normal(name),normal(title)]}
+  })
+}
+const destinations=prepared(Object.values(directory).flat().map(([name,view,card,hints])=>[view,name,'',card,hints]),german)
 const button=(id,key,name)=>'<button type="button" class="round glass" id="'+id+'" aria-label="'+name+'" title="'+name+'">'+icon(key)+'</button>'
 let data
 async function index(){
   if(!data)data=(async()=>{
-    const r=await fetch('find.bin')
+    const [r,translate]=await Promise.all([fetch('find.bin'),loadCatalogue()])
     if(!r.ok)throw Error('Missing index')
     const result=r.body&&typeof DecompressionStream==='function'
       ?await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).text()
       :new TextDecoder().decode((await import('fflate')).unzlibSync(new Uint8Array(await r.arrayBuffer())))
-    return prepared(JSON.parse(result))
+    return prepared(JSON.parse(result),translate)
   })().catch(e=>{data=null;throw e})
   return data
 }
 
 export function mountDirectory(dlg,{navigate,exit,share,fullscreen}){
   dlg.innerHTML=`<div class="dir-head">
-    <div class="left controls">`+button('tohome','home','Home')+`</div>
+    <div class="left controls">`+button('tohome','home','Home')+`
+      <div class="language glass" role="group" aria-label="${de?'Sprache':'Language'}" data-no-translate>
+        <button type="button" lang="en" aria-label="English" title="English" aria-pressed="${lang==='en'}">EN</button>
+        <button type="button" lang="de" aria-label="Deutsch" title="Deutsch" aria-pressed="${lang==='de'}">DE</button>
+      </div>
+    </div>
     <div class="right controls">`+button('share','share','Share view')+button('full','full','Full screen')+
     button('find','search','Search')+button('cancel','close','Close')+`</div>
     <div id="tabs" role="group" aria-label="Browse views"></div>
@@ -75,15 +98,15 @@ export function mountDirectory(dlg,{navigate,exit,share,fullscreen}){
     buttons.push(b)
   }
   function search(through=0){
-    const value=normal(field.value).replace(/^(\d+) ([a-z])$/,'$1$2')
+    const value=normal(field.value).replace(/^sitzplatz\b/,'sitz').replace(/^(\d+) ([a-z])$/,'$1$2')
     const terms=value.split(' ')
     matches.replaceChildren()
     const found=new Set()
     const rank=[]
     for(const row of (value?destinations.concat(catalog):destinations)){
       if(!terms.every(q=>row.full.includes(q))||found.has(row.view))continue
-      const score=row.key===value||row.view==='sit/'+value.toUpperCase()?0:
-        row.key.startsWith(value)?1:row.key.includes(value)?2:row.full.includes(value)?3:4
+      const score=row.keys.includes(value)||row.view==='sit/'+value.toUpperCase()?0:
+        row.keys.some(k=>k.startsWith(value))?1:row.keys.some(k=>k.includes(value))?2:row.full.includes(value)?3:4
       rank.push([score,row])
       found.add(row.view)
     }
@@ -103,6 +126,7 @@ export function mountDirectory(dlg,{navigate,exit,share,fullscreen}){
           link.append(image)
         }else link.innerHTML='<i>'+icon('cube')+'</i>'
         const word=document.createElement('span')
+        word.dataset.noTranslate=''
         word.textContent=row.name
         if(row.tag){
           const note=document.createElement('small')
@@ -198,13 +222,16 @@ export function mountDirectory(dlg,{navigate,exit,share,fullscreen}){
   }
   field.oninput=()=>search()
   lookup.onsubmit=e=>{e.preventDefault();matches.querySelector('a')?.click()}
+  const shelf=()=>({section,scroll:shelves.scrollTop,
+    width:shelves.clientWidth,height:shelves.clientHeight,
+    query:quick?field.value:null,count:quick?matches.querySelectorAll('a').length:0})
+  for(const button of dlg.querySelectorAll('.language button'))
+    button.onclick=()=>switchLanguage(button.lang,shelf())
   shelves.onclick=e=>{
     const a=e.target.closest('a[data-view]')
     if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return
     e.preventDefault()
-    navigate(a.dataset.view,{section,scroll:shelves.scrollTop,selected:a.dataset.view,
-      width:shelves.clientWidth,height:shelves.clientHeight,
-      query:quick?field.value:null,count:quick?matches.querySelectorAll('a').length:0})
+    navigate(a.dataset.view,{...shelf(),selected:a.dataset.view})
   }
   return function open(sectionName,here,shelf){
     if(!sectionName){

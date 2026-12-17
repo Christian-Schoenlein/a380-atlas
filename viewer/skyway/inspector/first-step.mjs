@@ -23,6 +23,13 @@ function startWalk(point,frame=0,key,held=true){`)
 }
 
 export function walkControls(js,patch){
+  // Compare translated strings before writing the live position. Walking
+  // would otherwise replace the same visible label on every rendered frame.
+  js=patch(js,'const text=(id,t)=>{const a=el(id);','const text=(id,t)=>{t=inspectorText(t);const a=el(id);')
+  js=patch(js,'if(b.lastElementChild.textContent!==label)b.lastElementChild.textContent=label',
+    'const caption=inspectorText(label);if(b.lastElementChild.textContent!==caption)b.lastElementChild.textContent=caption')
+  js=patch(js,"el('walkPlan').setAttribute('aria-valuetext',position(m))",
+    "const plan=el('walkPlan'),where=inspectorText(position(m));if(plan.getAttribute('aria-valuetext')!==where)plan.setAttribute('aria-valuetext',where)")
   js=patch(js,'function position(m){',`function position(m){
   const [rx,ry]=m.pose
   if(m.room==='U1R'&&m.deck===1&&rx<11.54&&ry>.85)return 'First washroom'
@@ -40,5 +47,5 @@ export function walkControls(js,patch){
     else plane.setShot('01-15',`)
   js=patch(js,'    this.plane.walkTo(m.pose,jump)','    this.plane.walkTo(eyePose(m,jump),jump)')
   js=patch(js,'const changed=m.update(dt,','const changed=readyToStep(this.plane)&&advance(this.plane,stepTime(this.plane,dt),')
-  return "import {restoreRoom,continueRoom,eyePose,advance} from './skyway/inspector/first-step.js'\n"+js
+  return "import {inspectorText} from './skyway/lang/inspector.js'\nimport {restoreRoom,continueRoom,eyePose,advance} from './skyway/inspector/first-step.js'\n"+js
 }

@@ -1,5 +1,6 @@
 // Appended to the inspector entry, in the same scope as its model controls.
 // Preserve all original bindings and put the rare commands in a single sheet.
+import {localizeInspector, inspectorText, indexInspector} from './skyway/lang/inspector.js'
 import {seatScreens} from './skyway/inflight/hardware.js'
 const send=(action,value)=>parent.postMessage({app:'A380',action,value},location.origin)
 if(parent===window)location.replace('./'+location.hash)
@@ -113,7 +114,7 @@ function toggleStrip(show){
   })
 }
 function updateControls(){
-  const title=$('shot').dataset.full||$('shot').textContent
+  const title=inspectorText($('shot').dataset.full||$('shot').textContent)
   if(!walker&&!motion&&title)send('title',{view:outside(location.hash),title})
   const cls=$('chapter').textContent
   const count=$('ordinal').textContent
@@ -195,5 +196,6 @@ if(globalThis.__FLIGHT_DEBUG__)window.shotQA=shot=>showTitle(shot.label)
 if(globalThis.__FLIGHT_DEBUG__)window.modelQA={A,shots,all,partIDs,seatDisplay,
   get plane(){return plane},get current(){return current},get focus(){return focus},get mode(){return mode},
   get walker(){return walker},get motion(){return motion},get panel(){return layer},get photo(){return photo}}
+localizeInspector(document)
 fromURL()
 send('ready')

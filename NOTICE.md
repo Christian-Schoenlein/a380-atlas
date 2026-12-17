@@ -2,6 +2,10 @@
 
 The [MIT license](LICENSE) covers the original program code in this repository, including the Blender generators, browser application, shaders, build tools and tests.
 
+## Viewing and forking
+
+You can view and fork this public repository on GitHub under [section D.5 of the GitHub Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#5-license-grant-to-other-users). A fork does not extend the MIT license to the artwork. Before publishing a copy of the viewer, check the rights for the model and each branded asset you plan to use. Attribution alone does not grant permission to use a trademark.
+
 ## Artwork and data
 
 The MIT grant does not cover the aircraft artwork, livery, logo contours, baked geometry, textures, renders, audio or video. This includes the files in `assets/`, the illustrations in `docs/images/`, embedded visual data, and the media and model data downloaded by the Flight 7 installer. No additional permission to redistribute those materials is granted here. Existing rights and open licenses for third-party material remain in effect.

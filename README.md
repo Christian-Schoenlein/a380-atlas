@@ -4,6 +4,8 @@
 
 **[Explore in 3D](https://a380.christianschoenlein.de/)**  ·  [Watch the aircraft come apart](https://a380.christianschoenlein.de/?take=10#tour)  ·  [Walk the cabin](https://a380.christianschoenlein.de/#walk/1)  ·  [Browse the gallery](https://a380.christianschoenlein.de/#gallery)
 
+[English](https://a380.christianschoenlein.de/?lang=en) · [Deutsch](https://a380.christianschoenlein.de/?lang=de) &nbsp; | &nbsp; [Legal notice](https://a380.christianschoenlein.de/legal) · [Privacy](https://a380.christianschoenlein.de/privacy) · [Impressum](https://a380.christianschoenlein.de/impressum) · [Datenschutz](https://a380.christianschoenlein.de/datenschutz)
+
 A380 Atlas is an editable reconstruction of Lufthansa’s Airbus A380-841 **D-AIMK**. Python builds the aircraft in Blender, from the wing spars down to the buckles on all 509 seats. The Three.js viewer lets you peel back the fuselage in flight, step onto either passenger deck and look out the window from a seat you choose.
 
 Try [seat 71A](https://a380.christianschoenlein.de/#sit/71A), then [slice through the aircraft at the same seat](https://a380.christianschoenlein.de/#scan/71A). Both views use the same underlying geometry.
@@ -49,7 +51,9 @@ python3 scripts/flight7.py --from-folder "/path/to/A380 Flight 7"
 
 ### Publishing a viewer
 
-Local builds link to the original site's public notices. For a deployment, review [the German notice template](viewer/skyway/legal.mjs) for your hosting and data practices. Set `A380_OPERATOR_FILE` to an absolute path outside the repository containing a JSON object with string fields `name`, `business`, `street`, `city`, `country`, `email` and `vat`. The build puts these details in two public HTML pages. Keep the input file outside the upload directory. Check the [artwork terms](NOTICE.md) before publishing media.
+The viewer follows the browser language, with English as the fallback. The EN/DE switch in the menu saves your choice on this device. Both languages work in the menu search. The privacy links above cover the viewer. [GitHub’s privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) explains how GitHub processes visits to this repository.
+
+Local builds link to the original site's public notices. For a deployment, review [the English and German notices](viewer/skyway/legal.mjs) for your hosting and data practices. Set `A380_OPERATOR_FILE` to an absolute path outside the repository containing a JSON object with string fields `name`, `business`, `street`, `city`, `country`, `email` and `vat`. The build puts these details in four public HTML pages. Keep the input file outside the upload directory. Check the [artwork terms](NOTICE.md) before publishing media.
 
 ## Where to start in the code
 

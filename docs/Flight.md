@@ -4,12 +4,18 @@ Serve the contents of `build/flight7/` over HTTPS after [building from source](.
 
 ## Host it
 
-1. Choose a static host or object store that accepts 8,286 files and an individual file of at least 221 MB. The complete folder is 4.50 GB. Assets load on demand.
+1. Choose a static host or object store that accepts at least 8,300 files and an individual file of at least 221 MB. The complete folder is 4.50 GB. Assets load on demand.
 2. Upload the contents of the folder together. Keep the capitalization and spaces in filenames. The site works at the domain root or under a subfolder ending in a slash. Set the directory index to `index.html`.
 3. Serve JavaScript as `text/javascript` or `application/javascript`, CSS as `text/css`, WebP as `image/webp`, MP4 as `video/mp4` and M4A as `audio/mp4`. Allow byte ranges for films and music. Serve `.bin`, `.jet` and `.mesh` as `application/octet-stream`. Keep their internal compression intact.
 4. Preserve same-origin access for modules, workers and the model frame. Enable gzip or Brotli for text. Let browsers revalidate HTML and boot scripts and cache content-hashed files in `code/`. Keep missing-file responses as 404s.
 
 There is no backend or account setup. For an offline, double-click version, use **Start here.html** in the separate A380 Light edition.
+
+## Language
+
+The web viewer opens in German for German browser locales and English otherwise. Use **EN / DE** beside Home in the menu to change it. The viewer reloads the same route and restores the current menu tab or search. The choice is stored as `a380.language` in the browser. Shared links can override it for one visit, for example [German cockpit](https://a380.christianschoenlein.de/?lang=de#model/25-15) or [English cockpit](https://a380.christianschoenlein.de/?lang=en#model/25-15).
+
+The menu search accepts terms from both languages. Original markings on the aircraft, the downloadable English illustrations and the CAD layer names stay as supplied. Seatback screens start in the viewer language and have independent settings.
 
 ## First visit
 

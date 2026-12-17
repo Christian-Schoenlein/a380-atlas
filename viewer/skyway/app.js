@@ -1,3 +1,5 @@
+import {de} from './lang/core.js'
+import {mountLanguage,site,loadCatalogue} from './lang/site.js'
 import {book,group,normalize} from './navigation.js'
 import {icon,setIcon} from './symbols.js'
 import {mountDirectory} from './directory.js'
@@ -26,10 +28,11 @@ const naming={home:'In flight',tour:'Introduction',cutaway:'Cutaway',flight:'In 
 function pageTitle(view,title){
   const [chapter,id]=view.split('/')
   const seat=(chapter==='scan'||chapter==='seat')&&/^\d{1,2}[A-Z]$/.test(id||'')
-  const fallback=(naming[chapter]||'Aircraft')+(seat?' · '+id:'')
-  const next='A380 · '+(title||fallback)
+  const fallback=site(naming[chapter]||'Aircraft')+(seat?' · '+id:'')
+  const next='A380 · '+(title?site(title):fallback)
   if(document.title!==next)document.title=next
 }
+mountLanguage()
 const menu=mountDirectory(dlg,{navigate:(v,shelf)=>bookmark.to(v,{replay:v==='tour',shelf}),exit:()=>bookmark.dismiss(),share,fullscreen})
 const bookmark=book({update:route,directory(section,shelf){
   if(section)stopCycle()
@@ -54,7 +57,7 @@ async function share(){
     await navigator.clipboard.writeText(bookmark.link)
     if(dlg.open)bookmark.dismiss()
     showResult('Link copied')
-  }catch{window.prompt('Copy link',bookmark.link)}
+  }catch{window.prompt(site('Copy link'),bookmark.link)}
 }
 async function fullscreen(){
   try{
@@ -97,7 +100,7 @@ function select(part,px=0,py=0){
   if(!part)return
   const [name,route]=selectedArea(part)
   picked=route
-  $('pickGo').innerHTML=name+icon('open')
+  $('pickGo').innerHTML=site(name)+icon('open')
   const sy=$('dock').getBoundingClientRect().top-54
   el.style.top=Math.max(72,Math.min(sy,py<135?py+14:py-59))+'px'
   el.style.left=Math.max(10,Math.min(innerWidth-el.offsetWidth-10,px-el.offsetWidth*.5))+'px'
@@ -289,13 +292,13 @@ async function showPanel(type,view,token){
   for(const [key,handle] of Object.entries(routesFor(type))){
     opts[key]=(...args)=>{if(!signal.aborted)return handle(...args)}
   }
-  const create=(await ({
+  const [create]=await Promise.all([({
     media:()=>import('./cinema/index.js').then(m=>m.mountCinema),
     drawing:()=>import('./sections/index.js').then(m=>m.mountSections),
     plate:()=>import('./plate/index.js').then(m=>m.mountPlate),
     info:()=>import('./about.js').then(m=>m.mountAbout),
     inspect:()=>import('./inspector.js').then(m=>m.mountInspector)
-  })[type]())
+  })[type](),de && loadCatalogue()])
   if(token!==epoch)return
   const instance=await create(root,{...opts,base:base(({media:'cinema',drawing:'sections',plate:'plate',inspect:'Atlas/stream',info:'.'})[type])})
   if(token!==epoch){instance.dispose();return}

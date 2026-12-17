@@ -1,3 +1,5 @@
+import { de, t as translate } from '../lang/core.js'
+import { localizePanel, panelText, decimalLabel } from '../lang/panels.js'
 import style from './style.css'
 import { markup, sheets } from './ui.js'
 import { saveSection } from './export.js'
@@ -37,6 +39,7 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
   const [book, scan] = await Promise.all([compressed('book'), /^scan(?:\/|$)/i.test(view) ? scanBook() : null])
   if (scan) book.scan = scan
   root.innerHTML = '<style>' + style + '</style>' + markup
+  localizePanel(root)
   host.append(wrapper)
   const surface = $('surface'),
     viewport = root.querySelector('.stage')
@@ -143,7 +146,7 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
   const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
   const quantity = (x) => x * (units === 'm' ? 1 : feet)
-  const format = (x, n = 2) => Number(quantity(x).toFixed(n)).toFixed(n) + ' ' + units
+  const format = (x, n = 2) => decimalLabel(Number(quantity(x).toFixed(n)).toFixed(n)) + ' ' + units
   const caption = () =>
     plane === 'Profile'
       ? { Profile: 'Side elevation', Section: 'Passenger cabins', Systems: 'Wings and systems' }[section]
@@ -214,12 +217,12 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
   }
   function findDialog() {
     const isSeat = plane === 'Decks'
-    $('finderHeading').textContent = isSeat ? 'Find a seat' : 'Find a section'
+    $('finderHeading').textContent = isSeat ? panelText('Find a seat') : panelText('Find a section')
     const input = $(isSeat ? 'number' : 'goto')
     input.removeAttribute('aria-invalid')
     $('error').textContent = ''
     $('examples').replaceChildren()
-    for (const value of isSeat ? ['1A', '71A', '99G'] : ['71A', 'FR 42', '12.45 m']) {
+    for (const value of isSeat ? ['1A', '71A', '99G'] : ['71A', de ? 'Spant 42' : 'FR 42', decimalLabel('12.45 m')]) {
       const b = document.createElement('button')
       b.textContent = value
       b.onclick = () => {
@@ -253,26 +256,26 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
     hide('frames', plane !== 'Stations')
     hide('seatCard', !seat || inspecting)
     hide('openSeat', !onOpen3D)
-    if (seat) $('seatName').textContent = seat[0] + ' · ' + seat[3]
+    if (seat) $('seatName').textContent = seat[0] + ' · ' + panelText(seat[3])
     hide('findSeat', plane !== 'Decks')
     hide('cross', plane !== 'Stations' || !focus)
     for (const id of ['parts', 'export', 'scanLayers', 'framing', 'navigator', 'locator']) hide(id, !isScan)
     hide('layers', !isScan && (!side || mode === 'lines'))
-    if (side) $('layers').setAttribute('aria-label', 'Side view layers')
+    if (side) $('layers').setAttribute('aria-label', panelText('Side view layers'))
     hide('rotate', !['Profile', 'Front', 'Decks'].includes(plane))
     $('rotate').setAttribute('aria-pressed', String(rotated))
-    $('layerPaneHeading').textContent = isScan ? 'Scan layers' : 'Side view'
-    $('layers').querySelector('span').textContent = isScan
-      ? scanner.layerName()
-      : { Profile: 'Exterior', Section: 'Cabins', Systems: 'Systems' }[section]
-    $('sheetPicker').querySelector('span').textContent = sheets[plane]
+    $('layerPaneHeading').textContent = isScan ? panelText('Scan layers') : panelText('Side view')
+    $('layers').querySelector('span').textContent = panelText(
+      isScan ? scanner.layerName() : { Profile: 'Exterior', Section: 'Cabins', Systems: 'Systems' }[section],
+    )
+    $('sheetPicker').querySelector('span').textContent = panelText(sheets[plane])
     hide('sourceKey', !isCAD)
     hide('modelChip', mode === 'lines')
     hide('cadChip', mode === 'model')
     $('sourceKey').classList.toggle('split', variable)
-    $('modelChip').textContent = side
-      ? { Profile: 'Model', Section: 'Cabins', Systems: 'Systems' }[section]
-      : 'Model'
+    $('modelChip').textContent = panelText(
+      side ? { Profile: 'Model', Section: 'Cabins', Systems: 'Systems' }[section] : 'Model',
+    )
     hide('divider', !variable)
     divider.style.pointerEvents = inspecting ? 'none' : 'auto'
     divider.setAttribute('aria-valuenow', String(Math.round(ratio * 100)))
@@ -282,21 +285,21 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
     setButton('view', section)
     setButton('focus', focus || 'all')
     setButton('zoom', seat ? seat[3] : focus || 'all')
-    $('metric').setAttribute('aria-label', 'Switch to ' + (units === 'm' ? 'feet' : 'metres'))
+    $('metric').setAttribute('aria-label', panelText(units === 'm' ? 'Switch to feet' : 'Switch to metres'))
     $('rule').setAttribute('aria-pressed', String(inspecting))
     stage.classList.toggle('measuring', inspecting)
-    let title = plane === 'Scan' ? scanner.readout() : caption()
-    if (plane === 'Profile') title += '   ·   ' + format(dims[0]) + ' long'
-    if (plane === 'Front' || plane === 'Plan') title += '   ·   ' + format(dims[1]) + ' span'
+    let title = plane === 'Scan' ? scanner.readout() : panelText(caption())
+    if (plane === 'Profile') title += '   ·   ' + format(dims[0]) + (de ? ' Länge' : ' long')
+    if (plane === 'Front' || plane === 'Plan') title += '   ·   ' + format(dims[1]) + (de ? ' Spannweite' : ' span')
     if (plane === 'Decks')
       title = seat
-        ? 'Seat ' + seat[0] + '   ·   ' + seat[3] + ' deck'
+        ? (de ? 'Sitz ' : 'Seat ') + seat[0] + '   ·   ' + panelText(seat[3] + ' deck')
         : focus
-          ? decks.find((d) => d[0] === focus)[2]
-          : '509 seats   ·   Two passenger decks'
+          ? panelText(decks.find((d) => d[0] === focus)[2])
+          : panelText('509 seats   ·   Two passenger decks')
     if (plane === 'Stations' && focus) {
       const f = stations.find((a) => a[0] === focus)
-      title = f[3] + '   ·   ' + format(f[2]) + ' from the nose'
+      title = panelText(f[3]) + '   ·   ' + format(f[2]) + (de ? ' ab Flugzeugnase' : ' from the nose')
     }
 
     const hint = inspecting
@@ -304,7 +307,7 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
         ? 'Pick the first point'
         : measure.length === 1
           ? 'Pick the second point in this view'
-          : format(dist(measure[0], measure[1])) + ' projected · Pick again to restart'
+          : format(dist(measure[0], measure[1])) + (de ? ' projiziert · Für neue Messung erneut tippen' : ' projected · Pick again to restart')
       : plane === 'Scan'
         ? 'Looking aft · Select a cut edge'
         : plane === 'Decks'
@@ -316,7 +319,7 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
               : mode === 'overlay'
                 ? 'Blue lines follow the model edges'
                 : 'Orthographic outlines from the 3D model'
-    $('hint').textContent = override || hint
+    $('hint').textContent = panelText(override || hint)
     hide('hint', !override && !inspecting)
     publish()
     stage.dataset.ready = 'false'
@@ -613,7 +616,7 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
       for (const [k, dy, name] of decks) {
         const [x, y] = toScreen(verticalDeck() ? [-2, dy] : [1.3, dy + 4.57])
         if (!focus && !seat && scale < initial * 1.35)
-          text(name, x, y, {
+          text(panelText(name), x, y, {
             align: verticalDeck() ? 'center' : 'left',
             size: verticalDeck() ? 12 : narrow ? 10 : 12,
             tint: colors.dim,
@@ -637,7 +640,7 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
     }
     if (plane === 'Stations' && focus && !inspecting && scale <= initial * 3.4) {
       const f = stations.find((a) => a[0] === focus)
-      text(f[3] + ' · ' + format(f[2], 3), W / 2, 24, { badge: true, size: 13 })
+      text(panelText(f[3]) + ' · ' + format(f[2], 3), W / 2, 24, { badge: true, size: 13 })
     }
     if (plane === 'Stations' && !focus)
       for (const [id, x, station] of stations) {
@@ -672,7 +675,7 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
   function scaleBar() {
     const f = units === 'm' ? 1 : feet
     let s = nice(((narrow ? 17 : 38) / scale) * f)
-    const label = Number(s.toPrecision(3)).toString() + ' ' + units
+    const label = decimalLabel(Number(s.toPrecision(3)).toString()) + ' ' + units
     $('tick').style.width = (s / f) * scale + 'px'
     $('length').textContent = label
   }
@@ -935,7 +938,7 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
       seatView(a)
     } else {
       $('number').setAttribute('aria-invalid', 'true')
-      $('error').textContent = 'Seat not found. Try 1A or 71A.'
+      $('error').textContent = panelText('Seat not found. Try 1A or 71A.')
     }
   }
   let snap = false
@@ -1187,8 +1190,8 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
     const entry = () => stops[index],
       step = () => String(index + 1).padStart(3, '0')
     const natural = (code) => code.replaceAll('  ', ' ').trim()
-    const nameOf = (id) => natural(parts[id][0]).replace(/^P42 E(\d) ([LR]) /, 'E$1 $2 · ')
-    const moduleOf = (id) => groups[parts[id][1]][0]
+    const nameOf = (id) => natural(translate(parts[id][0])).replace(/^P42 E(\d) ([LR]) /, 'E$1 $2 · ')
+    const moduleOf = (id) => translate(groups[parts[id][1]][0])
     const previews = new Map()
     let targetSeat = '',
       task = null
@@ -1324,7 +1327,7 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
         head.style.setProperty('--item', palettes[groups[g][1]])
         const title = document.createElement('span'),
           count = document.createElement('span')
-        title.textContent = groups[g][0]
+        title.textContent = translate(groups[g][0])
         count.textContent = String(ids.length)
         head.append(title, count)
         folder.append(head)
@@ -1342,13 +1345,15 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
       filter()
     }
     function filter() {
-      const needle = $('filter').value.trim().toLowerCase()
+      const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss')
+      const needle = fold($('filter').value.trim())
+      const matches = (label, original) => fold(label).includes(needle) || (de && fold(original).includes(needle))
       let visible = 0
       for (const group of list.querySelectorAll('details')) {
-        const matched = group.querySelector('summary span').textContent.toLowerCase().includes(needle)
+        const matched = matches(group.querySelector('summary span').textContent, groups[group.dataset.group][0])
         let hits = 0
         for (const b of group.querySelectorAll('button')) {
-          b.hidden = !matched && !b.textContent.toLowerCase().includes(needle)
+          b.hidden = !matched && !matches(b.textContent, parts[b.dataset.part][0])
           if (!b.hidden) hits++
         }
         if (needle || group.dataset.filtered) {
@@ -1364,13 +1369,13 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
       const row = entry()
       const labels = row.seats?.map((k) => k.slice(0, -1))
       return row.frame
-        ? 'Frame ' + row.frame
+        ? (de ? 'Spant ' : 'Frame ') + row.frame
         : labels
-          ? 'Row ' + [...new Set(labels)].join(' / ')
-          : 'Section ' + (index + 1)
+          ? (de ? 'Reihe ' : 'Row ') + [...new Set(labels)].join(' / ')
+          : (de ? 'Schnitt ' : 'Section ') + (index + 1)
     }
     function readout() {
-      return 'Cut ' + (index + 1) + ' of ' + stops.length + '   ·   ' + format(entry().mm * 0.001, 3)
+      return (de ? 'Schnitt ' : 'Cut ') + (index + 1) + (de ? ' von ' : ' of ') + stops.length + '   ·   ' + format(entry().mm * 0.001, 3)
     }
 
     function refreshPanel() {
@@ -1382,12 +1387,19 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
       $('position').textContent = format(row.mm * 0.001, 3)
       $('prior').disabled = index === 0
       $('following').disabled = index === stops.length - 1
-      $('partTotal').textContent = row.objects + (row.objects === 1 ? ' intersected part' : ' intersected parts')
-      $('layers').setAttribute('aria-label', 'Scan layers and framing')
-      $('parts').setAttribute('aria-label', 'Browse ' + row.objects + ' parts')
-      $('parts').title = 'Browse ' + row.objects + ' parts'
-      $('where').setAttribute('aria-label', readout() + '. Find a seat, frame or distance')
-      $('stationRange').setAttribute('aria-description', 'Drag to move through ' + stops.length + ' sections')
+      $('partTotal').textContent = de
+        ? row.objects + (row.objects === 1 ? ' geschnittenes Teil' : ' geschnittene Teile')
+        : row.objects + (row.objects === 1 ? ' intersected part' : ' intersected parts')
+      $('layers').setAttribute('aria-label', panelText('Scan layers and framing'))
+      const browse = de
+        ? row.objects + (row.objects === 1 ? ' Teil anzeigen' : ' Teile anzeigen')
+        : 'Browse ' + row.objects + ' parts'
+      $('parts').setAttribute('aria-label', browse)
+      $('parts').title = browse
+      $('where').setAttribute('aria-label', readout() + '. ' + panelText('Find a seat, frame or distance'))
+      $('stationRange').setAttribute('aria-description', de
+        ? 'Ziehen, um durch ' + stops.length + ' Schnitte zu blättern'
+        : 'Drag to move through ' + stops.length + ' sections')
       hide('partSeat', !targetSeat || !onOpen3D)
       setButton('layer', layer)
       setButton('bounds', active >= 0 ? 'custom' : bounds)
@@ -1495,7 +1507,7 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
       return best
     }
     function go(text, selected = '') {
-      let key = String(text).trim().toUpperCase().replace(/\s+/g, '').replace(',', '.')
+      let key = String(text).trim().toUpperCase().replace(/\s+/g, '').replace(',', '.').replace(/^SPANT/, 'FR').replace(/^SITZ/, '')
       if (seatIndex.has(key)) {
         show(seatIndex.get(key), key)
         return true
@@ -1510,7 +1522,7 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
           const i = closest(mm)
           show(i, seatIndex.has(selected) ? selected : null)
           if (Math.abs(entry().mm - mm) > 0.5) {
-            override = 'Nearest cut · ' + format(entry().mm / 1000, 3)
+            override = (de ? 'Nächster Schnitt · ' : 'Nearest cut · ') + format(entry().mm / 1000, 3)
             refresh()
           }
           return true
@@ -1715,7 +1727,7 @@ export async function mountSections(host, { base, view = 'scan', onView, onOpen3
         closeDialogs()
       } else {
         $('goto').setAttribute('aria-invalid', 'true')
-        $('error').textContent = 'Try 71A, FR 42 or 24.064 m.'
+        $('error').textContent = panelText('Try 71A, FR 42 or 24.064 m.')
       }
     }
     $('goto').oninput = () => {

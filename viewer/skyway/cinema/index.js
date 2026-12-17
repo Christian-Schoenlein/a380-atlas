@@ -1,3 +1,5 @@
+import { de, t as translate } from '../lang/core.js'
+import { localizePanel, panelText } from '../lang/panels.js'
 import style from './style.css'
 import { icon as sharedIcon } from '../symbols.js'
 import { imageGesture } from './gesture.js'
@@ -25,7 +27,7 @@ const template = `
         ${groups.map((group) => `<button data-filter="${group}">${group}</button>`).join('')}
       </div>
       <label id="compact" class="glass">${icon('filter')}<span></span>
-        <select aria-label="Filter images">${groups.map((group) => `<option>${group}</option>`).join('')}</select>
+        <select aria-label="Filter images">${groups.map((group) => `<option value="${group}">${group}</option>`).join('')}</select>
       </label>
     </header>
     <div id="wall"></div>
@@ -63,6 +65,7 @@ export async function mountCinema(host, { base, view = 'gallery', wallState, onV
   const response = await fetch(new URL('index.json', base))
   if (!response.ok) throw new Error('Gallery unavailable (' + response.status + ')')
   const { gallery, films } = await response.json()
+  if (de) for (const row of [...gallery, ...films]) row.title = translate(row.title)
   const photos = new Map(gallery.map((row) => [row.id, row]))
   const movies = new Map(films.map((row) => [row.id, row]))
   let active = '',
@@ -77,6 +80,7 @@ export async function mountCinema(host, { base, view = 'gallery', wallState, onV
     drawn = '',
     lastFocus,
     savedScroll = 0
+  localizePanel(root)
   host.append(wrapper)
   // A 3D visit tears down this panel. Restore the exact collection again
   // before choosing the current photograph, including its previous order.
@@ -99,18 +103,18 @@ export async function mountCinema(host, { base, view = 'gallery', wallState, onV
   function draw(kind) {
     const isGallery = kind === 'gallery'
     browse.classList.toggle('gallery', isGallery)
-    $('h1 span').textContent = isGallery ? 'Gallery' : 'Films'
+    $('h1 span').textContent = panelText(isGallery ? 'Gallery' : 'Films')
     $('h1 small').textContent = isGallery ? rows.length : ''
     for (const item of root.querySelectorAll('[data-filter]'))
       item.setAttribute('aria-pressed', String(item.dataset.filter === filter))
     $('select').value = filter
-    $('#compact span').textContent = filter
+    $('#compact span').textContent = panelText(filter)
     observer.disconnect()
     const fragment = document.createDocumentFragment()
     for (const [i, row] of (isGallery ? rows : films).entries()) {
       const tile = document.createElement('button')
       tile.dataset.view = kind + '/' + row.id
-      if (isGallery) tile.setAttribute('aria-label', row.title + ', ' + (i + 1) + ' of ' + rows.length)
+      if (isGallery) tile.setAttribute('aria-label', row.title + ', ' + (i + 1) + (de ? ' von ' : ' of ') + rows.length)
       const img = new Image()
       img.alt = ''
       img.draggable = false
@@ -179,7 +183,7 @@ export async function mountCinema(host, { base, view = 'gallery', wallState, onV
     frame,
     step,
     (scale) => {
-      const label = scale === 1 ? 'Zoom in' : 'Fit image'
+      const label = panelText(scale === 1 ? 'Zoom in' : 'Fit image')
       if (zoom.title !== label) {
         zoom.innerHTML = icon(scale === 1 ? 'zoom' : 'fit')
         zoom.title = label

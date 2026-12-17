@@ -233,3 +233,12 @@ body.sky:is(.waiting,.refocusing) #stage{pointer-events:none}
 @media(max-width:324px){
   #palette .toolHeader:has(.vantage:not([hidden])) h2{display:none}
 }
+
+/* Reserve enough space for German technical terms beside mobile sliders. */
+:lang(de) #motion .dial>span{width:98px}
+:lang(de) #motion .motionHead{flex-wrap:wrap}
+:lang(de) #walkingPlace{white-space:normal;text-wrap:balance}
+@media(max-width:735px){
+ :lang(de) #strip{--thumb:106px}
+ :lang(de) #palette .toolHeader{gap:4px;flex-wrap:wrap}
+}
