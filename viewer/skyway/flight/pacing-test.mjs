@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {pace,sequence} from './pacing.js'
 import {cuts,duration,stages,cue} from './launch.js'
-import {playbackSpeed,soundtrack} from './score.js'
+import {arrange} from './phrases.js'
 const releaseMarks=[cue(6.8),cue(8.35)]
 
 let wall=0
@@ -27,52 +27,47 @@ assert.equal(openingRate(2,0),opening,'Lost preload time')
 assert.equal(openingRate(0,3.18),opening,'Lost queued time')
 entries=[]
 
-// Some decoders briefly hold their clock on each playbackRate change.
-// Repeated changes can turn those holds into seeks through the music.
-function slowDecoder(hz){
-  let time=0,speed=1,hold=0
-  const media=Object.assign(new EventTarget(),{readyState:4,play:async()=>{},pause(){}})
-  Object.defineProperties(media,{
-    currentTime:{get:()=>time,set:()=>assert.fail('Unrequested seek through a buffered score')},
-    playbackRate:{get:()=>speed,set:v=>{
-      if(v!==speed&&time>0)hold=.17/v
-      speed=v
-    }}
-  })
-  const music=soundtrack(media,new AbortController().signal,()=>{})
-  music.begin(0,true)
-  return (t,rate)=>{
-    const next=music.advance(t,1/hz,rate)
-    if(hold>0)hold-=1/hz
-    else time+=speed/hz
-    assert(Math.abs(time-next)<.15,'Camera lost the beat')
-    return next
-  }
-}
-const simulate=({lead,cruise,queue,score,slow},hz)=>{
+// The score runs independently of the animation frames. WebKit exposes
+// its time in audio quanta. Include long frames and a delayed first bar.
+const simulate=({lead,cruise,queue,score},hz,quantum=0,late=0)=>{
   assert.equal(queue.length,sequence.length)
   wall=0
   const loaded=new Set(),p=pace(loaded,-cruise)
-  const advance=slow?slowDecoder(hz):(t,rate)=>t+playbackSpeed(rate)/hz
-  let t=0,next=0,stalled=0,started=false
+  let t=0,next=0,stalled=0,started=false,tick,delay=0,now=0
   const marks=new Map()
   p.begin(sequence[0])
   while(t<duration){
-    assert(wall<200,'Tour failed to finish')
+    assert(wall<200,'Tour failed to finish at '+t)
     while(next<sequence.length&&queue[next]<=wall){
       const key=sequence[next++]
       p.end(key);loaded.add(key)
       if(next<sequence.length)p.begin(sequence[next])
     }
     if(wall>=lead){
-      if(!started){p.reset(score);started=true}
+      if(!started){
+        p.reset(score)
+        started=true
+        if(score)tick=arrange(0,p,(at,end,extra)=>{
+          assert(at-now>.06,'Missed audio scheduling deadline')
+          assert(Math.abs(at-end-delay)<.001,'Off-grid edit')
+          delay+=extra
+        })
+      }
       const rate=p.softLimit(t,1/hz)
       assert(rate>=.11999&&rate<=1.00001,'Camera speed out of range')
-      const to=advance(t,rate)
+      now=wall-lead
+      if(quantum)now=Math.floor(now/quantum)*quantum
+      const to=tick?tick(now,now>=late):t+rate/hz
+      assert(to>=t-1e-6,'Reversed camera at '+t+' → '+to)
+      assert(to-t<.105,'Jumped camera at '+t+' → '+to)
       if(next<sequence.length&&to>=stages[next][2])stalled+=1/hz
       else t=to
-      for(const mark of [...releaseMarks,cuts.pull,cuts.wide,cuts.cockpit]){
-        if(!marks.has(mark)&&t>=mark)marks.set(mark,wall)
+      for(const mark of [...releaseMarks,cuts.pull,cuts.wide,cuts.cockpit,5.625,8.75,cuts.section,cuts.exit,39.84]){
+        if(!marks.has(mark)&&t>=mark){
+          marks.set(mark,wall)
+          if(tick&&[5.625,8.75,cuts.section,cuts.exit,39.84].includes(mark))
+            assert(Math.abs(t+delay-now)<.012,'Missed musical cue at '+mark)
+        }
       }
     }
     wall+=1/hz
@@ -91,9 +86,11 @@ function reorder(times,mbps){
 }
 const traces={
   // Rotation cold starts with the geometry deadlines from throttled playback.
-  '3 Mbps slow decoder':{score:true,slow:true,lead:1.573,cruise:5.663,queue:[4.522,13.62,17.072,23.469,30.276,41.281,45.237,52.711,55.759,58.518,61.11,63.498,66.99,67.04]},
-  '5 Mbps slow decoder':{score:true,slow:true,lead:1.579,cruise:3.386,queue:[2.139,8.289,10.389,14.268,18.48,25.294,27.708,32.305,34.269,36.027,37.692,39.221,41.419,41.469]},
+  '3 Mbps slow decoder':{score:true,lead:1.573,cruise:5.663,queue:[4.522,13.62,17.072,23.469,30.276,41.281,45.237,52.711,55.759,58.518,61.11,63.498,66.99,67.04]},
+  '5 Mbps slow decoder':{score:true,lead:1.579,cruise:3.386,queue:[2.139,8.289,10.389,14.268,18.48,25.294,27.708,32.305,34.269,36.027,37.692,39.221,41.419,41.469]},
   loaded:{lead:1,cruise:.085,queue:sequence.map((_,i)=>.012*(i+1))},
+  'warm replay':{score:true,lead:1,cruise:.085,queue:sequence.map((_,i)=>.012*(i+1))},
+  'late cockpit':{score:true,lead:.5,cruise:.14,queue:sequence.map((key,i)=>.04*(1+i)+(i>=5?21.1:0))},
   '10 Mbps':{lead:.79,cruise:1.28,queue:[1.02,3.21,4.32,6.39,8.64,12.26,14.77,15.91,16.86,18.1,18.14,19.21,20.28]},
   '5 Mbps':{lead:.9,cruise:3,queue:[1.98,6.14,8.31,12.31,16.61,23.51,28.31,30.36,32.07,34.4,34.44,36.34,38.17]},
   '3 Mbps':{lead:.79,cruise:5.25,queue:[3.22,10.02,13.57,20.14,27.17,38.45,46.27,49.53,52.23,55.98,56.02,59.07,61.98]},
@@ -110,5 +107,14 @@ for(const [name,trace] of Object.entries(traces))for(const hz of [30,60,120]){
   assert(values.release<2.1,'The separation lost its acceleration at '+name)
   assert(values.stalled<.145,'A buffer indicator would appear at '+name)
   if(trace.score)assert.equal(values.stalled,0,'Cold start stalled at '+name)
-  if(name==='loaded')assert(Math.abs(values.elapsed-duration)<2/hz)
+  if(name==='loaded'||name==='warm replay')assert(Math.abs(values.elapsed-duration)<2/hz)
+}
+
+for(const hz of [24,30,50,59.94,60,90,120]){
+  for(const name of ['3 Mbps slow decoder','5 Mbps slow decoder','10 Mbps scored','late cockpit']){
+    const test=traces[name]
+    const v=simulate(test,hz,1024/48000,8)
+    assert.equal(v.stalled,0)
+    assert(v.elapsed<Math.max(duration+(name==='late cockpit'?15:8),test.queue.at(-1)+19),'Unneeded musical repeats on '+name)
+  }
 }

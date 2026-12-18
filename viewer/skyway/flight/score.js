@@ -1,34 +1,16 @@
-// Stream just the soundtrack. The flight renderer owns the picture and can
-// continue even if a browser refuses autoplay or cannot decode AAC.
-export const playbackSpeed=rate=>Math.max(.125,Math.round(rate*40)/40)
-const lag=.045
+// The flight renderer owns the picture and can continue even if a
+// browser refuses autoplay or cannot decode AAC.
+import {adaptiveScore} from './phrases.js'
 
-// Changing playbackRate can briefly stop the audio clock on WebKit.
-// If this happens, hold a steady tempo until there's enough bandwidth
-// to step up. React immediately to a large drop or a full-speed pass.
-function steadyTempo(){
-  let speed=0,held=0
-  return (rate,dt)=>{
-    held+=dt
-    let next=speed
-    if(rate>=.92)next=1
-    else if(!speed||rate<speed*.65||(held>=2.5&&rate>=speed*1.25)){
-      const budget=speed&&rate>speed?rate/1.25:rate
-      next=Math.max(.125,Math.floor(budget*4)/4)
-    }
-    if(next!==speed){speed=next;held=0}
-    return speed
-  }
-}
-
-export function soundtrack(media,signal,notify){
-  let enabled=false,muted=false,playing=false,attempt=0,started=0,lastSync=0
-  let tempo=null
+export function soundtrack(media,signal,notify,pacing){
+  let enabled=false,muted=false,playing=false,attempt=0,started=0
+  let music
 
   function stop(){
     ++attempt
     playing=false
-    media.pause()
+    if(music)music.stop()
+    else media.pause()
   }
   function unavailable(){
     stop()
@@ -45,12 +27,17 @@ export function soundtrack(media,signal,notify){
   },{signal})
   function resume(t){
     if(playing||!enabled||signal.aborted)return
+    playing=true
+    // A connection can slow down even after a fast first download.
+    // Unlock the audio clock here, inside the original user gesture.
+    if(!music&&!media.src&&window.AudioContext){
+      try{music=adaptiveScore(new AudioContext(),pacing,signal,unavailable)}catch{}
+    }
+    if(music){music.resume(t);return}
     if(!media.src||media.error)media.src='story/rotation.m4a'
     if(Math.abs(media.currentTime-t)>.025)media.currentTime=t
-    tempo=null
-    playing=true
     const id=++attempt
-    lastSync=started=performance.now()
+    started=performance.now()
     media.play().catch(()=>{
       if(id!==attempt||signal.aborted)return
       unavailable()
@@ -60,10 +47,9 @@ export function soundtrack(media,signal,notify){
     stop()
     // Bookmarks and history navigation must never start music uninvited.
     enabled=gesture&&!muted
-    media.playbackRate=1
     if(media.src)media.currentTime=t
     notify(enabled)
-    return enabled&&!media.src
+    return enabled&&!media.src&&!music
   }
   function toggle(t,run){
     enabled=!enabled
@@ -75,32 +61,15 @@ export function soundtrack(media,signal,notify){
   function advance(t,dt,rate){
     if(!enabled)return t+dt*rate
     resume(t)
-    // Keep pitch on slower connections. Pause both tracks if a packet
-    // misses its deadline. Never hold the camera for a missing soundtrack.
+    if(music)return music.advance(t,dt,rate)
     const audio=media.currentTime
-    if(!tempo&&rate<1&&audio>0&&t-audio>lag&&media.readyState>=2&&!media.seeking)tempo=steadyTempo()
-    const speed=tempo?tempo(rate,dt):playbackSpeed(rate)
-    if(media.playbackRate!==speed){
-      // Some engines reject very slow playback during poor connectivity.
-      try{media.playbackRate=speed}
-      catch{unavailable();return t+dt*rate}
-    }
-    const now=performance.now()
-    const next=t+dt*speed
     // Safari can signal 'playing' several frames before the audio device
     // starts its clock. Hold only the opening pose, never the moving sky.
-    if(!t&&!audio&&now-started<450)return 0
+    if(!t&&!audio&&performance.now()-started<450)return 0
+    const next=t+dt
     if(media.readyState<2||media.seeking)return next
     const drift=audio-next
-    if(Math.abs(drift)>.65&&now-lastSync>1100){
-      // Only a genuinely late download or long background interruption
-      // warrants seeking the music. Small corrections belong on picture.
-      media.currentTime=next
-      lastSync=now
-      return next
-    }
-    // Let the camera ease back while the decoder catches up.
-    const limit=dt*speed*(tempo&&drift < -lag ? .8 : .21)
+    const limit=dt*.21
     return next+Math.max(-limit,Math.min(limit,drift*.16))
   }
 

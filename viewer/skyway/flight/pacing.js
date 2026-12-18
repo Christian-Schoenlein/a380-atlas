@@ -51,6 +51,7 @@ export function pace(loaded,aircraftStart){
     const bank=loaded.has('bank')?0:Math.min(scoreMB,Math.max(0,shots[0][1]-spent/Math.max(.001,seconds)))
     overhead.set('bank',bank)
     overhead.set('decks',scoreMB-bank)
+    if(tight(0))overhead.set('decks',scoreMB-bank+.265) // Optional opening cue
   }
   function begin(key){starts.set(key,clock())}
   function end(key){
@@ -58,6 +59,27 @@ export function pace(loaded,aircraftStart){
     const speed=(clock()-starts.get(key))/(row[1]+(overhead.get(key)||0))
     if(key!=='window'&&speed>0&&Number.isFinite(speed))seconds=.2*seconds+.8*speed
     starts.delete(key)
+  }
+  // The workers load in sequence. Forecast when the last asset a phrase
+  // needs will arrive, keeping a positive wait until it is actually ready.
+  function waitFor(key){
+    if(loaded.has(key))return 0
+    let remaining=0
+    const now=clock()
+    for(const [id,mb] of schedule){
+      if(loaded.has(id))continue
+      const spent=starts.has(id)?now-starts.get(id):0
+      const estimate=((mb+(overhead.get(id)||0))*seconds+.045)*1.03
+      // An overdue transfer can mean the link just slowed down. Reserve
+      // time across the shot instead of reaching a standstill at its end.
+      const late=Math.min(6,(spent-estimate-.4)*.85)
+      remaining+=Math.max(.09,estimate-spent,late)
+      if(id===key)break
+    }
+    return remaining
+  }
+  function tight(t){
+    return schedule.some(([key,,by])=>by>t&&waitFor(key)>.90*(by-t))
   }
   function softLimit(t,dt){
     if(t>=cuts.window||loaded.size===shots.length&&velocity>=.9999)return 1
@@ -86,5 +108,5 @@ export function pace(loaded,aircraftStart){
     if(velocity>.9999)velocity=1
     return velocity
   }
-  return {begin,end,softLimit,reset}
+  return {begin,end,softLimit,reset,waitFor,tight}
 }

@@ -1,10 +1,27 @@
 // Run the public build in Chromium and again with WEBKIT=1 MOBILE=1.
-// Exercises the user-facing media element, without a debug build.
+// Set NATIVE=1 to cover the fallback in browsers without Web Audio.
 import assert from 'node:assert/strict'
 import {test,home,MOBILE,WEBKIT} from '../qa.mjs'
 
 await test(async({page,shot,width,height})=>{
   const media=[]
+  await page.addInitScript(native=>{
+    if(native)window.AudioContext=undefined
+    // Observe the actual device clock without changing the app bundle.
+    const element=()=>document.getElementById('score')
+    window.clock=()=>element()
+    if(!window.AudioContext)return
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(at,offset,...args){
+      const ctx=this.context
+      window.clock=()=>({
+        paused:ctx.state!=='running',
+        currentTime:ctx.currentTime-at+offset,
+        pause:()=>ctx.suspend()
+      })
+      return start.call(this,at,offset,...args)
+    }
+  },!!process.env.NATIVE)
   page.setDefaultTimeout(18000)
   page.on('request',req=>{
     const url=new URL(req.url())
@@ -15,10 +32,10 @@ await test(async({page,shot,width,height})=>{
   const click=q=>page.locator(q)[MOBILE?'tap':'click']()
   const wait=fn=>page.waitForFunction(fn)
   const playing=()=>wait(()=>{
-    const a=document.getElementById('score'),s=document.getElementById('time')
+    const a=clock(),s=document.getElementById('time')
     return !a.paused&&!a.seeking&&a.currentTime>.4&&Math.abs(a.currentTime-s.valueAsNumber)<.08
   })
-  const silent=()=>wait(()=>document.getElementById('score').paused)
+  const silent=()=>wait(()=>clock().paused)
   const at=t=>page.locator('#time').fill(String(t))
   const reveal=async()=>{
     await page.locator('#flight')[MOBILE?'tap':'click']({position:{x:width/2,y:height/2}})
@@ -40,7 +57,7 @@ await test(async({page,shot,width,height})=>{
   await page.waitForFunction(t=>document.getElementById('time').valueAsNumber>t+.1,past)
   await click('#sound')
   await playing()
-  await page.locator('#score').evaluate(audio=>audio.pause())
+  await page.evaluate(()=>clock().pause())
   await wait(()=>/Turn on sound|Ton einschalten/.test(document.querySelector('#sound').getAttribute('aria-label')))
   await reveal()
   await click('#sound')
@@ -85,7 +102,7 @@ await test(async({page,shot,width,height})=>{
   await at(39)
   await click('#play')
   await ready('flight')
-  await wait(()=>document.getElementById('score').currentTime>40)
+  await wait(()=>!clock().paused&&clock().currentTime>40)
   await shot('handoff')
   await page.waitForTimeout(640)
   await click('#menu')
@@ -95,7 +112,7 @@ await test(async({page,shot,width,height})=>{
   await reveal()
   await at(39.45)
   await ready('flight')
-  await wait(()=>document.getElementById('score').currentTime>40)
+  await wait(()=>!clock().paused&&clock().currentTime>40)
   assert.equal(new URL(page.url()).hash,'#flight')
   await click('[data-go=cutaway]')
   await ready('cutaway')
@@ -125,7 +142,9 @@ await test(async({page,shot,width,height})=>{
   await page.emulateMedia({reducedMotion:'no-preference'})
   // A blocked media play request must leave the entire tour usable.
   await page.locator('#score').evaluate(audio=>{
-    audio.play=()=>Promise.reject(new DOMException('No autoplay','NotAllowedError'))
+    const blocked=()=>Promise.reject(new DOMException('No autoplay','NotAllowedError'))
+    audio.play=blocked
+    if(window.AudioContext)AudioContext.prototype.resume=blocked
   })
   await click('#explore')
   await ready('tour')

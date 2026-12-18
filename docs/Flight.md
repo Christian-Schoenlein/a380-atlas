@@ -25,7 +25,7 @@ The menu search accepts terms from both languages. Original markings on the airc
 
 ## First visit
 
-Explore plays the launch trailer’s 40-second camera sequence in real time. The scan passes through seat 71A. On the final flyby you can take control of the aircraft. Tap the scene or move the pointer to reveal playback controls. The speaker beside Skip turns the score on or off. Opening a link to the intro starts it silently. If the device requests reduced motion, Explore goes directly to the interactive aircraft. Use the menu to replay the tour. WebGL 2 is required for 3D. A gallery is available if 3D cannot start.
+Explore plays the launch trailer’s 40-second camera sequence in 3D. On slow connections, some shots last longer and the music adds extra bars at its original tempo. The scan passes through seat 71A. On the final flyby you can take control of the aircraft. Tap the scene or move the pointer to reveal playback controls. The speaker beside Skip turns the score on or off. Opening a link to the intro starts it silently. If the device requests reduced motion, Explore goes directly to the interactive aircraft. Use the menu to replay the tour. WebGL 2 is required for 3D. A gallery is available if 3D cannot start.
 
 The initial aircraft uses a compact mesh. The cutaway, assemblies and detail shots stream in stages. The unrestricted model, cabin walk and 4K downloads are much larger and can take time on mobile data. An outlined preview shows where the camera will arrive. Share links from the menu, or copy the browser address.
 

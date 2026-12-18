@@ -69,7 +69,7 @@ const required=new Set(['index.html','app.js','ui.css','model.html','model.js','
   'dawn/rooms.bin','dawn/route.bin','dawn/corridor/plan.bin','dawn/aisle.bin','dawn/freewalk.bin','dawn/carriage.bin','dawn/wing-pose.bin','dawn/wing-finish.bin','touch.png','Notices.txt','References.txt','Atlas/stream/catalogue.bin','pdf/A380 Atlas.pdf'])
 for(const name of ['takes.html','takes.js','takes.css'])required.add(name)
 for(const name of ['behind-the-build.html','story.js','story.css','trailer-rotation-en.vtt','trailer-rotation-de.vtt',
-  'story/launch-rotation.mp4','story/vertical-rotation.mp4','story/rotation.m4a','story/wire.bin','story/hero.webp','story/station.webp'])required.add(name)
+  'story/launch-rotation.mp4','story/vertical-rotation.mp4','story/rotation-opening.m4a','story/rotation.m4a','story/wire.bin','story/hero.webp','story/station.webp'])required.add(name)
 for(const i of takes.keys())required.add('takes/'+i+'.mp4')
 for(const name of ['track-1.m4a','track-2.m4a','track-3.m4a','cover-1.webp','cover-2.webp','cover-3.webp',
   'alps.webp','globe.webp','tail.webp','down.webp','forward.webp',
@@ -140,7 +140,7 @@ for(const entry of all){
   digest.push(hash.digest('hex')+'  '+rel)
 }
 if(required.size)throw Error('Incomplete output: '+[...required])
-if(counts['.mp4']!==11+takes.length||counts['.vtt']!==2||counts['.m4a']!==4||counts['.pdf']!==2||counts['.mesh']!==8||counts['.jet']!==4)throw Error('Missing media')
+if(counts['.mp4']!==11+takes.length||counts['.vtt']!==2||counts['.m4a']!==5||counts['.pdf']!==2||counts['.mesh']!==8||counts['.jet']!==4)throw Error('Missing media')
 const manifest=digest.sort().join('\n')+'\n'
 await fs.writeFile(destination+'.sha256',manifest)
 console.log(JSON.stringify({total,counts,files:digest.length,hash:createHash('sha256').update(manifest).digest('hex')},null,2))

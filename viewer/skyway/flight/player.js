@@ -38,19 +38,19 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
   let momentum=null,baseView=null
   let aimX=0,aimY=0,x=0,y=0
   const pending={},loaded=new Set(),began=performance.now()*.001
-  const score=soundtrack(audio,signal,onSound)
-  let arrived=false,waitingAt=null
+  let arrived=false,waitingAt=null,score
   const stage=await makeStage(canvas,{signal,qa,
     onStep(k){
       loaded.add(k)
       if(act==='tour'&&loaded.size===sequence.length&&canSpend())onResident?.()
       wake()
     },
-    onLoss(){score.stop();onBuffer(true);lostTimer=setTimeout(()=>onError(Error('Please reload the 3D view')),5200)},
+    onLoss(){score?.stop();onBuffer(true);lostTimer=setTimeout(()=>onError(Error('Please reload the 3D view')),5200)},
     onRestore(){clearTimeout(lostTimer);onBuffer(false);wake()}
   })
   if(signal.aborted){stage.dispose();signal.throwIfAborted()}
   const pacing=pace(loaded,began)
+  score=soundtrack(audio,signal,onSound,pacing)
   let take=defaultTake
   const dock=document.getElementById('dock')
   let framing

@@ -143,7 +143,7 @@ for(const scenario of cases)await test(async({page,shot,errors})=>{
       await ready('home')
       await click('#explore')
       await ready('tour')
-      await page.waitForFunction(()=>document.getElementById('score').error)
+      await page.waitForFunction(()=>/Turn on sound|Ton einschalten/.test(document.getElementById('sound').getAttribute('aria-label')))
       await click('#flight')
       await page.locator('#time').fill('21.1')
       await page.waitForFunction(()=>document.getElementById('time').valueAsNumber>21.5)
