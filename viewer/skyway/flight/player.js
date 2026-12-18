@@ -53,14 +53,11 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
   score=soundtrack(audio,signal,onSound,pacing)
   let take=defaultTake
   const dock=document.getElementById('dock')
-  let framing
-  const resize=()=>{
-    framing=null
-    if(signal.aborted)return
-    stage.resize(canvas.clientWidth||innerWidth,canvas.clientHeight||innerHeight,quality)
+  let framing,resizePending=true
+  const ro=new ResizeObserver(()=>{
+    resizePending=true
     wake()
-  }
-  const ro=new ResizeObserver(resize)
+  })
   ro.observe(canvas)
   if(dock)ro.observe(dock)
   function stop(){
@@ -271,6 +268,13 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
   function loop(now){
     frame=0
     if(signal.aborted||!wanted||!visible||stage.lost)return
+    // Resizing clears WebGL's drawing buffer. Apply layout and quality
+    // changes before framing and drawing, never after the final draw.
+    if(resizePending){
+      resizePending=false
+      framing=null
+      stage.resize(canvas.clientWidth||innerWidth,canvas.clientHeight||innerHeight,quality)
+    }
     const elapsed=last?(now-last)*.001:0
     last=now
     const dt=Math.min(.075,elapsed)
@@ -333,13 +337,13 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
         if((slow>19&&quality>.7)||(fast>178&&quality<1)){
           quality=clamp(quality+(slow>19?-.11:.085),.69,1)
           slow=fast=0
-          resize()
+          resizePending=true
         }
       }
       prevEnd=age
       dirty=false
     }
-    if((!paused||start||blocked||moving||momentum)&&!loadError)wake()
+    if((!paused||start||blocked||moving||momentum||resizePending)&&!loadError)wake()
     else last=0
   }
   if(canSpend())tick().then(tick).then(()=>ensure('cutaway',false))

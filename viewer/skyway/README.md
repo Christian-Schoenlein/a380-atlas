@@ -169,6 +169,8 @@ The local tests use Playwright request interception. No listener or hosted page 
 FOLDER=build/flight-next node viewer/skyway/flight/timing-test.mjs
 FOLDER=build/flight-next node viewer/skyway/flight/launch-test.mjs
 node viewer/skyway/flight/pacing-test.mjs
+FOLDER=build/flight-next OUT=resize node viewer/skyway/flight/resize-test.mjs
+FOLDER=build/flight-next OUT=phone-resize WEBKIT=1 MOBILE=1 node viewer/skyway/flight/resize-test.mjs
 FOLDER=build/flight-next OUT=explore node viewer/skyway/flight/explore-test.mjs
 FOLDER=build/flight-next OUT=phone-explore WEBKIT=1 MOBILE=1 node viewer/skyway/flight/explore-test.mjs
 FOLDER=build/flight-next OUT=score node viewer/skyway/flight/score-test.mjs
