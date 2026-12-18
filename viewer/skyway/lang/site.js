@@ -12,7 +12,7 @@ const labels = new Map([
   ['Search is unavailable. Try again.','Suche nicht verfügbar. Versuch es noch einmal.'],
   ['Flight','Flug'], ['Cutaway','Schnitt'], ['Assembly','Einzelteile'], ['Full model','Gesamtmodell'],
   ['Flight deck','Cockpit'], ['Cabin walk','Kabinenrundgang'], ['Open engine','Offenes Triebwerk'],
-  ['Start engines','Triebwerke starten'],
+  ['Start engines','Triebwerke starten'], ['Interactive cockpit','Interaktives Cockpit'],
   ['Cross sections','Querschnitte'], ['Seat map','Sitzplan'], ['Annotated cutaway','Schnittbild mit Details'],
   ['Departure','Start'], ['Replay intro','Intro wiederholen'], ['360° views','360°-Ansichten'],
   ['Window seat','Fensterplatz'], ['Lights out','Nachtruhe'], ['Main deck','Hauptdeck'],

@@ -33,6 +33,8 @@ At a walkable cabin viewpoint, look around and press **W** to move forward. On a
 
 While walking, double-click a seat cushion to sit down. You can also choose a seat on the **Seat map** and select **Sit here**.
 
+Open **Inside** and tap the **Interactive cockpit** card for a guided start. Once all four engines are running, you can try the controls in free play. Choose **Flight deck** to look around without starting the simulation.
+
 Choose **Inside → Boarding pass** or tap the ticket icon at your seat. Enter a name, choose **Sunset** or **Blueprint** and tap the seat number to browse both decks. You can also type a seat number directly. Use **View seat** to preview the arrival. Share or copy the link, or tap the QR code to enlarge it.
 
 The pass appears briefly while the seat loads. Tap the ticket icon to see it again. Anyone with the link or QR code can read the name. The viewer removes it from the address on arrival, so copying the address bar afterwards shares only the seat.
@@ -43,6 +45,7 @@ Tap the glass of a seat monitor, even a dark one, to use the entertainment syste
 |---|---|
 | `#cutaway` | Open the fuselage in flight |
 | `#assembly` | Separate the aircraft groups |
+| `#cockpit` | Start the engines in the interactive cockpit |
 | `#model/25-15` | Look around the flight deck |
 | `#pano/01-16` | Look around the main boarding door in 360° |
 | `#model/01-16` | Enter the landing between the cockpit steps and the main staircase |

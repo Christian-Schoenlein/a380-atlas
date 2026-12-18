@@ -14,12 +14,13 @@ export const highlights=[
   ['Departure','model/50-01','50-01','take-off climb landing gear animation'],
   ['Replay intro','tour','25-21','start animation opening tour play']
 ]
+const engineStart=['Start engines','cockpit','25-16','interactive cockpit switches engine startup simulator guided free play Interaktives Cockpit Triebwerke starten']
 export const cabin=[
+  engineStart,
   ['Cabin walk','walk','01-42','walk tour'],
   ['Seat map','decks','decks','seating plan'],
   ['Boarding pass','pass','25-09','flight ticket passenger name invitation share boarding pass Bordkarte Flugticket einladen teilen'],
   ['Flight deck','model/25-15','25-15','cockpit pilot captain'],
-  ['Start engines','cockpit','25-16','interactive cockpit switches engine startup simulator guided free play Cockpit Triebwerke starten'],
   ['360° views','pano/01-16','01-16','panoramas'],
   ['First Class','model/24-17','24-17','luxury seat'],
   ['Business','model/24-18','24-18','aisle seat'],
@@ -41,7 +42,7 @@ export const systems=[
   ['Open panels','model/48-01','48-01','workshop maintenance access hatches'],
   ['Assembly','model/45-01','45-01','exploded technical'],
   ['Moving parts','motion/1','50-07','mechanisms animation'],
-  ['Start engines','cockpit','25-16','interactive cockpit switches engine startup simulator guided free play Cockpit Triebwerke starten'],
+  engineStart,
   ['Trent 970','model/37-01','37-01','engine fan core'],
   ['Three shafts','model/40-01','40-01','rotors engine'],
   ['Landing gear','model/44-01','44-01','retraction lights wheels tyres'],

@@ -34,6 +34,7 @@ Use Node 26 and the dependencies pinned in `viewer/bun.lock`. Run `bun install -
 
 ```sh
 cp -R build/flight7/story/. build/skyway/story/
+cp build/flight7/covers/cockpit.webp build/skyway/covers/
 cp build/flight7/air/flight-deck-fcd7263482.flac build/skyway/air/
 node viewer/skyway/package.mjs build/flight-next
 .venv/bin/python scripts/skyway/export.py build/flight-next --media --zip build/flight-next.zip

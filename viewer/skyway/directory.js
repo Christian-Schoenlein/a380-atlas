@@ -81,10 +81,20 @@ export function mountDirectory(dlg,{navigate,exit,share,fullscreen}){
       img.draggable=false
       img.decoding='async'
       img.loading=seen.size<8?'eager':'lazy'
-      img.src=thumb(k)
       const title=document.createElement('strong')
-      title.textContent=name
       tile.append(img,title)
+      if(key==='cabin'&&view==='cockpit'){
+        tile.classList.add('cockpit-feature')
+        img.src=thumb('cockpit')
+        title.textContent='Interactive cockpit'
+        const action=document.createElement('span')
+        action.textContent=name
+        action.insertAdjacentHTML('beforeend',icon('next'))
+        tile.append(action)
+      }else{
+        img.src=thumb(k)
+        title.textContent=name
+      }
       cards.append(tile)
       seen.add(view)
     }
