@@ -1,5 +1,5 @@
 // Browser checks with the release model. No real clipboard or share sheet.
-import {test,home,MOBILE,FOLDER} from '../qa.mjs'
+import {test,home,MOBILE,FOLDER,REMOTE} from '../qa.mjs'
 import {seatRows} from './roster.mjs'
 import assert from 'node:assert/strict'
 
@@ -63,6 +63,20 @@ await test(async({page,shot,width,height})=>{
   assert.equal(await $(name).getAttribute('aria-invalid'),'true')
   await fill(name,'  Zoe\u0308  García  /  山田  ')
   assert.equal(await text('.holder bdi'),sample)
+  const notice=await $('#privacy a').evaluate(a=>[a.href,a.target,a.rel])
+  const policyURL=new URL(await page.locator('body > .legal a:last-child').getAttribute('href'),home)
+  assert.ok(policyURL.pathname.endsWith(german?'/datenschutz.html':'/privacy.html'))
+  assert.equal(policyURL.search,'')
+  assert.deepEqual(notice,[policyURL.href+'#boarding-passes','_blank','noopener noreferrer'])
+  if(REMOTE){
+    const [tab]=await Promise.all([page.waitForEvent('popup'),tap('#privacy a')])
+    try{
+      await tab.waitForSelector('h2#boarding-passes')
+      assert.deepEqual(await tab.evaluate(()=>[location.hash,document.documentElement.lang,document.referrer,window.opener]),
+        ['#boarding-passes',lang,'',null])
+    }finally{await tab.close()}
+    assert.equal(await text('.holder bdi'),sample)
+  }
   await tap('#seat')
   await shown(find)
   const ids=new Set()

@@ -62,7 +62,9 @@ input::placeholder { color:#b3c2d6;opacity:1 }
 .buttons #copy { padding:0;aspect-ratio:1 }
 .buttons svg { width:18px;height:18px }
 .actions p { font-size:13px;letter-spacing:-.005em;margin:15px 0 0 2px;color:#b6c8dd }
-.actions #result { color:var(--ice) }
+.actions #result,#privacy a { color:var(--ice) }
+#privacy a { padding-block:5px;text-underline-offset:.2em }
+#privacy a:focus-visible { outline:2px solid currentColor;outline-offset:2px }
 .preview { grid-area:preview;position:relative;width:100%;justify-self:center;align-self:center }
 .paper { filter:drop-shadow(0 26px 37px #01081752) drop-shadow(0 3px 4px #01081716) }
 .looks,.decks {
@@ -135,6 +137,7 @@ button[aria-pressed=true]:is(.looks button,.decks button) { color:#0a1a2e;backgr
 }
 @media(max-width:360px){
   .workspace { padding-inline:14px }
+  .actions p { font-size:12px }
   .buttons { gap:7px }
   .buttons button { padding-inline:10px;gap:6px }
   .looks button { padding-inline:13px }

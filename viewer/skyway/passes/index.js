@@ -18,7 +18,7 @@ export function mountPass(host,{view,draft,onView,onBoard,signal}){
           <label for="passenger">${say('Passenger name','Name des Fluggasts')}</label>
           <input id="passenger" type="text" dir="auto" translate="no" autocomplete="off" spellcheck="false"
             autocorrect="off" autocapitalize="words" maxlength="${nameLimit}" enterkeyhint="done" required
-            placeholder="${say('Name or nickname','Name oder Spitzname')}" aria-describedby="nameError">
+            placeholder="${say('Name or nickname','Name oder Spitzname')}" aria-describedby="nameError privacy">
           <div id="nameError" role="alert"></div>
           <label for="seat">${say('Seat','Sitzplatz')}</label>
           <button id="seat" aria-haspopup="dialog">
@@ -38,7 +38,7 @@ export function mountPass(host,{view,draft,onView,onBoard,signal}){
             ${canShare?'<button id="copy" aria-label="'+copyText+'" title="'+copyText+'">'+icon('copy')+'</button>':''}
             <button id="board">${say('View seat','Zum Sitz')}${icon('next')}</button>
           </div>
-          <p id="privacy">${say('Anyone with the link can see the name.','Wer den Link hat, kann den Namen sehen.')}</p>
+          <p id="privacy">${say('Anyone with the link can see the name.','Wer den Link hat, sieht den Namen.')}</p>
           <p role="status" id="result"></p>
         </div>
       </div>
@@ -55,6 +55,10 @@ export function mountPass(host,{view,draft,onView,onBoard,signal}){
     </dialog>`
   const $=s=>root.querySelector(s)
   const name=$('#passenger'),error=$('#nameError'),result=$('#result'),privacy=$('#privacy')
+  // Reuse the localized notice, including the public URL on builds without an operator file.
+  const policy=document.querySelector('body > .legal a:last-child').cloneNode(true)
+  policy.hash='boarding-passes'
+  privacy.append(' ',policy)
   const manual=$('#manual'),picker=$('#picker'),looks=[...root.querySelectorAll('[data-look]')]
   const scan=$('#scan')
   const print=printTicket($('.paper'),true)

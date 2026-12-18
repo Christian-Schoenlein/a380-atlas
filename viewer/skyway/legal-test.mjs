@@ -48,7 +48,9 @@ await test(async ({page}) => {
   await page.keyboard.press('Escape')
   await page.waitForSelector('body[data-ready=flight]')
   await page.goto(home+'takes.html',{waitUntil:'domcontentloaded'})
-  await page.waitForSelector('#list button')
+  // Wait for the opening assets before leaving this page. The buttons alone
+  // are available while WebKit can still cancel the in-flight requests.
+  await page.waitForSelector('#stage.ready')
   await links('footer')
   assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage)),[])
   await page.click('#list button:first-child')
@@ -57,8 +59,8 @@ await test(async ({page}) => {
   await page.click('#list button:last-child')
   await page.click('#use')
   assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage)),[])
-  for (const [title,file] of pages) {
-    if (REMOTE) {
+  if (REMOTE) {
+    for (const [title] of pages) {
       const a=page.locator('footer .legal a',{hasText:title.replace(' policy','')})
       await a.focus()
       const [tab]=await Promise.all([page.waitForEvent('popup'),MOBILE?a.tap():page.keyboard.press('Enter')])
@@ -68,6 +70,8 @@ await test(async ({page}) => {
         assert(await tab.evaluate(()=>window.opener===null))
       } finally { await tab.close() }
     }
+  }
+  for (const [title,file] of pages) {
     const url=home+file+'.html'
     await page.goto(url)
     assert.equal(await page.locator('h1').innerText(),title)
@@ -76,11 +80,23 @@ await test(async ({page}) => {
     assert.equal(await page.locator('script').count(),0)
     assert.equal(await page.locator('html').getAttribute('lang'),de?'de':'en')
     assert.equal(await page.locator('nav [hreflang]').getAttribute('hreflang'),de?'en':'de')
-    if (file==='privacy'||file==='datenschutz') assert.match(await page.innerText('main'),/a380.language/)
+    if (file==='privacy'||file==='datenschutz') {
+      assert.match(await page.innerText('main'),/a380.language/)
+      // Check this specific use of a name, not the basis for ordinary page requests.
+      const notice = await page.locator('#boarding-passes').evaluate(heading=>{
+        const paragraphs=[]
+        for(let el=heading.nextElementSibling;el?.tagName==='P';el=el.nextElementSibling)
+          paragraphs.push(el.textContent)
+        return paragraphs.join(' ')
+      })
+      assert.match(notice, de ? /Art\. 6 Abs\. 1 lit\. f DSGVO/ : /Article 6\(1\)\(f\) GDPR/)
+      assert.match(notice, de ? /berechtigtes Interesse/ : /legitimate interest/)
+      assert.match(notice, de ? /Spitznamen/ : /nickname/)
+      assert.match(notice,/QR/)
+    }
     if (file==='privacy') assert.match(await page.innerText('main'),/Cloudflare Pages and R2/)
     if (title==='Datenschutz') assert.match(await page.locator('main').innerText(),/Cloudflare Pages und R2/)
     await page.screenshot({path:path.join(out,title+'.png'),mask:[page.locator('address'),page.locator('p:has-text("Identifikationsnummer"),p:has-text("VAT identification")')]})
-    await page.goto(home+'takes.html')
   }
   assert.deepEqual([...sources].filter(s=>s!=='null'),[new URL(home).origin])
   assert.equal((await page.context().cookies()).length,0)
