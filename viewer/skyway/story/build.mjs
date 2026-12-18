@@ -21,6 +21,6 @@ export async function story(target, head, notices, esbuild, options) {
   await Promise.all([
     fs.writeFile(path.join(target, 'behind-the-build.html'), html),
     fs.writeFile(path.join(target, 'story.css'), css.code),
-    ...['en','de'].map(lang => fs.copyFile(local(lang + '.vtt'), path.join(target, 'trailer-' + lang + '.vtt')))
+    ...['en','de'].map(lang => fs.copyFile(local(lang + '.vtt'), path.join(target, 'trailer-rotation-' + lang + '.vtt')))
   ])
 }

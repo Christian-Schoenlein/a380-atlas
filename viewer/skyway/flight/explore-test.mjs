@@ -102,7 +102,7 @@ await test(async({page,shot,width,height})=>{
   await silent()
   await click('#back')
   await ready('home')
-  assert(media.length&&media.every(x=>x==='/story/positive-climb.m4a'),media)
+  assert(media.length&&media.every(x=>x==='/story/rotation.m4a'),media)
   media.length=0
   await visit('#tour')
   await ready('tour')

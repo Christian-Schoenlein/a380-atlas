@@ -38,14 +38,15 @@ export function pace(loaded,aircraftStart){
   function reset(coldScore=false){
     velocity=0
     overhead.clear()
-    // On the first click the browser also streams 1 MB of AAC. Charge
+    // On the first click the browser also streams the score. Charge
     // only the part that overlaps the bank to that request. The rest
     // shares bandwidth with the decks. Replays use the resident track.
     if(!coldScore||loaded.has('decks'))return
+    const scoreMB=1.47
     const spent=starts.has('bank')?clock()-starts.get('bank'):0
-    const bank=loaded.has('bank')?0:Math.min(1,Math.max(0,shots[0][1]-spent/Math.max(.001,seconds)))
+    const bank=loaded.has('bank')?0:Math.min(scoreMB,Math.max(0,shots[0][1]-spent/Math.max(.001,seconds)))
     overhead.set('bank',bank)
-    overhead.set('decks',1-bank)
+    overhead.set('decks',scoreMB-bank)
   }
   function begin(key){starts.set(key,clock())}
   function end(key){

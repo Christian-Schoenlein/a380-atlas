@@ -137,7 +137,7 @@ for(const scenario of cases)await test(async({page,shot,errors})=>{
       passed('WebGL disabled, Gallery, restore')
     }
     if(scenario==='intro'){
-      faults.add('story/positive-climb.m4a')
+      faults.add('story/rotation.m4a')
       faults.add('story/wire.bin')
       await restart()
       await ready('home')
@@ -147,7 +147,7 @@ for(const scenario of cases)await test(async({page,shot,errors})=>{
       await click('#flight')
       await page.locator('#time').fill('21.1')
       await page.waitForFunction(()=>document.getElementById('time').valueAsNumber>21.5)
-      assert(missed.includes('story/wire.bin')&&missed.includes('story/positive-climb.m4a'))
+      assert(missed.includes('story/wire.bin')&&missed.includes('story/rotation.m4a'))
       assert(await page.locator('#score').evaluate(audio=>audio.paused))
       await shot('cutaway-fallback')
       await page.waitForFunction(()=>document.getElementById('time').valueAsNumber>24.15)

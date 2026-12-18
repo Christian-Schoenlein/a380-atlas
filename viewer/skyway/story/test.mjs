@@ -35,6 +35,8 @@ await test(async ({page, shot, width, height}) => {
   await assertFit()
   assert(![...requested].some(s => s.endsWith('.mp4')), 'only load motion pictures on request')
   assert.equal(await page.locator('.legal a:visible').count(), 2)
+  for (const selector of ['#watch', '.player .fallback'])
+    assert.equal(await page.locator(selector).getAttribute('href'), 'story/launch-rotation.mp4')
   await shot('hero')
   await click('#watch')
   await visible('#film[open]')
@@ -42,6 +44,8 @@ await test(async ({page, shot, width, height}) => {
   const media = page.locator('video')
   async function checkPlayer() {
     await media.waitFor()
+    assert.deepEqual(await media.locator('track').evaluateAll(nodes=>nodes.map(t=>t.getAttribute('src'))),
+      [first,other].map(lang=>'trailer-rotation-'+lang+'.vtt'))
     await media.evaluate(v => v.play())
     await media.evaluate(v => new Promise((ok,fail) => {
       if (v.currentTime > .1 && !v.paused) return ok()
@@ -57,7 +61,7 @@ await test(async ({page, shot, width, height}) => {
         languages:[...v.textTracks].map(t=>t.language)}
     })
     assert.deepEqual(result, {duration:45, width:film==='vertical'?1080:1920, height:film==='vertical'?1920:1080,
-      source:'/story/'+film+'-climb.mp4',languages:[first,other]})
+      source:'/story/'+film+'-rotation.mp4',languages:[first,other]})
     await media.evaluate(v => new Promise((ok,fail) => {
       let n=0
       function loaded() {
@@ -197,7 +201,7 @@ await test(async ({page, shot, width, height}) => {
   await click('.rail [value="1000"]')
   await visible('.scan-art.section .locator')
   await wait(() => document.querySelector('.xray').naturalWidth>0 && document.querySelector('.xray').src.endsWith('station.webp'))
-  assert(![...requested].includes('/story/'+(film==='vertical'?'launch':'vertical')+'-climb.mp4'))
+  assert(![...requested].includes('/story/'+(film==='vertical'?'launch':'vertical')+'-rotation.mp4'))
   assert.deepEqual(failed, [])
   console.log(WEBKIT?'WebKit':'Chromium',width,height,film,'playback, captions, scan, comparisons, language, history and fallbacks passed')
 })

@@ -25,7 +25,7 @@ export function soundtrack(media,signal,notify){
   },{signal})
   function resume(t){
     if(playing||!enabled||signal.aborted)return
-    if(!media.src||media.error)media.src='story/positive-climb.m4a'
+    if(!media.src||media.error)media.src='story/rotation.m4a'
     if(Math.abs(media.currentTime-t)>.025)media.currentTime=t
     playing=true
     const id=++attempt
