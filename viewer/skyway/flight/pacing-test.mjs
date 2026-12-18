@@ -3,16 +3,39 @@
 import assert from 'node:assert/strict'
 import {pace,sequence} from './pacing.js'
 import {cuts,duration,stages,cue} from './launch.js'
-import {playbackSpeed} from './score.js'
+import {playbackSpeed,soundtrack} from './score.js'
 const releaseMarks=[cue(6.8),cue(8.35)]
 
 let wall=0
 globalThis.location={href:'https://a380.test/'}
 globalThis.performance={now:()=>wall*1000,getEntriesByName:()=>[]}
-const simulate=({lead,cruise,queue,score},hz)=>{
+// Some decoders briefly hold their clock on each playbackRate change.
+// Repeated changes can turn those holds into seeks through the music.
+function slowDecoder(hz){
+  let time=0,speed=1,hold=0
+  const media=Object.assign(new EventTarget(),{readyState:4,play:async()=>{},pause(){}})
+  Object.defineProperties(media,{
+    currentTime:{get:()=>time,set:()=>assert.fail('Unrequested seek through a buffered score')},
+    playbackRate:{get:()=>speed,set:v=>{
+      if(v!==speed&&time>0)hold=.17/v
+      speed=v
+    }}
+  })
+  const music=soundtrack(media,new AbortController().signal,()=>{})
+  music.begin(0,true)
+  return (t,rate)=>{
+    const next=music.advance(t,1/hz,rate)
+    if(hold>0)hold-=1/hz
+    else time+=speed/hz
+    assert(Math.abs(time-next)<.15,'Camera lost the beat')
+    return next
+  }
+}
+const simulate=({lead,cruise,queue,score,slow},hz)=>{
   assert.equal(queue.length,sequence.length)
   wall=0
   const loaded=new Set(),p=pace(loaded,-cruise)
+  const advance=slow?slowDecoder(hz):(t,rate)=>t+playbackSpeed(rate)/hz
   let t=0,next=0,stalled=0,started=false
   const marks=new Map()
   p.begin(sequence[0])
@@ -27,7 +50,7 @@ const simulate=({lead,cruise,queue,score},hz)=>{
       if(!started){p.reset(score);started=true}
       const rate=p.softLimit(t,1/hz)
       assert(rate>=.11999&&rate<=1.00001,'Camera speed out of range')
-      const to=t+playbackSpeed(rate)/hz
+      const to=advance(t,rate)
       if(next<sequence.length&&to>=stages[next][2])stalled+=1/hz
       else t=to
       for(const mark of [...releaseMarks,cuts.pull,cuts.wide,cuts.cockpit]){
@@ -49,6 +72,9 @@ function reorder(times,mbps){
   return queue
 }
 const traces={
+  // Rotation cold starts with the geometry deadlines from throttled playback.
+  '3 Mbps slow decoder':{score:true,slow:true,lead:1.573,cruise:5.663,queue:[4.522,13.62,17.072,23.469,30.276,41.281,45.237,52.711,55.759,58.518,61.11,63.498,66.99,67.04]},
+  '5 Mbps slow decoder':{score:true,slow:true,lead:1.579,cruise:3.386,queue:[2.139,8.289,10.389,14.268,18.48,25.294,27.708,32.305,34.269,36.027,37.692,39.221,41.419,41.469]},
   loaded:{lead:1,cruise:.085,queue:sequence.map((_,i)=>.012*(i+1))},
   '10 Mbps':{lead:.79,cruise:1.28,queue:[1.02,3.21,4.32,6.39,8.64,12.26,14.77,15.91,16.86,18.1,18.14,19.21,20.28]},
   '5 Mbps':{lead:.9,cruise:3,queue:[1.98,6.14,8.31,12.31,16.61,23.51,28.31,30.36,32.07,34.4,34.44,36.34,38.17]},
