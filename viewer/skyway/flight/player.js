@@ -2,10 +2,11 @@ import {MathUtils} from 'three'
 import {overview} from './framing.js'
 import {defaultTake,opening} from './choices.js'
 import {makeStage} from './stage.js'
-import {interpolate,flying,cuts,duration} from './director.js'
+import {interpolate,flying} from './director.js'
 import {addGestures} from './gestures.js'
-import {pace,sequence} from './pacing.js'
-import {stages,studies,overlap} from './itinerary.js'
+import {pace} from './pacing.js'
+import {launch,flyout,sequence,duration,playable as inTime} from './launch.js'
+import {soundtrack} from './score.js'
 
 export {duration}
 export const acts=['home','tour','flight','cutaway','assembly']
@@ -28,7 +29,7 @@ function blend(a,b,t){
     dusk:mix(a.dusk||0,b.dusk||0,t)}
 }
 
-export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,onPause,onZoom,onSelect,onResident,qa=false}){
+export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,onPause,onZoom,onSelect,onResident,audio,onSound,qa=false}){
   let visible=true,wanted=true,paused=still(),moving=false,buffering=false,loadError=false
   let epoch=0,act='home',level=1,time=0,playhead=0,last=0,frame=0,dirty=true,swipe=false
   let start=null,phase=0,span=1,selected=null,waitTime=0,lostTimer=0
@@ -37,13 +38,15 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
   let momentum=null,baseView=null
   let aimX=0,aimY=0,x=0,y=0
   const pending={},loaded=new Set(),began=performance.now()*.001
+  const score=soundtrack(audio,signal,onSound)
+  let arrived=false,waitingAt=null
   const stage=await makeStage(canvas,{signal,qa,
     onStep(k){
       loaded.add(k)
       if(act==='tour'&&loaded.size===sequence.length&&canSpend())onResident?.()
       wake()
     },
-    onLoss(){onBuffer(true);lostTimer=setTimeout(()=>onError(Error('Please reload the 3D view')),5200)},
+    onLoss(){score.stop();onBuffer(true);lostTimer=setTimeout(()=>onError(Error('Please reload the 3D view')),5200)},
     onRestore(){clearTimeout(lostTimer);onBuffer(false);wake()}
   })
   if(signal.aborted){stage.dispose();signal.throwIfAborted()}
@@ -61,6 +64,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
   ro.observe(canvas)
   if(dock)ro.observe(dock)
   function stop(){
+    score.stop()
     momentum=null
     cancelAnimationFrame(frame)
     frame=0;last=0
@@ -123,16 +127,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
   function playable(t){
     if(act==='home')return true
     if(act!=='tour')return must(act).every(k=>loaded.has(k))
-    if(t<.51)return true
-    if(t>=cuts.exit)return orbitals.every(k=>loaded.has(k))
-    if(t>=cuts.cockpit){
-      for(let i=0;i<studies.length;i++){
-        const key=studies[i],next=studies[i+1]||'exit'
-        if(t>=cuts[key]-overlap&&t<cuts[next]&&!loaded.has(key))return false
-      }
-      return t<cuts.exit-overlap||orbitals.every(k=>loaded.has(k))
-    }
-    return stages.every(([k,,by])=>t<by||loaded.has(k))
+    return inTime(t,loaded)
   }
   function reset(){
     momentum=baseView=null
@@ -143,12 +138,13 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
   }
   function model(kind){
     if(kind==='tour'||kind==='home'){
-      const shot=stage.direct(kind==='home'?0:playhead,time,x,y,epoch)
+      const shot=kind==='home'?stage.direct(0,time,x,y):launch(stage,playhead,time,x,y,epoch)
       if(shot.release!==undefined)shot.take=take
       return shot
     }
     if(framing?.kind!==kind){
-      framing={kind,view:overview(kind,stage.camera.aspect,canvas.clientHeight,dock?.offsetTop)}
+      const aspect=stage.camera.aspect
+      framing={kind,view:arrived&&kind==='flight'?flyout(aspect):overview(kind,aspect,canvas.clientHeight,dock?.offsetTop)}
     }
     const view=framing.view
     const s=Math.sin(view.yaw+orbit.yaw)
@@ -169,15 +165,22 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     return {...frame,view}
   }
   const userMode=()=>act!=='home'&&act!=='tour'
+  const running=()=>act==='tour'&&!paused&&!swipe&&visible&&wanted&&!stage.lost
+  function sound(){score.toggle(playhead,running()&&waitingAt===null)}
   function pause(value=!paused){
     paused=value
+    if(paused)score.stop()
+    else if(running()&&waitingAt===null)score.resume(playhead)
     onPause(paused)
     wake()
   }
-  function show(next,{at=0,replay=false,progress=1,animate=true}={}){
+  function show(next,{at=0,replay=false,progress=1,animate=true,gesture=false}={}){
     const from=act
     if(act===next&&act!=='home'&&!replay&&readySent&&act!=='tour'&&!loadError)return
     const transition=animate&&!still()&&selected?.view&&next!=='tour'&&from!=='tour'
+    // Let the last chord ring out only on the uninterrupted handoff.
+    arrived=next==='flight'&&from==='tour'&&playhead===duration
+    if(!arrived)score.stop()
     act=next
     framing=null
     loadError=false
@@ -186,6 +189,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     phase=0
     span=from==='home'||next==='home'?1.25:next==='assembly'||from==='assembly'?1.73:1.04
     level=progress
+    waitingAt=null
     playhead=next==='tour'?at:0
     epoch=time-playhead
     pacing.reset()
@@ -194,6 +198,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
       // Re-read a choice saved in another tab only on entry. An active
       // release must not change its choreography partway through.
       take=opening()
+      score.begin(playhead,gesture)
       pause(false)
     }
     else if(still())pause(true)
@@ -204,6 +209,8 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
   }
   function seek(t){
     if(act!=='tour')return
+    score.stop()
+    waitingAt=null
     playhead=clamp(t,0,duration)
     onTime(playhead,duration)
     wake()
@@ -277,8 +284,12 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     }
     if(advance)time+=dt
     const rate=act==='tour'&&advance?pacing.softLimit(playhead,dt):1
-    const t=playhead+(advance?dt*rate:0)
+    const t=waitingAt??(act==='tour'&&advance?score.advance(playhead,dt,rate):playhead)
     const blocked=!playable(t)
+    // Hold the first missing frame. Repeated play/pause requests for a
+    // cold packet would otherwise make a short audible loop.
+    if(blocked&&waitingAt===null){waitingAt=t;score.stop()}
+    if(!blocked)waitingAt=null
     if(blocked)waitTime+=dt
     else waitTime=0
     if(buffering!==(waitTime>.145)){
@@ -305,7 +316,8 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     }
     if(userMode()&&!blocked)next=turn(next)
     if(advance||dirty||blocked||start){
-      stage.draw(next,time,{held:!advance||blocked,preview:act==='home'&&!start&&!next.spread&&!next.openness})
+      stage.draw(next,time,{held:!advance||blocked,stamp:act==='tour'?playhead:undefined,
+        preview:act==='home'&&!start&&!next.spread&&!next.openness})
       selected=next
       if(!readySent&&!blocked){
         readySent=true
@@ -331,9 +343,10 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     else last=0
   }
   if(canSpend())tick().then(tick).then(()=>ensure('cutaway',false))
-  return {show,seek,amount,freeze,pause,manipulate,reset:restore,stage,
+  return {show,seek,amount,freeze,pause,sound,manipulate,reset:restore,stage,
     get paused(){return paused},get act(){return act},get playhead(){return playhead},
     get view(){return selected},get level(){return level},
     get isReady(){return readySent&&!buffering},get frames(){return frames},
-    get loaded(){return [...loaded]},set scrubbing(v){swipe=v;wake()}}
+    get loaded(){return [...loaded]},get scrubbing(){return swipe},
+    set scrubbing(v){swipe=v;if(v)score.stop();wake()}}
 }

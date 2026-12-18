@@ -1,31 +1,9 @@
 import * as T from 'three'
-import {unzlibSync} from 'fflate'
+import {outlines} from '../flight/outlines.js'
 import {pose} from '../flight/director.js'
 
 const {lerp, smoothstep} = T.MathUtils
 const station = 28.88
-
-async function outlines() {
-  const response = await fetch('story/wire.bin')
-  if (!response.ok) throw Error('Cross sections unavailable')
-  const rows = unzlibSync(new Uint8Array(await response.arrayBuffer()))
-  if (!rows.length || rows.length % 16) throw Error('Incomplete line packet')
-  const length = rows.length / 8
-  const data = new Int16Array(length * 4)
-  for (let k = 0; k < 4; k++) {
-    let n = 0
-    const base = k * 2 * length
-    for (let i = 0; i < length; i++) {
-      n += rows[base + i] + (rows[base + length + i] << 8)
-      data[i * 4 + k] = n
-    }
-  }
-  const buffer = new T.InterleavedBuffer(data, 4)
-  const geometry = new T.BufferGeometry()
-  geometry.setAttribute('position', new T.InterleavedBufferAttribute(buffer, 3, 0))
-  geometry.setAttribute('family', new T.InterleavedBufferAttribute(buffer, 1, 3))
-  return geometry
-}
 
 // Each pair of vertices is a measured line in the original aircraft. The last
 // step adds the seat backs from the rendered slab at the same station.

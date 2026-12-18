@@ -30,7 +30,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
   renderer.setClearColor(0x0a1626,1)
   const scene=new T.Scene(),camera=new T.PerspectiveCamera()
   const b=subdir('air'),resources={},pending={}
-  let air,sky,wind,inside
+  let air,sky,wind,inside,section
   const turned=[],core=[]
   let pieces=[],lost=false,disposed=false,factor=1
   const master=new T.Group(),transition=splice(renderer)
@@ -104,6 +104,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
   }
   function release(){
     for(const s of Object.values(resources))s.dispose()
+    section?.dispose()
     inside?.dispose()
     air?.dispose()
     sky?.dispose()
@@ -145,8 +146,28 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
   }
 
   const fixedCamera=new T.PerspectiveCamera()
-  function draw(state,time,{preview=false,held=false}={}){
+  function draw(state,time,{preview=false,held=false,stamp}={}){
     if(disposed||lost)return
+    const grading=stamp!==undefined
+    const scan=state.detail==='section'&&!!section
+    // Both passenger decks are already resident before this cut. Keep the
+    // shot moving toward the window if the optional line data didn't arrive.
+    if(state.detail==='section'&&!scan){
+      const push=step(state.progress,-.32,5.51),aspect=camera.aspect
+      state={side:-1,openness:1,cut:63-60*step(state.progress,-.4,3.8),
+        diagram:1-push,dusk:.65*(1-push),
+        view:{aim:[39-10.12*push,0,7-1.27*push],yaw:4.45+.26*push,alt:.12-.1*push,
+          width:Math.max(1,aspect/2.1)*90*Math.exp(-1.75*push),distance:132-73*push,
+          bank:(aspect<1?.83:.09)*(1-push)}}
+    }
+    const result=scan?section.draw(renderer,state.progress,camera.aspect):
+      exposeFrame(state,time,preview,held,grading)
+    if(!grading)return result
+    const {triangles,calls}=result
+    transition.grade(stamp,scan)
+    return {triangles:triangles+4,calls:calls+2}
+  }
+  function exposeFrame(state,time,preview,held,grading){
     if(state.shutter&&!held){
       const {triangles,calls}=render(state,time,preview)
       fixedCamera.aspect=camera.aspect
@@ -166,7 +187,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
         transition.blend(transfer)
         return stat
       }
-      transition.release()
+      if(!grading)transition.release()
       return render(state,time,preview,transfer)
     }
     const stat={triangles:2,calls:1}
@@ -299,7 +320,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     const scratch=new T.Scene()
     const meshes=[],maps=new Set()
     for(const obj of models)obj.traverse(o=>{
-      if(o.isMesh)meshes.push(o)
+      if(o.isMesh||o.isLineSegments)meshes.push(o)
       for(const field of Object.values(o.material?.uniforms||{})){
         const tex=field?.value
         if(tex?.isTexture&&!tex.isRenderTargetTexture&&!tex.isDepthTexture&&tex.image?.width>=1024)maps.add(tex)
@@ -333,7 +354,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
           old.push([obj,obj.frustumCulled,obj.visible])
           obj.frustumCulled=false
           obj.visible=true
-          bytes+=geo.index.array.byteLength
+          bytes+=geo.index?.array.byteLength||0
           for(const data of new Set(Object.values(geo.attributes).map(a=>a.array)))bytes+=data.byteLength
         }while(i<meshes.length&&batch.length<budget*4&&bytes<budget*1048576)
         scratch.children=batch
@@ -375,6 +396,18 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
       for(const mesh of objects)mesh.visible=false
       index()
       await warm(objects)
+    }else if(key==='section'){
+      try{
+        const {section:makeSection}=await import('./section.js')
+        signal.throwIfAborted()
+        const study=await makeSection(signal)
+        if(disposed){study.dispose();signal.throwIfAborted();return}
+        section=study
+      }catch(error){
+        signal.throwIfAborted()
+        console.warn('Using the cabin cutaway for this shot',error)
+      }
+      if(section)await warm([section.scene])
     }else if(details.includes(key)){
       const detail=key==='window'?aircraftWindow():await loadDetail(key,{base:subdir('details'),signal})
       if(disposed){detail.dispose();signal.throwIfAborted();return}

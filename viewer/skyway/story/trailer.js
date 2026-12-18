@@ -2,7 +2,7 @@ import {de} from '../lang/core.js'
 
 export const launch = {
   id:'launch', title:de?'Trailer':'Launch trailer', duration:'0:45',
-  poster:'story/poster.webp', file:'story/launch.mp4'
+  poster:'story/poster.webp', file:'story/launch-climb.mp4'
 }
 
 // Choose a camera cut once when opening. Rotating a phone during playback must
@@ -18,6 +18,6 @@ export function trailer(player) {
     track.src = 'trailer-' + language + '.vtt'
     player.append(track)
   }
-  player.src = vertical ? 'story/vertical.mp4' : launch.file
+  player.src = vertical ? 'story/vertical-climb.mp4' : launch.file
   return vertical
 }

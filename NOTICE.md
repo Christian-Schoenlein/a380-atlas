@@ -15,7 +15,7 @@ Airbus, Lufthansa, Star Alliance and Rolls-Royce names and marks identify the su
 - The Lufthansa crane and wordmark geometry in `assets/formed/crane.npz` and `assets/formed/titles.npz` uses contours from the [2018 Lufthansa mark](https://commons.wikimedia.org/wiki/File:Lufthansa_Logo_2018.svg). Wikimedia Commons lists the design as public domain for copyright purposes and flags trademark protection.
 - The toned sky in `assets/afternoon.hdr` derives from [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Poly Haven, available under [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 - The moving map uses [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) public-domain coastline data.
-- The launch trailer features an original score, “Seat 71A”, rendered with FluidSynth and [MuseScore General](docs/MuseScore-General.txt). The accompanying effects were synthesized for this film.
+- Explore and the launch trailer feature an original score, “Positive Climb”, rendered with FluidSynth and [MuseScore General](docs/MuseScore-General.txt). The accompanying effects were synthesized for this film.
 - The [reference register](SOURCES.md) and [seatback display sources](viewer/skyway/inflight/References.md) document the drawings and photographs used for the reconstruction. Those references retain their own terms.
 
 ## Software dependencies

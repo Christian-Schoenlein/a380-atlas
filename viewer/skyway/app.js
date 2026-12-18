@@ -10,7 +10,7 @@ const $=id=>document.getElementById(id)
 const opening=$('hero'),landing=$('landing'),intro=$('transport'),desk=$('desk')
 const nav=$('controls'),world=$('world'),panels=$('panels'),dlg=$('directory')
 let canvas=$('flight'),player,starting,life,active,unit,mount,panelLife,epoch=0
-let sliderAnimation=0,retract=0,picked=null,shareTime=0
+let sliderAnimation=0,retract=0,picked=null,shareTime=0,soundHint=0
 function modality(event){
   document.body.classList.toggle('pointer',event.type==='pointerdown')
 }
@@ -182,6 +182,7 @@ function flightController(){
     const {signal}=life
     starting=play(canvas,{
       signal,onTime:position,onEnd:finish,onPause:pauseButtons,onBuffer:buffer,onResident:anticipate,
+      audio:$('score'),onSound:on=>setIcon($('sound'),on?'sound':'muted',site(on?'Mute intro':'Turn on sound')),
       onError:err=>{if(!signal.aborted&&flight())failure(err)},
       onZoom:isActive=>$('reset').hidden=!isActive||!flying(),
       onSelect:select,
@@ -224,6 +225,9 @@ function setMode(mode){
   select(null)
   if(film){
     intro.classList.remove('visible')
+    clearTimeout(soundHint)
+    intro.classList.add('cue')
+    soundHint=setTimeout(()=>intro.classList.remove('cue'),2300)
     $('time').max=duration
     position(0)
   }
@@ -325,7 +329,8 @@ async function route(view,previous,options={}){
       const p=await flightController()
       if(token!==epoch||!p)return
       p.freeze(bookmark.modal)
-      p.show(view,{replay:options.replay||previous===view,animate:options.animate!==false&&group(previous||'home')==='flight'})
+      p.show(view,{replay:options.replay||previous===view,gesture:!options.initial&&!options.history,
+        animate:options.animate!==false&&group(previous||'home')==='flight'})
       if(p.isReady){
         document.body.dataset.ready=view
         if(flying())level(p.level)
@@ -361,6 +366,7 @@ $('pickGo').onclick=()=>{if(picked)bookmark.to(picked)}
 $('retry').onclick=()=>reload?location.reload():bookmark.to(bookmark.view,{replace:true,retry:true})
 $('noGpu').onclick=()=>bookmark.to(bookmark.view==='gallery'?'home':'gallery',{replace:true})
 $('play').onclick=()=>{player?.pause();hint()}
+$('sound').onclick=()=>{player?.sound();hint()}
 $('time').oninput=e=>{player?.seek(+e.target.value);hint()}
 $('time').onpointerdown=()=>{if(player)player.scrubbing=true}
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])$('time').addEventListener(ev,()=>{

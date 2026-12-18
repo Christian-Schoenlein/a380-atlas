@@ -1,7 +1,7 @@
 // On a slow connection give the wide shots more time. The sky, wake,
 // navigation lights and fans stay on their own continuous clock. At normal
 // rates, and once the buffers are resident, the camera runs at exactly 1×.
-import {cuts,stages as shots,sequence} from './itinerary.js'
+import {cuts,stages as shots,sequence} from './launch.js'
 export {sequence}
 const clock=()=>performance.now()*.001
 
@@ -11,8 +11,8 @@ const clock=()=>performance.now()*.001
 // every asset deadline, even after a seek. Keep a little leeway throughout
 // the move so an actual delay at the windshield can still slow the clock.
 const passes=[
-  [5.84, 6.74, 8.35, 9.24, 0.82],
-  [16.65, 17.33, 17.94, 18.43, 0.68],
+  [4.86, 5.53, 7.65, 8.57, .927],
+  [13.66, 14.15, 14.55, 14.79, .68],
   [cuts.wide-.46, cuts.wide-.04, cuts.cockpit, cuts.cockpit+.6, .98]
 ]
 function ramp(t,a,b){
@@ -42,7 +42,7 @@ export function pace(loaded,aircraftStart){
     starts.delete(key)
   }
   function softLimit(t,dt){
-    if(t>=cuts.crew||loaded.size===shots.length&&velocity>=.9999)return 1
+    if(t>=cuts.window||loaded.size===shots.length&&velocity>=.9999)return 1
     let multiplier=1,remaining=0
     const now=clock()
     const here=flexible(t)

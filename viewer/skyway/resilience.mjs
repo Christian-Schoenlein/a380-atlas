@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 const {ONLY='',NOSCRIPT,CASE}=process.env
 if(REMOTE&&ONLY!=='history')throw Error('Use the isolated fixture for request failures')
 const boot=['app.js','*modules','air/cruise.jet','air/film.bin','*sections','model.js','Atlas/stream/catalogue.bin']
-const cases=CASE?[CASE]:NOSCRIPT?['noscript']:ONLY==='boot'?boot:ONLY?[ONLY]:[...boot,'link','fallback','history','interrupt','detail']
+const cases=CASE?[CASE]:NOSCRIPT?['noscript']:ONLY==='boot'?boot:ONLY?[ONLY]:[...boot,'link','fallback','history','intro','interrupt','detail']
 // Each failure starts in a fresh browser. WebKit can reuse a preloaded
 // dependency even across page navigations within one context.
 for(const scenario of cases)await test(async({page,shot,errors})=>{
@@ -135,6 +135,26 @@ for(const scenario of cases)await test(async({page,shot,errors})=>{
       await click('#back')
       await ready('home')
       passed('WebGL disabled, Gallery, restore')
+    }
+    if(scenario==='intro'){
+      faults.add('story/positive-climb.m4a')
+      faults.add('story/wire.bin')
+      await restart()
+      await ready('home')
+      await click('#explore')
+      await ready('tour')
+      await page.waitForFunction(()=>document.getElementById('score').error)
+      await click('#flight')
+      await page.locator('#time').fill('21.1')
+      await page.waitForFunction(()=>document.getElementById('time').valueAsNumber>21.5)
+      assert(missed.includes('story/wire.bin')&&missed.includes('story/positive-climb.m4a'))
+      assert(await page.locator('#score').evaluate(audio=>audio.paused))
+      await shot('cutaway-fallback')
+      await page.waitForFunction(()=>document.getElementById('time').valueAsNumber>24.15)
+      await click('#flight')
+      await click('#skip')
+      await ready('flight')
+      passed('missing score and wire data, uninterrupted cutaway into the cabin')
     }
     if(scenario==='history'){
       await restart()

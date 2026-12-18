@@ -78,13 +78,15 @@ body[data-boot] :is(#hero h1,#explore,#landing){opacity:0;transform:translate3d(
 }
 .controls.left{left:var(--side)}
 .controls.right{right:var(--side)}
-#transport{transition:opacity .34s;opacity:0}
+#transport{--reveal:0}
+#transport :is(.scrub,.controls button){opacity:var(--reveal);transition:opacity .34s}
 #transport:not(.visible),body[data-view="tour"]:has(#transport:not(.visible)) #flight{cursor:none}
 #transport:not(.visible) *{pointer-events:none}
-#transport.visible,body:not(.pointer) #transport:focus-within{opacity:1}
+#transport.visible,body:not(.pointer) #transport:focus-within{--reveal:1}
 body.pointer :is(a,button,input[type=range]):focus-visible{outline:none}
 body:not(.pointer) #transport:focus-within :is(button,input){pointer-events:auto}
 #transport:not(.visible) :is(button,input){pointer-events:none}
+#transport.cue #sound{opacity:1;pointer-events:auto}
 #transport .controls{animation:none}
 #skip{gap:7px;padding:0 14px 0 17px}
 #skip svg{width:17px}

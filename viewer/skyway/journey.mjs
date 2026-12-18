@@ -1,7 +1,7 @@
 // End-to-end visits through the public buttons, links, media and history.
 // Deliberately uses no flightQA/modelQA instrumentation or scripted route changes.
 import {test,home,out,REMOTE,MOBILE,WEBKIT} from './qa.mjs'
-import {duration} from './flight/itinerary.js'
+import {duration} from './flight/launch.js'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -99,10 +99,11 @@ await test(async({page,shot,width,height,errors,device})=>{
           const range=page.locator('#time')
           await range.fill('3.65')
           await show('02-reveal',1410)
-          await range.fill('8.5')
+          await range.fill('7.3')
           await show('03-together',800)
-          for(const [name,time] of Object.entries({fan:14.4,core:16.1,return:18.94,board:20.55,pilots:22.33,
-            screen:24.48,aisle:26.41,galley:30.98,washroom:32.53,seat:36.55,window:41.18,cargo:44.62,crew:48.2})){
+          for(const [name,time] of Object.entries({fan:10.91,core:12.52,return:15,board:16.3,pilots:17.65,
+            scan:20.6,windowSeat:23.48,screen:24.08,aisle:26.41,galley:27.5,cargo:28.6,crew:29.9,
+            washroom:31.3,seat:33.14,window:36.35,flyout:39.7})){
             await range.fill(String(time))
             await show('04-'+name,870)
           }

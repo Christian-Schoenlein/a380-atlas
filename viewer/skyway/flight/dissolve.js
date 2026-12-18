@@ -7,6 +7,7 @@ export function splice(renderer){
   const scene=new T.Scene(),camera=new T.Camera()
   const geo=new T.PlaneGeometry(2,2)
   const uniforms={sharp:{value:null},left:{value:null},right:{value:null},
+    clock:{value:0},tech:{value:0},
     motion:{value:new T.Matrix4()},planeZ:{value:0},
     fade:{value:0},pixel:{value:new T.Vector2()}}
   const shader=(fragmentShader)=>new T.ShaderMaterial({
@@ -24,6 +25,31 @@ export function splice(renderer){
       vec2 x=vec2(pixel.x,.44*pixel.y),y=vec2(-.44*pixel.x,pixel.y);
       vec3 light=powerAt(p)*.2+(powerAt(p-x)+powerAt(p+x)+powerAt(p-y)+powerAt(p+y))*.2;
       gl_FragColor=vec4(sqrt(light),1.);
+    }`)
+  // Match the launch film's contrast, warm highlights and blue line glow.
+  // Reuse the downsampled plate for bloom instead of another full-size pass.
+  const stock=shader(`
+    uniform float clock,tech;
+    vec3 power(float mip){
+      vec3 a=textureLod(left,p,mip).rgb;
+      return a*a;
+    }
+    void main(){
+      vec3 a=texture2D(sharp,p).rgb;
+      vec3 mid=power(.9),wide=power(3.9);
+      float neutral=step(16.78,clock)*(1.-step(33.75,clock));
+      vec3 haze=wide*mix(.124,.085,neutral)+mid*.137;
+      vec3 c=a+(a-sqrt(mid))*.067*(1.-tech);
+      c=mix((c-.39)*1.064+.378,c,tech);
+      float y=dot(c,vec3(.2126,.7152,.0722));
+      c=mix(vec3(y),c,1.081);
+      c+=vec3(.006,.011,.022)*(1.-smoothstep(.15,.55,y))*(1.-tech);
+      c+=vec3(.017,.002,-.009)*smoothstep(.45,.84,y)*(1.-neutral);
+      c+=(haze*(1.-c)*.81+max(vec3(0.),wide-vec3(.44))*.082)*(1.-tech);
+      c+=tech*(wide*.77+mid*.49)*(1.-c);
+      c*=1.-.235*smoothstep(.22,.84,length(p-.5));
+      float fadeIn=smoothstep(.0,.8,clock)*(1.-smoothstep(38.45,40.,clock));
+      gl_FragColor=vec4(mix(a,c,fadeIn),1.);
     }`)
   const focus=shader(`
     vec3 disk(sampler2D source,vec2 uv,float radius){
@@ -120,6 +146,14 @@ export function splice(renderer){
     quad.material=focus
     renderer.render(scene,camera)
   }
+  function grade(t,section){
+    save(false)
+    uniforms.left.value=first.texture
+    uniforms.clock.value=t
+    uniforms.tech.value=section?1:0
+    quad.material=stock
+    renderer.render(scene,camera)
+  }
   function blend(t){
     uniforms.fade.value=t
     quad.material=overlay
@@ -128,12 +162,12 @@ export function splice(renderer){
     try{renderer.render(scene,camera)}finally{renderer.autoClear=clear}
   }
   function warm(){
-    for(const material of [reduce,focus,shutter,overlay]){
+    for(const material of [reduce,focus,shutter,overlay,stock]){
       quad.material=material
       renderer.render(scene,camera)
     }
   }
-  return {save,mix,expose,plateCopy,blend,warm,release,dispose(){
-    release();geo.dispose();reduce.dispose();focus.dispose();shutter.dispose();overlay.dispose()
+  return {save,mix,expose,plateCopy,blend,grade,warm,release,dispose(){
+    release();geo.dispose();reduce.dispose();focus.dispose();shutter.dispose();overlay.dispose();stock.dispose()
   }}
 }

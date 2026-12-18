@@ -48,10 +48,10 @@ await test(async({page,shot,width,height,requests,errors,device})=>{
    console.log('timed',perf.length,'frames',perf.at(-1))
    await fs.writeFile(path.join(out,'frames.json'),JSON.stringify(perf))
  }else if(FILM){
-   const {sequence}=await import('./flight/itinerary.js')
+   const {sequence}=await import('./flight/launch.js')
    await page.waitForFunction(n=>flightQA.player.loaded.length===n,sequence.length)
    await debug('flightQA.player.pause(true)')
-   for(const t of [2.4,3.8,5.63,7.88,9.3,10.4,11.98,13.07,14.43,15.9,17.5,19.5,20.68,22.4,23.7,25,28.5,31.8,35.28,37.34,39.25,41.74,43.53,45.83,47.26,49.05,50.43,52.07]){
+   for(const t of [2.4,3.8,5.63,7.3,9.3,10.4,11.98,13.07,14.43,15.9,17.5,19.5,20.68,22.4,23.7,25,27.7,28.5,29.9,31.2,33.18,35.28,37.34,39.25,39.95]){
      await debug('flightQA.player.seek('+t+')')
      await show('scene-'+t,225)
    }

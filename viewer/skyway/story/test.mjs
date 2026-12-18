@@ -27,6 +27,10 @@ await test(async ({page, shot, width, height}) => {
   await visible('.languages [lang='+first+'][aria-pressed=true]')
   await page.evaluate(() => document.getAnimations().forEach(a => a.finish()))
   assert.equal(await page.locator('html').getAttribute('lang'), first)
+  const intro=await read('.opening')
+  for(const term of ['Christian Schönlein','GPT‑6.3 Astra','Persistent Mode','Blender','Three.js',
+    ...(first==='de'?['Baupläne','Bildschirm','Videofunktion']:['blueprints','my screen','native video'])])
+    assert(intro.includes(term),'Missing opening text: '+term)
   assert.equal(await page.evaluate(() => localStorage.getItem('a380.language')), null)
   await assertFit()
   assert(![...requested].some(s => s.endsWith('.mp4')), 'only load motion pictures on request')
@@ -53,7 +57,7 @@ await test(async ({page, shot, width, height}) => {
         languages:[...v.textTracks].map(t=>t.language)}
     })
     assert.deepEqual(result, {duration:45, width:film==='vertical'?1080:1920, height:film==='vertical'?1920:1080,
-      source:'/story/'+film+'.mp4',languages:[first,other]})
+      source:'/story/'+film+'-climb.mp4',languages:[first,other]})
     await media.evaluate(v => new Promise((ok,fail) => {
       let n=0
       function loaded() {
@@ -193,7 +197,7 @@ await test(async ({page, shot, width, height}) => {
   await click('.rail [value="1000"]')
   await visible('.scan-art.section .locator')
   await wait(() => document.querySelector('.xray').naturalWidth>0 && document.querySelector('.xray').src.endsWith('station.webp'))
-  assert(![...requested].includes('/story/'+(film==='vertical'?'launch':'vertical')+'.mp4'))
+  assert(![...requested].includes('/story/'+(film==='vertical'?'launch':'vertical')+'-climb.mp4'))
   assert.deepEqual(failed, [])
   console.log(WEBKIT?'WebKit':'Chromium',width,height,film,'playback, captions, scan, comparisons, language, history and fallbacks passed')
 })

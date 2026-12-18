@@ -1,7 +1,7 @@
 // Public, uninstrumented build. Observe UI state, actual canvas size and
 // requestAnimationFrame cadence including inter-shot transitions and stalls.
 import {trace} from './pacing-trace.mjs'
-import {cuts} from './flight/itinerary.js'
+import {cuts,cue} from './flight/launch.js'
 import {parseTake,first,length} from './flight/choices.js'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -99,15 +99,17 @@ await test(async({page,shot,width,height,device,errors})=>{
       if(!STOP&&!ENTER){
         const at=t=>q.find(sample=>sample[4]>=t)?.[0]
         const span=(a,b)=>Math.round(at(b)-at(a))
-        const opening=q.filter(s=>s[4]>=first&&s[4]<=first+length)
+        const from=cue(first),to=cue(first+length)
+        const opening=q.filter(s=>s[4]>=from&&s[4]<=to)
         const gaps=opening.slice(1).map((s,i)=>s[0]-opening[i][0]).sort((a,b)=>a-b)
         if(gaps.length)console.log('Opening',TAKE??'default',{
           frames:opening.length,fps:(1000*gaps.length/(opening.at(-1)[0]-opening[0][0])).toFixed(2),
           p95:gaps[Math.floor(gaps.length*.95)].toFixed(1),worst:gaps.at(-1).toFixed(1)
         })
-        assert(!data.metrics.some(r=>/^takes\/\d+\.mp4/.test(r[0])),'Live tour fetched a preview film')
-        console.log('Elapsed ms', {separation:span(5.84,9.4),fan:span(cuts.engine,cuts.pull),
-          pull:span(cuts.pull,cuts.wide),dive:span(cuts.wide,cuts.cockpit),cabin:span(cuts.firstCut,cuts.exit)})
+        assert(!data.metrics.some(r=>r[0].endsWith('.mp4')),'Live tour fetched a film')
+        console.log('Elapsed ms', {separation:span(cue(5.84),cue(9.4)),fan:span(cuts.engine,cuts.pull),
+          pull:span(cuts.pull,cuts.wide),dive:span(cuts.wide,cuts.cockpit),
+          scan:span(cuts.section,cuts.aisle),cabin:span(cuts.aisle,cuts.exit)})
       }
       console.log({label,duration:data.done-data.transition,open:data.open,fps:fps.toFixed(2),p50:stat(.5),p95:stat(.95),p99:stat(.99),max:Math.round(delta.at(-1)),long:delta.filter(x=>x>50).length,waits:data.activity,res:[...new Set(q.map(a=>a.slice(1,3).join('×')))],wall:Date.now()-started})
       await shot(label)

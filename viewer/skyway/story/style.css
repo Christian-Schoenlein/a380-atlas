@@ -56,6 +56,7 @@ svg.up{transform:rotate(-90deg)}
 .pair,.opening,.record,.inset{display:grid;grid-template-columns:1fr 1fr;gap:7.8%;align-items:start}
 .opening{padding-block:calc(var(--space)*.92) var(--space)}
 .opening p:first-child{color:var(--ink)}
+.opening .byline{font-size:clamp(15px,1.14vw,18px);margin-top:1.55em}
 .geometry{padding-block:var(--space) calc(var(--space)*.8);background:#040c17;overflow:hidden}
 .measure h2{color:#eaf6ff;font-size:clamp(52px,7.1vw,110px);letter-spacing:-.052em}
 .measure p{margin-top:10px;font-size:clamp(19px,2.1vw,33px);letter-spacing:-.036em}

@@ -32,6 +32,7 @@ const labels = new Map([
   ['View A380 Atlas on GitHub (opens in a new tab)','A380 Atlas auf GitHub ansehen (öffnet einen neuen Tab)'],
   ['View on GitHub','Auf GitHub ansehen'], ['Return home','Zur Startseite'], ['Back','Zurück'],
   ['Skip intro','Intro überspringen'], ['Skip','Überspringen'], ['Pause intro','Intro anhalten'],
+  ['Turn on sound','Ton einschalten'], ['Mute intro','Ton ausschalten'],
   ['Resume intro','Intro fortsetzen'], ['Play','Abspielen'], ['Intro position','Position im Intro'],
   ['Separate the aircraft','Flugzeug zerlegen'], ['Aircraft view','Flugzeugansicht'], ['Go inside','Einsteigen'],
   ['Reset view','Ansicht zurücksetzen'], ['Reveal the cabin','Kabine freilegen'], ['Loading','Wird geladen'],
