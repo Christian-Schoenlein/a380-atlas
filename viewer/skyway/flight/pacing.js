@@ -31,7 +31,11 @@ const schedule=shots.map(([key,mb,by])=>[key,mb,by,flexible(by)])
 export function pace(loaded,aircraftStart){
   const starts=new Map()
   const arrival=performance.getEntriesByName(new URL('./air/cruise.jet?flight=2',location.href).href).at(-1)
-  const elapsed=arrival&&arrival.responseEnd>arrival.startTime?(arrival.responseEnd-arrival.startTime)*.001:clock()-aircraftStart
+  // The aircraft can preload before the player starts, or wait in a
+  // queue before the browser starts timing its transfer. Count both.
+  const elapsed=arrival&&arrival.responseEnd>arrival.startTime
+    ?(arrival.responseEnd-Math.min(aircraftStart*1000,arrival.startTime))*.001
+    :clock()-aircraftStart
   let seconds=Math.min(3,elapsed/1.94)
   let velocity=0
   const overhead=new Map()

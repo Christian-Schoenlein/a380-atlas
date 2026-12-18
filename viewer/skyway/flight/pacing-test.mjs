@@ -8,7 +8,25 @@ const releaseMarks=[cue(6.8),cue(8.35)]
 
 let wall=0
 globalThis.location={href:'https://a380.test/'}
-globalThis.performance={now:()=>wall*1000,getEntriesByName:()=>[]}
+let entries=[]
+globalThis.performance={now:()=>wall*1000,getEntriesByName:()=>entries}
+// Whether the aircraft preloaded before the player or spent time queued
+// after it started, the opening tempo should reflect the full wait.
+function openingRate(playerStart,requestStart){
+  wall=3.51
+  entries=[{startTime:requestStart*1000,responseEnd:3380}]
+  const p=pace(new Set(),playerStart)
+  p.begin('bank')
+  wall+=1.57
+  p.reset(true)
+  return p.softLimit(0,1/60)
+}
+const opening=openingRate(0,0)
+assert(opening<.3)
+assert.equal(openingRate(2,0),opening,'Lost preload time')
+assert.equal(openingRate(0,3.18),opening,'Lost queued time')
+entries=[]
+
 // Some decoders briefly hold their clock on each playbackRate change.
 // Repeated changes can turn those holds into seeks through the music.
 function slowDecoder(hz){
