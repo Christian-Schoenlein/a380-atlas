@@ -2,11 +2,38 @@
 // Preserve all original bindings and put the rare commands in a single sheet.
 import {localizeInspector, inspectorText, indexInspector} from './skyway/lang/inspector.js'
 import {seatScreens} from './skyway/inflight/hardware.js'
+import {openCockpit} from './skyway/cockpit/index.js'
+import {de as germanDeck} from './skyway/lang/core.js'
 const send=(action,value)=>parent.postMessage({app:'A380',action,value},location.origin)
 if(parent===window)location.replace('./'+location.hash)
 let walkEntry=location.hash.startsWith('#walk')
 body.classList.toggle('walkEntry',walkEntry)
 const toolsDialog=$('palette'),choice=$('optionGrid')
+const operateTitle=germanDeck?'Triebwerke starten':'Start engines'
+const flyDeck=btn('flyDeck',()=>send('go','cockpit'),operateTitle)
+flyDeck.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true"><path d="M12 2.8v8.4M6.7 5.65a8.6 8.6 0 1 0 10.6 0"/></svg>'
+flyDeck.append(document.createTextNode(operateTitle))
+flyDeck.hidden=true
+body.append(flyDeck)
+let operating,deckPaused=false
+function closeCockpit(){
+  operating?.dispose()
+  operating=null
+  body.classList.remove('operating')
+}
+function syncCockpit(){
+  if(location.hash!=='#cockpit'||mode!=='model'||current!=='25-15'||!plane||plane.canvas.dataset.stream!=='complete')return
+  if(operating?.model===plane.model)return
+  const previous=operating?.session
+  closeCockpit()
+  body.classList.add('operating')
+  try{
+    operating=openCockpit(plane,A.items,()=>send('back'),previous,deckPaused)
+  }catch(error){
+    closeCockpit()
+    send('error',error.message)
+  }
+}
 const seatDisplay=seatScreens($('aircraft'),
   ()=>mode==='model'&&!motion&&!ruler.plane&&!plane?.clip?plane:null,
   panel=>{silence();send('display',panel)})
@@ -115,7 +142,9 @@ function toggleStrip(show){
 }
 function updateControls(){
   const title=inspectorText($('shot').dataset.full||$('shot').textContent)
-  if(!walker&&!motion&&title)send('title',{view:outside(location.hash),title})
+  const cockpit=location.hash==='#cockpit'&&mode==='model'
+  flyDeck.hidden=cockpit||mode!=='model'||!!walker||!!motion||!!focus||!['25-15','25-16'].includes(current)
+  if(!walker&&!motion&&title)send('title',{view:outside(location.hash),title:cockpit?operateTitle:title})
   const cls=$('chapter').textContent
   const count=$('ordinal').textContent
   wheel.title=[cls,title,count].filter(Boolean).join(' · ')
@@ -161,6 +190,7 @@ window.history.replaceState=(state,title,url)=>{
   send('view',outside(location.hash))
 }
 function gotoModel(path){
+  closeCockpit()
   walkEntry=path.startsWith('walk')
   body.classList.toggle('walkEntry',walkEntry)
   if(toolsDialog.open)toolsDialog.close()
@@ -179,6 +209,10 @@ window.addEventListener('message',e=>{
     try{gotoModel(value.path);send('shown',value.id)}
     catch(error){send('error',error.message)}
   }
+  if(action==='suspend'){
+    deckPaused=!!value
+    operating?.suspend(deckPaused)
+  }
   if(action==='suspend'&&value){
     if(plane?.eyeline){
       plane.eyeline.queued=null
@@ -193,9 +227,10 @@ window.addEventListener('error',e=>{
   if(body.classList.contains('waiting'))send('error',String(e.message))
 })
 if(globalThis.__FLIGHT_DEBUG__)window.shotQA=shot=>showTitle(shot.label)
-if(globalThis.__FLIGHT_DEBUG__)window.modelQA={A,shots,all,partIDs,seatDisplay,
+if(globalThis.__FLIGHT_DEBUG__)window.modelQA={A,shots,all,partIDs,seatDisplay,get cockpit(){return operating},
   get plane(){return plane},get current(){return current},get focus(){return focus},get mode(){return mode},
   get walker(){return walker},get motion(){return motion},get panel(){return layer},get photo(){return photo}}
 localizeInspector(document)
+window.addEventListener('pagehide',e=>{if(!e.persisted)closeCockpit()})
 fromURL()
 send('ready')

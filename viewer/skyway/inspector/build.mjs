@@ -19,7 +19,7 @@ function replace(js,a,b){
 // the web entry, so the two editions use identical physical shading code.
 export async function inspector(target){
   const flags={target:'es2022',platform:'browser',format:'iife',write:false,bundle:true,
-    legalComments:'none',minify:!process.env.DEBUG}
+    legalComments:'none',minify:!process.env.DEBUG,loader:{'.css':'text'}}
   let source="import {installCaptions} from './skyway/inspector/captions.js'\nimport {startGuide,endGuide,holdGuide} from './skyway/inspector/arrival.js'\n"+adaptMain(await read('main.js'))
   source=entryControls(source,replace)
   source=replace(source,'const set=(key,x)=>$(key).textContent=x',`const showTitle=installCaptions($('shot'))
@@ -41,7 +41,8 @@ function showFailure(err){`)
     `function openPlate(ref=''){send('go','plate'+(ref?'/'+ref:''))}\n`)
   source=replace(source,/async function full\(\)\{[\s\S]*?(?=function fromURL)/,`function full(){send('full')}\n`)
   source=replace(source,/  if\(a==='atlas'&&window\.a380Plate\)\{[\s\S]*?(?=  const aircraft=A.flight)/,
-    `  if(a==='part'&&partIDs.includes(+b)){
+    `  if(a==='cockpit')return go('25-15','model',null,false)
+  if(a==='part'&&partIDs.includes(+b)){
     const id=+b
     return go(A.scenes['41']?.items.includes(id)?'41-01':locationFor(id),'model',{id,context:base==='context',seated:false},false)
   }
@@ -57,6 +58,7 @@ function showFailure(err){`)
   if(state==='ready'&&mode==='model'&&holdGuide(plane,progress))return`)
   source=replace(source,'    status.hidden=true',`    status.hidden=true
     body.classList.remove('waiting','refocusing')
+    if(state==='ready')syncCockpit()
     endGuide()
     send('painted',state)`)
   source=replace(source,'    if(!detail)detail=setTimeout(()=>{if(busy)status.hidden=false},480)',`    if(!detail)detail=setTimeout(()=>{
@@ -73,7 +75,7 @@ function showFailure(err){`)
   source=replace(source,"    else reset()\n    }",`    else if(!$('film').hidden)toggleStrip(false)
       else send('back')
     }`)
-  source=replace(source,"  if(e.metaKey||e.ctrlKey||e.altKey||layer.open","  if($('palette').open||e.metaKey||e.ctrlKey||e.altKey||layer.open")
+  source=replace(source,"  if(e.metaKey||e.ctrlKey||e.altKey||layer.open","  if(operating||$('palette').open||e.metaKey||e.ctrlKey||e.altKey||layer.open")
   source=replace(source,"  if(layer.open)layer.close()\n  photo.stop();",`  if(layer.open)layer.close()
   toggleStrip(false)
   photo.stop();`)
@@ -118,7 +120,7 @@ function showFailure(err){`)
           .then(r=>r.ok?r.arrayBuffer():null).then(b=>b&&new Uint8Array(b)).catch(()=>null)
       }
       window.__a380Index=packet('catalogue')
-      if(/^#(?:sit|walk|bed|model\\/(?:01|19|24|25|27|46|47)-)/.test(location.hash))
+      if(/^#(?:cockpit|sit|walk|bed|model\\/(?:01|19|24|25|27|46|47)-)/.test(location.hash))
         window.__a380Rooms=fetch('dawn/rooms.bin').catch(()=>null)
       if(!/^#(?:pano|photo|rest|view|compare)\\//.test(location.hash))
         window.__a380Light=packet('radiance')

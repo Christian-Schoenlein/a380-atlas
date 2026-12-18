@@ -9,7 +9,7 @@ export const kinds={
   media:new Set(['gallery','films']),
   info:new Set(['about']),
   pass:new Set(['pass']),
-  inspect:new Set(['model','part','row','isolated','sit','bed','rest','view','walk','motion','pano','compare','photo','find','controls'])
+  inspect:new Set(['model','cockpit','part','row','isolated','sit','bed','rest','view','walk','motion','pano','compare','photo','find','controls'])
 }
 export function normalize(raw){
   const value=String(raw||'').replace(/^#+/,'').replace(/\/+$/,'')
@@ -17,7 +17,7 @@ export function normalize(raw){
   if(/^\d\d-\d\d$/.test(value))return 'model/'+value
   if(/^atlas(\/|$)/.test(value))return value.replace(/^atlas/,'plate')
   const [chapter]=value.split('/')
-  if(kinds.flight.has(chapter)||chapter==='about')return chapter
+  if(kinds.flight.has(chapter)||chapter==='about'||chapter==='cockpit')return chapter
   for(const set of Object.values(kinds))if(set.has(chapter))return value
   return 'home'
 }

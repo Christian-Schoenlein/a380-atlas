@@ -26,7 +26,7 @@ const flying=()=>['flight','cutaway','assembly'].includes(bookmark.view)
 const naming={home:'In flight',tour:'Introduction',cutaway:'Cutaway',flight:'In flight',
   assembly:'Assembly',scan:'Cross sections',decks:'Deck plans',seat:'Seat map',profile:'Side elevation',
   plan:'Plan view',stations:'Stations',front:'Front elevation',plate:'Annotated cutaway',gallery:'Gallery',
-  films:'Films',about:'About',pass:'Boarding pass',walk:'Cabin walk',motion:'Moving parts',pano:'360° views'}
+  films:'Films',about:'About',pass:'Boarding pass',walk:'Cabin walk',motion:'Moving parts',pano:'360° views',cockpit:'Start engines'}
 function pageTitle(view,title){
   const [chapter,id]=view.split('/')
   const seat=(chapter==='scan'||chapter==='seat')&&/^\d{1,2}[A-Z]$/.test(id||'')

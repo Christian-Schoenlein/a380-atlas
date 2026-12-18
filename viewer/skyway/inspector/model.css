@@ -242,3 +242,19 @@ body.sky:is(.waiting,.refocusing) #stage{pointer-events:none}
  :lang(de) #strip{--thumb:106px}
  :lang(de) #palette .toolHeader{gap:4px;flex-wrap:wrap}
 }
+
+/* The museum view stays available under the same bookmark as before. */
+body.sky .flyDeck{
+ position:fixed;left:50%;top:var(--high);transform:translateX(-50%);z-index:16;
+ height:44px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;
+ padding:0 19px;border-radius:24px;border:1px solid #fff9;background:var(--white);
+ color:var(--shade);box-shadow:0 3px 20px #03142b29;font:600 14px/1.1 var(--font);letter-spacing:-.025em
+}
+body.sky .flyDeck svg{width:18px;height:18px}
+body.sky .flyDeck:hover{background:#e2efff}
+body.sky:is(.waiting,.clean,.reading,.walking,.moving,.operating,.refocusing) .flyDeck,
+body.sky:has(#film:not([hidden]),dialog[open]) .flyDeck,body.sky .flyDeck[hidden],
+body.sky.operating :is(.chrome,#show,#navigation,#pin,#wash){display:none!important}
+@media (max-height:520px),(max-width:560px){
+ body.sky .flyDeck{height:40px;padding:0 14px;font-size:13px;gap:6px;top:calc(12px + var(--cap))}
+}

@@ -10,6 +10,8 @@ A380 Atlas is an editable reconstruction of Lufthansa’s Airbus A380-841 **D-AI
 
 Try [seat 71A](https://a380.christianschoenlein.de/#sit/71A), then [slice through the aircraft at the same seat](https://a380.christianschoenlein.de/#scan/71A). Both views use the same underlying geometry.
 
+[Start the engines](https://a380.christianschoenlein.de/#cockpit). Follow the illuminated switches from a dark flight deck to four running engines, then try the thrust levers in free play. This is a simplified, time-compressed simulation at the gate.
+
 [Make a virtual boarding pass](https://a380.christianschoenlein.de/#pass). Pick any of the 509 seats and share the view with a friend. The link and QR code include the name you enter, so a nickname works too.
 
 | [Flight deck](https://a380.christianschoenlein.de/#model/25-15) | [First Class · 1A](https://a380.christianschoenlein.de/#bed/1A/27-01) |
@@ -63,6 +65,7 @@ Local builds link to the original site's public notices. For a deployment, revie
 |---|---|
 | Fuselage shape and wing profiles | [Cross sections](src/section.py) and [airfoils](src/foils.py) |
 | Seat geometry and layout | [Seats](src/seats.py) |
+| Guided engine start and free play | [Interactive cockpit](viewer/skyway/cockpit/README.md) |
 | Camera moves and Zero G separation | [Tour director](viewer/skyway/flight/director.js) and [separation](viewer/skyway/flight/separation.js) |
 | Streaming and baked lighting | [Geometry streaming](viewer/skyway/stream/README.md) and [lighting transfer](viewer/skyway/transfer/README.md) |
 | Seatback cameras and music | [Camera feeds](viewer/skyway/inflight/feeds/README.md) and [sound synthesis](viewer/skyway/inflight/music/README.md) |
