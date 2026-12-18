@@ -91,7 +91,7 @@ export async function mountInspector(host,opts){
       if(!started)return reject(Error(value||'Model unavailable'))
       if(awaiting){awaiting.reject(Error(value||'Model unavailable'));awaiting=null;return}
     }
-    const handlers={tracing:'onTracing',view:'onView',title:'onTitle',go:'onNavigate',home:'onHome',menu:'onMenu',back:'onClose',clean:'onClean',full:'onFull',error:'onError'}
+    const handlers={tracing:'onTracing',painted:'onPainted',view:'onView',title:'onTitle',go:'onNavigate',home:'onHome',menu:'onMenu',back:'onClose',clean:'onClean',full:'onFull',error:'onError'}
     const fn=handlers[action]
     if(fn)opts[fn]?.(value)
   }

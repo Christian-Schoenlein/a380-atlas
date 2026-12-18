@@ -1,3 +1,5 @@
+import {readPass,seated} from './passes/link.js'
+
 // The directory is a place in browser history. The URL still describes
 // the aircraft view beneath it, so sharing never shares an open dialog.
 export const kinds={
@@ -6,6 +8,7 @@ export const kinds={
   plate:new Set(['plate']),
   media:new Set(['gallery','films']),
   info:new Set(['about']),
+  pass:new Set(['pass']),
   inspect:new Set(['model','part','row','isolated','sit','bed','rest','view','walk','motion','pano','compare','photo','find','controls'])
 }
 export function normalize(raw){
@@ -23,12 +26,16 @@ export function group(view){
   return Object.keys(kinds).find(key=>kinds[key].has(root))||'flight'
 }
 export function book({update,directory}){
-  let view=normalize(location.hash)
+  // Consume the personal fragment before creating a history entry or
+  // passing a route to the model. Ordinary sharing only sees the seat.
+  const destination=pass=>pass?(pass.invalid?'pass':seated(pass.seat)):normalize(location.hash)
+  let initial=readPass(location.hash)
+  let view=destination(initial)
   let modal=false,rendered=view
   const url=v=>location.pathname+location.search+(v==='home'?'':'#'+v)
   const write=(mode,v,depth,menu='',parent='',wall)=>history[mode+'State']({sky:1,depth,menu,parent,wall},'',url(v))
   const depth=()=>history.state?.sky===1?history.state.depth:0
-  if(history.state?.sky!==1)write('replace',view,0)
+  if(initial||history.state?.sky!==1)write('replace',view,0)
   function display(next,options){
     const old=rendered
     rendered=next
@@ -83,7 +90,9 @@ export function book({update,directory}){
     else to('home',{replace:true})
   }
   function pop(){
-    const next=normalize(location.hash)
+    const pass=readPass(location.hash)
+    const next=destination(pass)
+    if(pass)write('replace',next,depth())
     const menu=history.state?.menu
     if(modal&&!menu)directory(null)
     modal=!!menu
@@ -91,17 +100,18 @@ export function book({update,directory}){
     // Do not download the previous aircraft or tear down its renderer just
     // to paint a backdrop. Wait for a choice or for the directory to close.
     if(menu)directory(menu,history.state.shelf)
-    else if(rendered!==view)display(view,{history:true})
+    else if(rendered!==view||pass)display(view,{history:true,pass})
   }
   addEventListener('popstate',pop)
-  addEventListener('hashchange',()=>{if(normalize(location.hash)!==view)pop()})
+  addEventListener('hashchange',()=>{if(location.hash.startsWith('#board/')||normalize(location.hash)!==view)pop()})
   return {
     begin(){
       if(history.state?.menu){
         modal=true
         rendered=null
         directory(history.state.menu,history.state.shelf)
-      }else update(view,null,{initial:true})
+      }else update(view,null,{initial:true,pass:initial})
+      initial=null
     },openMenu,dismiss,to,sync,back,
     get view(){return view},get modal(){return modal},
     get link(){return new URL(url(view),location.href).href}

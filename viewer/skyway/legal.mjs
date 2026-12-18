@@ -58,6 +58,8 @@ export async function legal(target) {
       <h2>Your language and opening animation</h2>
       <p>The viewer uses your browser language by default. When you select EN or DE in the menu, your browser saves that choice under <code>a380.language</code> in local storage. The viewer reads it on subsequent visits until you change it or clear site data. A language specified in a link overrides the preference for that visit.</p>
       <p>When you choose an animation with “Use” on the <a href="takes.html?lang=en">opening takes</a> page, your browser saves its number under <code>a380.opening</code> in local storage. The viewer reads it during playback and selection. It stays on your device until you select the default “Zero G” or clear site data. The viewer stores and reads these settings solely to provide the features you request (section 25(2) no. 2 TDDDG).</p>
+      <h2>Virtual boarding passes</h2>
+      <p>Your browser creates the pass and QR code on your device. The name, seat and design are in the part of the link after <code>#</code>. Your browser doesn’t send that part to our server. Anyone with the link or QR code can read the name, so feel free to use a nickname. Your browser history, clipboard or the app you share with may keep a copy.</p>
       <h2>Contact and external links</h2>
       <p>If you contact me, I use your address and message to answer your request (Article 6(1)(f) GDPR). I delete the correspondence once I have handled your request unless a retention obligation applies. When you follow an external link, sites such as GitHub receive your connection data. Their own privacy policies apply.</p>
       <h2>Your rights</h2>
@@ -89,6 +91,8 @@ export async function legal(target) {
       <h2>Sprache und Startanimation</h2>
       <p>Die Anwendung richtet sich zunächst nach deiner Browsersprache. Wenn du im Menü EN oder DE wählst, speichert dein Browser diese Wahl unter <code>a380.language</code> im lokalen Speicher. Beim nächsten Besuch liest die Anwendung deine Wahl aus, bis du sie änderst oder die Websitedaten löschst. Eine Sprachangabe im Link hat für diesen Besuch Vorrang.</p>
       <p>Wenn du bei den <a href="takes.html?lang=de">Startanimationen</a> mit „Wählen“ eine Animation auswählst, speichert der Browser die Nummer unter <code>a380.opening</code> im lokalen Speicher. Beim Abspielen und in der Auswahl liest die Anwendung diese Einstellung aus. Sie bleibt auf deinem Gerät, bis du „Zero G“ als Standard wählst oder die Websitedaten löschst. Die Speicherung und der Zugriff dienen ausschließlich den von dir gewünschten Funktionen (§ 25 Abs. 2 Nr. 2 TDDDG).</p>
+      <h2>Virtuelle Bordkarten</h2>
+      <p>Dein Browser erstellt die Bordkarte und den QR-Code auf deinem Gerät. Name, Sitzplatz und Design stehen im Link hinter dem <code>#</code>. Diesen Teil sendet dein Browser nicht an unseren Server. Wer den Link oder den QR-Code hat, kann den Namen lesen. Du kannst auch einen Spitznamen verwenden. Eine Kopie kann im Browserverlauf, in der Zwischenablage oder in der App bleiben, über die du den Link teilst.</p>
       <h2>Kontakt und externe Links</h2>
       <p>Wenn du mir schreibst, nutze ich deine Adresse und deine Nachricht zur Beantwortung deiner Anfrage (Art. 6 Abs. 1 lit. f DSGVO). Ich lösche die Korrespondenz nach Abschluss der Bearbeitung, soweit keine Aufbewahrungspflichten entgegenstehen. Externe Seiten wie GitHub erhalten beim Öffnen eines Links deine Verbindungsdaten. Es gelten die Datenschutzhinweise des jeweiligen Anbieters.</p>
       <h2>Deine Rechte</h2>

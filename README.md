@@ -10,6 +10,8 @@ A380 Atlas is an editable reconstruction of Lufthansa’s Airbus A380-841 **D-AI
 
 Try [seat 71A](https://a380.christianschoenlein.de/#sit/71A), then [slice through the aircraft at the same seat](https://a380.christianschoenlein.de/#scan/71A). Both views use the same underlying geometry.
 
+[Make a virtual boarding pass](https://a380.christianschoenlein.de/#pass). Pick any of the 509 seats and share the view with a friend. The link and QR code include the name you enter, so a nickname works too.
+
 | [Flight deck](https://a380.christianschoenlein.de/#model/25-15) | [First Class · 1A](https://a380.christianschoenlein.de/#bed/1A/27-01) |
 |:---:|:---:|
 | [![Flight deck from the observer seat](docs/images/cockpit.jpg)](https://a380.christianschoenlein.de/#model/25-15) | [![First Class suite and window-side console](docs/images/suite.jpg)](https://a380.christianschoenlein.de/#bed/1A/27-01) |

@@ -45,6 +45,7 @@ export function mountDirectory(dlg,{navigate,exit,share,fullscreen}){
         <button type="button" lang="en" aria-label="English" title="English" aria-pressed="${lang==='en'}">EN</button>
         <button type="button" lang="de" aria-label="Deutsch" title="Deutsch" aria-pressed="${lang==='de'}">DE</button>
       </div>
+      <button id="createPass" class="glass pill" title="Boarding pass" aria-label="Boarding pass">${icon('ticket')}<span>Boarding pass</span></button>
     </div>
     <div class="right controls">`+button('share','share','Share view')+button('full','full','Full screen')+
     button('find','search','Search')+button('cancel','close','Close')+`</div>
@@ -161,6 +162,7 @@ export function mountDirectory(dlg,{navigate,exit,share,fullscreen}){
   }
   function restore(shelf){
     if(!shelf)return
+    if(shelf.fromPass)get('createPass').focus({preventScroll:true})
     const list=quick?matches:cards
     const result=Array.from(list.querySelectorAll('a')).find(a=>a.dataset.view===shelf.selected)
     if(result)result.focus({preventScroll:true})
@@ -178,6 +180,7 @@ export function mountDirectory(dlg,{navigate,exit,share,fullscreen}){
     tabs.hidden=cards.hidden=state
     lookup.hidden=matches.hidden=!state
     get('share').hidden=state
+    get('createPass').hidden=state
     get('full').hidden=state||!document.fullscreenEnabled
     setIcon(find,state?'back':'search',state?'Browse':'Search')
     if(state){
@@ -200,6 +203,7 @@ export function mountDirectory(dlg,{navigate,exit,share,fullscreen}){
   }
   const home=get('tohome')
   home.onclick=()=>navigate('home')
+  get('createPass').onclick=()=>navigate('pass',{...shelf(),fromPass:true})
   get('cancel').onclick=exit
   get('share').onclick=share
   get('full').onclick=async()=>{

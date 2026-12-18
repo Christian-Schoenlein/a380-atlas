@@ -4,6 +4,18 @@
 
 Run the commands below from the repository root. The web edition ships as static files. It uses the geometry and lighting from the Light edition, a separate resolution budget for the airborne sequence and a progressive loader for the detailed inspector. Previous editions remain separate.
 
+## Virtual boarding passes
+
+[The seat picker](passes/picker.js) uses the occupied columns compiled from `Atlas/stream/catalogue.bin` by [roster.mjs](passes/roster.mjs). Opening the editor alone does not load the 3D catalogue. [The link codec](passes/link.js) carries the seat, a UTF-8 name encoded as base64url and the design in the URL fragment. Treat it as readable by anyone who receives it. The viewer replaces it with a normal seated view before opening the model. The QR encoder runs locally.
+
+Run these checks against a built copy. The browser tests intercept the share sheet and clipboard.
+
+```bash
+FOLDER=build/flight7 node viewer/skyway/passes/links-test.mjs
+FOLDER=build/flight7 node viewer/skyway/passes/test.mjs
+FOLDER=build/flight7 WEBKIT=1 MOBILE=1 LANGUAGE=de node viewer/skyway/passes/test.mjs
+```
+
 ## Film and article
 
 The [public installer](../../README.md#run-the-web-viewer) restores the media under `build/flight7/story/`. The [article](story/index.html) and its [viewer integration](story/trailer.js) share the same two film files and WebVTT tracks. The article imports Three.js and the section packet only near the interactive figure. To regenerate that packet from the 267 installed sections with NumPy, run `python3 scripts/skyway/story.py`.

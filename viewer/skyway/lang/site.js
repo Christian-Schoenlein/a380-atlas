@@ -1,6 +1,7 @@
 import {de, lang, localize, setCatalogue, t} from './core.js'
 
 const labels = new Map([
+  ['Boarding pass','Bordkarte'],
   ['Launch trailer','Trailer'], ['Behind the build','So entstand der A380'],
   ['Explore','Entdecken'], ['Inside','Kabine'], ['Engineering','Technik'], ['Library','Mediathek'],
   ['Home','Startseite'], ['Share view','Ansicht teilen'], ['Full screen','Vollbild'],

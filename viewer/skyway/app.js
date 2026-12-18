@@ -5,6 +5,8 @@ import {icon,setIcon} from './symbols.js'
 import {mountDirectory} from './directory.js'
 import {selectedArea} from './destinations.js'
 import {play,duration} from './flight/player.js'
+import {boarding} from './passes/boarding.js'
+import {seated} from './passes/link.js'
 
 const $=id=>document.getElementById(id)
 const opening=$('hero'),landing=$('landing'),intro=$('transport'),desk=$('desk')
@@ -24,7 +26,7 @@ const flying=()=>['flight','cutaway','assembly'].includes(bookmark.view)
 const naming={home:'In flight',tour:'Introduction',cutaway:'Cutaway',flight:'In flight',
   assembly:'Assembly',scan:'Cross sections',decks:'Deck plans',seat:'Seat map',profile:'Side elevation',
   plan:'Plan view',stations:'Stations',front:'Front elevation',plate:'Annotated cutaway',gallery:'Gallery',
-  films:'Films',about:'About',walk:'Cabin walk',motion:'Moving parts',pano:'360° views'}
+  films:'Films',about:'About',pass:'Boarding pass',walk:'Cabin walk',motion:'Moving parts',pano:'360° views'}
 function pageTitle(view,title){
   const [chapter,id]=view.split('/')
   const seat=(chapter==='scan'||chapter==='seat')&&/^\d{1,2}[A-Z]$/.test(id||'')
@@ -33,9 +35,16 @@ function pageTitle(view,title){
   if(document.title!==next)document.title=next
 }
 mountLanguage()
-const menu=mountDirectory(dlg,{navigate:(v,shelf)=>bookmark.to(v,{replay:v==='tour',shelf}),exit:()=>bookmark.dismiss(),share,fullscreen})
+const passes=boarding($('ticket'),v=>bookmark.to(v))
+const menu=mountDirectory(dlg,{navigate(v,shelf){
+  if(v==='pass'){
+    if(group(bookmark.view)==='pass')return bookmark.dismiss()
+    if(!$('ticket').hidden)v+='/'+$('ticket').dataset.seat
+  }
+  bookmark.to(v,{replay:v==='tour',shelf})
+},exit:()=>bookmark.dismiss(),share,fullscreen})
 const bookmark=book({update:route,directory(section,shelf){
-  if(section)stopCycle()
+  if(section){stopCycle();passes.dismiss()}
   menu(section,bookmark.view,shelf)
   player?.freeze(!!section||!flight())
   active?.suspend?.(!!section)
@@ -76,6 +85,7 @@ function loaded(){
 let reload=false
 function failure(err){
   if(err?.name==='AbortError')return
+  passes.dismiss()
   const gl=/webgl|context|gpu/i.test(err?.message||err)
   // Browser module failures can remain cached until the next document.
   reload=/module script|dynamically imported|module load|importing a module/i.test(err?.message||err)
@@ -247,6 +257,7 @@ function disposePanel(){
 let tracing=false
 function routesFor(type){
   return {
+    onPainted:state=>passes.painted(state),
     onTracing(){
       if(type!==unit)return
       tracing=true
@@ -262,6 +273,7 @@ function routesFor(type){
       if(!value||value===bookmark.view)return
       if(group(value)===type){
         bookmark.sync(value,wall)
+        passes.sync(value)
         document.body.dataset.view=value
         pageTitle(value)
       }else bookmark.to(value)
@@ -275,13 +287,14 @@ function routesFor(type){
     onHome:()=>bookmark.to('home'),
     onFull:fullscreen,
     onNavigate:v=>bookmark.to(v),
-    onClean:clean=>{if(unit===type)nav.hidden=clean}
+    onClean:clean=>{if(unit===type){nav.hidden=clean;if(clean)passes.dismiss()}}
   }
 }
 async function showPanel(type,view,token){
   const part=type==='plate'?view.split('/').slice(1).join('/'):view
   if(unit===type&&active){
-    await active.setView(part)
+    if(type==='pass')active.setView(part,passes.draft)
+    else await active.setView(part)
     return
   }
   disposePanel()
@@ -292,6 +305,10 @@ async function showPanel(type,view,token){
   panelLife=new AbortController()
   const {signal}=panelLife
   const opts={signal,view:part}
+  if(type==='pass'){
+    opts.draft=passes.draft
+    opts.onBoard=pass=>bookmark.to(seated(pass.seat),{pass})
+  }
   if(type==='media')opts.wallState=history.state?.wall
   for(const [key,handle] of Object.entries(routesFor(type))){
     opts[key]=(...args)=>{if(!signal.aborted)return handle(...args)}
@@ -301,10 +318,11 @@ async function showPanel(type,view,token){
     drawing:()=>import('./sections/index.js').then(m=>m.mountSections),
     plate:()=>import('./plate/index.js').then(m=>m.mountPlate),
     info:()=>import('./about.js').then(m=>m.mountAbout),
+    pass:()=>import('./passes/index.js').then(m=>m.mountPass),
     inspect:()=>import('./inspector.js').then(m=>m.mountInspector)
-  })[type](),de && loadCatalogue()])
+  })[type](),de && type!=='pass' && loadCatalogue()])
   if(token!==epoch)return
-  const instance=await create(root,{...opts,base:base(({media:'cinema',drawing:'sections',plate:'plate',inspect:'Atlas/stream',info:'.'})[type])})
+  const instance=await create(root,{...opts,base:base(({media:'cinema',drawing:'sections',plate:'plate',inspect:'Atlas/stream',info:'.',pass:'.'})[type])})
   if(token!==epoch){instance.dispose();return}
   active=instance
   if(bookmark.modal)active.suspend?.(true)
@@ -321,6 +339,7 @@ async function route(view,previous,options={}){
   stopCycle()
   if(options.retry){disposePanel();disposeFlight()}
   setMode(view)
+  passes.enter(view,options.pass)
   if(dlg.open&&!bookmark.modal)dlg.close()
   const wait=setTimeout(()=>{if(token===epoch&&!tracing&&document.body.hasAttribute('aria-busy'))buffer(true)},200)
   try{
@@ -387,7 +406,7 @@ addEventListener('keydown',e=>{
   if(source.closest?.('input,textarea,select,[contenteditable=true],dialog'))return
   if(e.key==='Escape'){
     if(unit==='drawing'&&!mount.firstElementChild?.shadowRoot?.querySelector('dialog[open]'))bookmark.back()
-    else if(unit==='info')bookmark.back()
+    else if(unit==='info'||unit==='pass')bookmark.back()
     else if(!flight())return
     else if(!$('pick').hidden)select(null)
     else if(bookmark.view==='tour')finish()

@@ -17,6 +17,7 @@ export const highlights=[
 export const cabin=[
   ['Cabin walk','walk','01-42','walk tour'],
   ['Seat map','decks','decks','seating plan'],
+  ['Boarding pass','pass','25-09','flight ticket passenger name invitation share boarding pass Bordkarte Flugticket einladen teilen'],
   ['Flight deck','model/25-15','25-15','cockpit pilot captain'],
   ['360° views','pano/01-16','01-16','panoramas'],
   ['First Class','model/24-17','24-17','luxury seat'],

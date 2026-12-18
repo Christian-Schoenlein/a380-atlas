@@ -33,6 +33,10 @@ At a walkable cabin viewpoint, look around and press **W** to move forward. On a
 
 While walking, double-click a seat cushion to sit down. You can also choose a seat on the **Seat map** and select **Sit here**.
 
+Choose **Inside → Boarding pass** or tap the ticket icon at your seat. Enter a name, choose **Sunset** or **Blueprint** and tap the seat number to browse both decks. You can also type a seat number directly. Use **View seat** to preview the arrival. Share or copy the link, or tap the QR code to enlarge it.
+
+The pass appears briefly while the seat loads. Tap the ticket icon to see it again. Anyone with the link or QR code can read the name. The viewer removes it from the address on arrival, so copying the address bar afterwards shares only the seat.
+
 Tap the glass of a seat monitor, even a dark one, to use the entertainment system. **Back to seat** pauses playback and leaves your last page on that screen. Two neighbouring monitors can show different pages. Reopening a list restores its language, filters and scroll position within the same model session. Reloading the model resets the screens. **Off** darkens the monitor. From a seat or a bed, **Tools → Seat screen** also works when the monitor is out of sight. The map and three aircraft cameras simulate a flight from Boston to Munich. The menu is an independent recreation based on photographs.
 
 | Append to the address | Destination |
@@ -45,6 +49,8 @@ Tap the glass of a seat monitor, even a dark one, to use the entertainment syste
 | `#model/01-25` | Step into the First Class washroom |
 | `#model/01-35` | Start at the rear staircase |
 | `#sit/71A` | Sit by a main-deck window |
+| `#pass` | Create a boarding pass |
+| `#pass/1A/blueprint` | Start a Blueprint pass for First Class seat 1A |
 | `#bed/1A/27-01` | Try the dark monitor in a First Class bed |
 | `#row/83G` | Inspect an Economy row under cabin lighting |
 | `#scan/24.064/65F` | See the whole seat outlined in section 81 |

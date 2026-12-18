@@ -190,6 +190,15 @@ body:not([data-boot]) #gate{opacity:0;visibility:hidden;transition:opacity .47s 
 .dir-head{flex:none;padding:var(--top) 0 0;margin:0 auto 0;width:100%;display:flex;align-items:center;justify-content:center}
 #directory .controls{animation:none}
 #directory .glass{background:#ffffff0b}
+#directory #createPass{color:#e7f3ff;background:#a2d4ff14}
+#ticket[data-issued]{color:#102438;background:#f7faff}
+@media(max-width:1100px){
+  #directory #createPass{padding:0;width:44px}
+  #createPass span{display:none}
+}
+@media(max-width:356px){
+  #controls .right:has(#ticket:not([hidden])){right:10px;gap:4px}
+}
 #tabs{display:flex;align-items:center;gap:2px;max-width:100%;height:44px}
 #tabs button{height:44px;padding:0 18px;font-size:15px;letter-spacing:-.02em;color:#d0daea}
 #tabs button[aria-pressed=true]{color:#09192b;background:var(--ink)}
@@ -316,9 +325,18 @@ body:not([data-view="home"]):has(#notice[hidden])>.legal{opacity:0;visibility:hi
 }
 @media(max-width:356px){
   #directory{--side:10px}
-  #directory .round{width:38px;height:40px}
+  #directory .round,#directory #createPass{width:38px;height:40px}
   .language button{width:32px}
   :lang(de) #tabs button{padding-inline:6px}
+}
+/* Safari on iPhone omits Full screen. Keep larger controls there. */
+@media(max-width:435px){
+  #directory:has(#full:not([hidden])){--side:clamp(10px,calc(10vw - 24px),18px)}
+  #directory:has(#full:not([hidden])) .controls{gap:clamp(3px,calc(3vw - 7px),5px)}
+  #directory:has(#full:not([hidden])) :is(.round,#createPass){
+    width:clamp(35px,10.5vw,44px);height:clamp(38px,11vw,44px)
+  }
+  #directory:has(#full:not([hidden])) .language button{width:clamp(29px,8.5vw,37px)}
 }
 @media(max-height:500px) and (min-width:700px){
   #tabs{margin-right:52px}
@@ -327,7 +345,7 @@ body:not([data-view="home"]):has(#notice[hidden])>.legal{opacity:0;visibility:hi
 }
 @media(max-height:500px) and (min-width:700px) and (max-width:900px){
   #directory .controls{gap:4px}
-  #directory .round{width:38px;height:40px}
+  #directory .round,#directory #createPass{width:38px;height:40px}
   .language button{width:32px}
   #directory{--side:max(12px,env(safe-area-inset-left),env(safe-area-inset-right))}
 }

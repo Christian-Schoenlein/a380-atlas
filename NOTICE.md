@@ -21,4 +21,4 @@ Airbus, Lufthansa, Star Alliance and Rolls-Royce names and marks identify the su
 
 ## Software dependencies
 
-The web viewer uses Three.js, meshoptimizer and fflate. The GitHub mark comes from [Primer Octicons](docs/Octicons.txt). The web build includes its license and the [library notices](docs/Third-party-notices.txt). Other dependencies retain their respective licenses.
+The web viewer uses Three.js, meshoptimizer and fflate. The virtual boarding passes use uqr to create QR codes locally. The GitHub mark comes from [Primer Octicons](docs/Octicons.txt). The web build includes its license and the [library notices](docs/Third-party-notices.txt). Other dependencies retain their respective licenses.
