@@ -120,7 +120,7 @@ async function glass(base,signal){
   return {texture,rows}
 }
 
-function tagPanes(finish,position,rows){
+function tagPanes(finish,position,rows,panes){
   let i=0
   for(let k=0;k<finish.length;k++){
     if(finish[k]!==12)continue
@@ -128,6 +128,13 @@ function tagPanes(finish,position,rows){
     for(let n=0;n<202;n++){
       if((i>=101)===right&&Math.abs(rows[8*i]-x)<.17&&Math.abs(rows[8*i+1]-z)<.20){
         finish[k]=1024+i
+        const centers=panes.positions,offset=i*3
+        const y=position[3*k+1]
+        if(Math.abs(y)>Math.abs(centers[offset+1])){
+          centers[offset]=rows[8*i]
+          centers[offset+1]=y
+          centers[offset+2]=rows[8*i+1]
+        }
         break
       }
       i=(i+1)%202
@@ -239,6 +246,8 @@ export async function airframe(base,signal){
     washMap:{value:wash?.texture||hdr},washStrength:{value:wash?1:0},
     ...probes, seams:{value:plating?.texture||hdr}, paneLight:{value:glazing?.texture||hdr}, labels:{value:ink},finishData:{value:coat}, hdr:{value:hdr}, film:{value:film},
     sunDirection:{value:sun}, sunlight:{value:sunlight},
+    climate:{value:new T.Vector4(0,0,0,0)},strike:{value:new V(1,0,0)},
+    skyGain:{value:new V(1,1,1)},groundGain:{value:new V(1,1,1)},
     sh:{value:new Float32Array(meta.sh.flat())},
     sunView:{value:new M()},shade:{value:null},
     shadows:{value:0},edge:{value:75},opened:{value:0},
@@ -246,6 +255,7 @@ export async function airframe(base,signal){
     detail:{value:1},windscreen:{value:0},observer:{value:0},atmosphere:{value:hdr}
   }
   const groups={},rotating=[],materials=new Map(),root=new T.Group()
+  const panes={positions:new Float32Array(202*3),version:0}
   const meshList=[]
   function material(group,glass=false) {
     const half=/^(skin|keel)[RL]$/.test(group)?group.endsWith('R')?1:-1:0
@@ -268,7 +278,10 @@ export async function airframe(base,signal){
   function include(data){
     const mounted=[]
     for(const {group,spin,clear,index,position,oct,finish,light,bounds} of data.geometry){
-      if(glazing&&(group==='skinR'||group==='skinL'))tagPanes(finish,position,glazing.rows)
+      if(glazing&&(group==='skinR'||group==='skinL')){
+        tagPanes(finish,position,glazing.rows,panes)
+        panes.version++
+      }
       const shape=new T.BufferGeometry()
       shape.setIndex(new T.BufferAttribute(index,1))
       shape.setAttribute('position',new T.BufferAttribute(position,3))
@@ -303,6 +316,17 @@ export async function airframe(base,signal){
   }
   include(aircraft)
   let buffer=null
+  const shadowSun=new V(),cam=new T.OrthographicCamera(-43,43,20,-20,1,242)
+  const focus=new V(36,0,10),depth=shadowMaterial(),casters=new T.Scene()
+  casters.overrideMaterial=depth
+  let lastCast=0
+  function relight(renderer,dim,settled){
+    if(!buffer)return
+    const now=performance.now(),delta=sun.distanceToSquared(shadowSun)
+    if(delta<1e-10)return
+    if(!settled&&(delta<.00023||now-lastCast<66))return
+    shadows(renderer,dim)
+  }
   function shadows(renderer,dim=3072){
     const w=Math.min(dim,renderer.capabilities.maxTextureSize)
     const target=buffer||new T.WebGLRenderTarget(w,w,{
@@ -311,24 +335,41 @@ export async function airframe(base,signal){
       format:T.RedFormat,type:T.UnsignedByteType,
       depthTexture:new T.DepthTexture(w,w,T.UnsignedIntType),
       minFilter:T.NearestFilter,magFilter:T.NearestFilter})
-    const cam=new T.OrthographicCamera(-43,43,20,-20,1,242)
-    const focus=new V(36,0,10)
+    // At midday the foreshortened planform fills the vertical axis of
+    // the depth map. At low sun keep the original close framing.
+    cam.top=Math.max(20,15+33*Math.abs(sun.z))
+    cam.bottom=-cam.top
+    cam.updateProjectionMatrix()
     cam.position.copy(focus).addScaledVector(sun,114)
     cam.up.copy(Z)
     cam.lookAt(focus)
     cam.updateMatrixWorld()
     surface.sunView.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
     const original=renderer.getRenderTarget()
-    const parent=root.parent,scene=new T.Scene()
-    scene.add(root)
-    const depth=scene.overrideMaterial=shadowMaterial()
+    const parent=root.parent
+    casters.add(root)
+    // Shadow lookup uses assembled vertex coordinates. A time change or
+    // a streaming update during an exploded view must use that same pose.
+    for(const obj of root.children){
+      obj.matrixAutoUpdate=false
+      obj.matrix.identity()
+      obj.matrixWorldNeedsUpdate=true
+      obj.userData.drawn=obj.visible
+      obj.visible=true
+    }
     renderer.setRenderTarget(target)
-    renderer.clear()
-    renderer.render(scene,cam)
-    renderer.setRenderTarget(original)
-    depth.dispose()
-    scene.remove(root)
-    parent?.add(root)
+    try{renderer.render(casters,cam)}
+    finally{
+      renderer.setRenderTarget(original)
+      casters.remove(root)
+      parent?.add(root)
+      for(const obj of root.children){
+        obj.matrixAutoUpdate=true
+        obj.visible=obj.userData.drawn
+      }
+    }
+    lastCast=performance.now()
+    shadowSun.copy(sun)
     surface.shade.value=target.depthTexture
     surface.shadows.value=1
     buffer=target
@@ -357,6 +398,7 @@ export async function airframe(base,signal){
     film.dispose();coat.dispose();hdr.dispose();ink.dispose();glazing?.texture.dispose();plating?.texture.dispose();wash?.texture.dispose()
     for(const entry of Object.values(probes))entry.value?.dispose?.()
     buffer?.dispose()
+    depth.dispose()
   }
-  return {meta,root,groups,include,shadows,update,dispose,surface}
+  return {meta,root,groups,include,shadows,relight,update,dispose,surface,panes}
 }

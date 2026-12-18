@@ -1,5 +1,5 @@
 import {MathUtils} from 'three'
-import {overview} from './framing.js'
+import {overview,besideSky} from './framing.js'
 import {defaultTake,opening} from './choices.js'
 import {makeStage} from './stage.js'
 import {interpolate,flying} from './director.js'
@@ -29,7 +29,7 @@ function blend(a,b,t){
     dusk:mix(a.dusk||0,b.dusk||0,t)}
 }
 
-export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,onPause,onZoom,onSelect,onResident,audio,onSound,qa=false}){
+export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,onPause,onZoom,onSelect,onResident,audio,onSound,onSky,qa=false}){
   let visible=true,wanted=true,paused=still(),moving=false,buffering=false,loadError=false
   let epoch=0,act='home',level=1,time=0,playhead=0,last=0,frame=0,dirty=true,swipe=false
   let start=null,phase=0,span=1,selected=null,waitTime=0,lostTimer=0
@@ -39,7 +39,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
   let aimX=0,aimY=0,x=0,y=0
   const pending={},loaded=new Set(),began=performance.now()*.001
   let arrived=false,waitingAt=null,score
-  const stage=await makeStage(canvas,{signal,qa,
+  const stage=await makeStage(canvas,{signal,qa,redraw:wake,onSky,
     onStep(k){
       loaded.add(k)
       if(act==='tour'&&loaded.size===sequence.length&&canSpend())onResident?.()
@@ -52,7 +52,8 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
   const pacing=pace(loaded,began)
   score=soundtrack(audio,signal,onSound,pacing)
   let take=defaultTake
-  const dock=document.getElementById('dock')
+  const dock=document.getElementById('dock'),panel=document.getElementById('skyPanel')
+  let fit={zoom:1,sx:0,sy:0,roll:0},adjusting=false
   let framing,resizePending=true
   const ro=new ResizeObserver(()=>{
     resizePending=true
@@ -60,6 +61,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
   })
   ro.observe(canvas)
   if(dock)ro.observe(dock)
+  if(panel)ro.observe(panel)
   function stop(){
     score.stop()
     momentum=null
@@ -133,7 +135,8 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     onSelect(null)
     onZoom(false)
   }
-  function model(kind){
+  function model(kind,dt){
+    adjusting=false
     if(kind==='tour'||kind==='home'){
       const shot=kind==='home'?stage.direct(0,time,x,y):launch(stage,playhead,time,x,y,epoch)
       if(shot.release!==undefined)shot.take=take
@@ -141,9 +144,25 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     }
     if(framing?.kind!==kind){
       const aspect=stage.camera.aspect
-      framing={kind,view:arrived&&kind==='flight'?flyout(aspect):overview(kind,aspect,canvas.clientHeight,dock?.offsetTop)}
+      const view=arrived&&kind==='flight'?flyout(aspect):overview(kind,aspect,canvas.clientHeight,dock?.offsetTop)
+      const end=besideSky(view,kind,panel,dock,canvas.clientWidth,canvas.clientHeight)
+      framing={kind,view,from:fit,end,age:start||still()||!readySent?1:0}
     }
-    const view=framing.view
+    let view=framing.view
+    // Keep both low-sun approaches above the wing, preserving a visitor's
+    // own orbit and zoom. At high sun return to the original lens.
+    if(kind==='flight'&&stage.clock.height){
+      const shift=stage.clock.height*(1-step(Math.abs(orbit.alt)+Math.abs(orbit.yaw)+Math.abs(orbit.zoom-1),0,.72))
+      view={...view,alt:mix(view.alt,.098,shift)}
+    }
+    const {from,end}=framing
+    if(framing.age<1&&from!==end){
+      const t=step(framing.age+=dt/.36,0,1)
+      adjusting=t<1
+      fit={zoom:mix(from.zoom,end.zoom,t),sx:mix(from.sx,end.sx,t),sy:mix(from.sy,end.sy,t),roll:mix(from.roll,end.roll,t)}
+    }else fit=end
+    if(fit.zoom!==1||fit.sx||fit.sy||fit.roll)view={...view,width:view.width/fit.zoom,bank:view.bank+fit.roll,
+      sx:(view.sx||0)*fit.zoom+fit.sx,sy:(view.sy||0)*fit.zoom+fit.sy}
     const s=Math.sin(view.yaw+orbit.yaw)
     if(side*s<-.25)side*=-1
     const cut=kind==='cutaway'?75-77*level:76
@@ -176,8 +195,11 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     if(act===next&&act!=='home'&&!replay&&readySent&&act!=='tour'&&!loadError)return
     const transition=animate&&!still()&&selected?.view&&next!=='tour'&&from!=='tour'
     // Let the last chord ring out only on the uninterrupted handoff.
-    arrived=next==='flight'&&from==='tour'&&playhead===duration
-    if(!arrived)score.stop()
+    const landing=next==='flight'&&from==='tour'&&playhead===duration
+    // Keep an active sky on the same side of the aircraft when the visitor
+    // returns from Cutaway or Assembly to the closing angle of the tour.
+    arrived=landing||!!(arrived&&userMode()&&stage.clock.custom&&next!=='home'&&next!=='tour')
+    if(!landing)score.stop()
     act=next
     framing=null
     loadError=false
@@ -185,6 +207,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     start=transition?selected:null
     phase=0
     span=from==='home'||next==='home'?1.25:next==='assembly'||from==='assembly'?1.73:1.04
+    if(next==='home')stage.clock.leave(start?span:0)
     level=progress
     waitingAt=null
     playhead=next==='tour'?at:0
@@ -289,7 +312,9 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     if(advance)time+=dt
     const rate=act==='tour'&&advance?pacing.softLimit(playhead,dt):1
     const t=waitingAt??(act==='tour'&&advance?score.advance(playhead,dt,rate):playhead)
-    const blocked=!playable(t)
+    // Let a shared sky arrive with the aircraft on a normal connection.
+    // A slow optional texture should never block access to the model.
+    const blocked=!playable(t)||userMode()&&!readySent&&stage.clock.waiting&&waitTime<4
     // Hold the first missing frame. Repeated play/pause requests for a
     // cold packet would otherwise make a short audible loop.
     if(blocked&&waitingAt===null){waitingAt=t;score.stop()}
@@ -312,7 +337,8 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
       x=mix(x,aimX,k)
       y=mix(y,aimY,k)
     }
-    let next=blocked?selected||stage.direct(0,time):model(act)
+    stage.clock.advance(dt,advance&&!blocked,userMode()||!!start&&act==='home',act==='flight'?arrived:null)
+    let next=blocked?selected||stage.direct(0,time):model(act,dt)
     if(start&&!blocked){
       phase=clamp(phase+dt/span,0,1)
       next=blend(start,next,ease(phase,0,1))
@@ -343,7 +369,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
       prevEnd=age
       dirty=false
     }
-    if((!paused||start||blocked||moving||momentum||resizePending)&&!loadError)wake()
+    if((!paused||start||blocked||moving||momentum||adjusting||resizePending||stage.clock.moving)&&!loadError)wake()
     else last=0
   }
   if(canSpend())tick().then(tick).then(()=>ensure('cutaway',false))

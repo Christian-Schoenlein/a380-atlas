@@ -105,6 +105,30 @@
       </div>
       <div class="right controls">
         <button class="glass round" id="reset" title="Reset view" aria-label="Reset view" hidden>{{reset}}</button>
+        <button class="glass pill" id="sky" aria-label="Sky" aria-expanded="false" aria-controls="skyPanel" hidden>{{sun}}<span>Sky</span></button>
+        <section class="glass" id="skyPanel" aria-label="Sky" hidden>
+          <div class="skyClock">
+            <span id="skyTime" aria-hidden="true">17:15</span>
+            <button id="skyNow" title="Use local time" aria-label="Use local time" aria-pressed="false">Now</button>
+            <span id="skyLoading" class="spinner" role="status" aria-label="Loading sky" hidden></span>
+            <button id="skyReset" title="Original sky" aria-label="Original sky" hidden>{{reset}}</button>
+            <button id="skyPlay" title="Play a day" aria-label="Play a day">{{play}}</button>
+          </div>
+          <input type="range" id="skySlider" min="0" max="1439" step="1" value="1035" aria-label="Time of day" aria-valuetext="17:15">
+          <div id="skies">
+            <button data-sky="sunrise">{{sunrise}}Sunrise</button>
+            <button data-sky="day">{{sun}}Day</button>
+            <button data-sky="sunset">{{sunset}}Sunset</button>
+            <button data-sky="night">{{moon}}Night</button>
+          </div>
+          <div class="skyDivider"></div>
+          <div class="stormControls">
+            <label id="stormLabel" for="storm">{{storm}}Thunderstorm</label>
+            <button id="stormSound" title="Turn on storm sound" aria-label="Turn on storm sound" aria-pressed="false" hidden>{{muted}}</button>
+            <button id="storm" role="switch" aria-labelledby="stormLabel" aria-checked="false"><span></span></button>
+          </div>
+          <button id="skyRetry" hidden>Sky unavailable. Retry</button>
+        </section>
         <button class="glass round" id="wind" title="Pause flight" aria-label="Pause flight" hidden>{{pause}}</button>
         <button class="glass round" id="ticket" title="Boarding pass" aria-label="Boarding pass" hidden>{{ticket}}</button>
         <button class="glass round" id="menu" title="Menu" aria-label="Menu" aria-haspopup="dialog">{{menu}}</button>

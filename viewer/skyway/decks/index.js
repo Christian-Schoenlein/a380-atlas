@@ -30,6 +30,8 @@ void main(){
 const fragmentShader = /* glsl */ `
 uniform sampler2D paint, transport;
 uniform float edge, side, opening, apart, rule, cabin;
+uniform vec4 climate;
+uniform vec3 skyGain, sunDirection, sunlight;
 varying vec3 vNormal, vPosition, vEye;
 varying vec2 vUV;
 varying vec4 vFinish;
@@ -68,6 +70,7 @@ void main(){
     vec3 r=reflect(-v,n);
     float nv=clamp(dot(n,v),0.,1.);
     vec3 sun=normalize(vec3(-.6,-.62,.68));
+    if(climate.x>0.)sun=normalize(mix(sun,sunDirection,climate.x));
     float ns=max(0.,dot(n,sun));
     float hemi=n.z*.5+.5;
     vec3 sky=mix(vec3(.32,.33,.41),vec3(.62,.85,1.21),hemi);
@@ -76,6 +79,14 @@ void main(){
     float band=1./(1.+sq((r.z-.52)/(.078+.25*rough)));
     float gleam=pow(max(0.,dot(r,sun)),mix(105.,5.,rough));
     env+=vec3(1.,.939,.825)*(band*(3.3-2.5*rough)+gleam*4.);
+    // Keep the installed aisle lamps and luminous screens separate from
+    // the exterior illumination entering through the window apertures.
+    vec3 gain=vec3(1.);
+    if(climate.x>0.) {
+        gain=mix(gain,skyGain*.71+sunlight*.078+vec3(.39,.46,.82)*climate.w,climate.x);
+        fill*=gain;
+        env*=gain;
+    }
     vec3 emission=vec3(0.);
     if(cabin>0.) {
         vec3 probe=irradiance(p+n*.115);
@@ -87,7 +98,7 @@ void main(){
         float window=.32+.68*max(0.,side*n.y);
         float top=.4+.6*max(0.,n.z);
         vec3 amber=vec3(1.,.61,.267);
-        vec3 daylight=vec3(.56,.77,1.16);
+        vec3 daylight=vec3(.56,.77,1.16)*gain;
         vec3 indoor=vec3(.123,.14,.174)
              +daylight*(.026+window*skyVis*.83+rim*.22)
              +amber*(.06+lamp*top*2.7+.26*beams);
@@ -115,7 +126,7 @@ void main(){
     if(vMask>1.5 && rule!=5.) emission+=vMask>2.5 ? base*2.7+vec3(.007,.018,.036) : vec3(3.2,1.83,.56);
     if(abs(rule)==1.) {
         float cove=min(abs(p.z-6.57),abs(p.z-9.36));
-        vec3 liners=vec3(.37,.45,.57)+vec3(1.,.58,.29)*(.64/(1.+sq(cove/.29)));
+        vec3 liners=vec3(.37,.45,.57)*gain+vec3(1.,.58,.29)*(.64/(1.+sq(cove/.29)));
         fill=mix(liners,fill*.82,apart);
     }
     vec3 spec=mix(vec3(.037),base,metal);
@@ -179,7 +190,7 @@ function setRange(renderer,scene,camera,geometry){
 }
 const depthPoint=new T.Vector3()
 
-export async function loadDecks({base,signal}){
+export async function loadDecks({base,signal,lighting}){
     signal?.throwIfAborted()
     async function texture(file){
         const res=await fetch(base+file,{signal})
@@ -200,6 +211,8 @@ export async function loadDecks({base,signal}){
     volume.minFilter=T.LinearFilter
     const groups={},materials={},panels=[]
     const shared={transport:{value:volume},paint:{value:paint},edge:{value:75},side:{value:-1},opening:{value:0},apart:{value:0}}
+    for(const field of ['climate','skyGain','sunDirection','sunlight'])
+        shared[field]=lighting?.[field]||{value:field==='climate'?new T.Vector4(0,0,0,0):new T.Vector3()}
     function update({cut=75,side=-1,openness=0,spread=0}){
         shared.edge.value=cut
         shared.side.value=side

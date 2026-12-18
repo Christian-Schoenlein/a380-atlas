@@ -5,6 +5,7 @@ uniform mat4 sensor;
 uniform mat3 axes;
 uniform float time,dusk,density;
 uniform vec3 origin;
+// SOLAR
 
 // The brightness of the cloud tops carries the small curls and shafts of
 // light. Only that channel needs the full 8192-sample circumference.
@@ -82,18 +83,43 @@ vec3 mist(vec3 color,vec3 ray){
   }
   float k=density*smoothstep(.13,.74,below);
   float veil=(1.-exp(-opacity*.115))*k;
-  return mix(color,vec3(.938,.935,.981)+light*.097,veil);
+  vec3 tone=vec3(.938,.935,.981)+light*.097;
+#ifdef SKY_CLOCK
+  tone*=mix(vec3(1.),veilColor,climate.x);
+  veil*=1.-climate.x*(.47*climate.y+.71*climate.z);
+#endif
+  return mix(color,tone,veil);
 }
 void main(){
   vec3 ray=normalize(axes*(sensor*vec4(corner,0.,1.)).xyz);
+#ifdef SKY_CLOCK
+  if(probe){
+    float u=-corner.x*3.14159265,v=-corner.y*1.57079633;
+    ray=vec3(cos(u)*cos(v),sin(u)*cos(v),sin(v));
+  }
+#endif
   float phase=fract(time/54.+.5)-.5;
   float s=phase*1.41;
-  vec3 sky=cloudSphere(ray,s);
   float pan=smoothstep(.2,.5,abs(phase));
-  if(pan>.0001){
-    sky=mix(sky,cloudSphere(ray,s-sign(phase)*.705),pan);
+  vec3 sky=vec3(0.);
+#ifdef SKY_CLOCK
+  if(climate.x<.99999&&!probe)
+#endif
+  {
+    sky=cloudSphere(ray,s);
+    if(pan>.0001)sky=mix(sky,cloudSphere(ray,s-sign(phase)*.705),pan);
   }
+#ifdef SKY_CLOCK
+  vec3 current=solarSphere(ray,s,phase,pan);
+  if(probe){gl_FragColor=vec4(current,1.);return;}
+  sky=mix(sky,current,climate.x);
+#endif
   vec3 scatter=mist(sky,ray);
   vec3 navy=mix(vec3(.032,.070,.126),vec3(.098,.164,.251),1.-smoothstep(-.8,.85,corner.y));
-  gl_FragColor=vec4(mix(scatter,navy,dusk),1.);
+  vec3 finalColor=mix(scatter,navy,dusk);
+#ifdef SKY_CLOCK
+  // Dither the dark gradients at the final display precision.
+  finalColor+=climate.x*(skyHash(gl_FragCoord.xy)-.5)/255.;
+#endif
+  gl_FragColor=vec4(finalColor,1.);
 }

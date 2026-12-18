@@ -3,6 +3,7 @@
 uniform highp sampler3D frost;
 uniform float time,amount,phase;
 uniform vec3 outlet;
+uniform vec3 lightColor;
 uniform mat3 basis;
 varying vec3 at;
 
@@ -43,5 +44,5 @@ void main(){
   float depth=sum*min(1.37,inversesqrt(planar))*.252;
   float alpha=(1.-exp(-depth))*amount;
   vec3 tone=mix(vec3(.864,.903,.989),vec3(1.,.997,.989),.66+.31*graze);
-  gl_FragColor=vec4(tone,alpha);
+  gl_FragColor=vec4(tone*lightColor,alpha);
 }

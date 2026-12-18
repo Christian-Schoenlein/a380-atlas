@@ -62,6 +62,7 @@ for(const key of ['PROOF','RUSHES','DEBUG','TEST'])delete process.env[key]
 await import('./build.mjs')
 const required=new Set(['index.html','app.js','ui.css','model.html','model.js','model.css','air/air-worker.js','air/print-worker.js',
   flightDeckAudio,'air/world.webp','air/horizon.webp','air/sky-1.webp','air/sky-2.webp','air/sky-3.webp','air/tail.bin',
+  'air/sky.webp','air/clouds.webp','air/midnight.webp','air/storm.webp',
   'air/panes.bin','air/panels.bin','air/wash.bin','air/cruise.jet','air/bank.jet','air/far.jet','air/ribs.jet','decks/decks-worker.js','details/decoder.js','find.bin','share.jpg',
   'line/through/walk-0.webp','line/through/sit-71A.webp','line/through/bed-1A.webp','sections/silhouettes.bin',
   'details/aisle.mesh','details/aisle-0.webp','details/aisle-1.webp','details/aisle-2.webp',

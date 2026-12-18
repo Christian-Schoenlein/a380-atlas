@@ -5,6 +5,7 @@ import {icon,setIcon} from './symbols.js'
 import {mountDirectory} from './directory.js'
 import {selectedArea} from './destinations.js'
 import {play,duration} from './flight/player.js'
+import {skyPanel} from './skylight.js'
 import {boarding} from './passes/boarding.js'
 import {seated} from './passes/link.js'
 
@@ -35,6 +36,7 @@ function pageTitle(view,title){
   if(document.title!==next)document.title=next
 }
 mountLanguage()
+const skies=skyPanel({getPlayer:()=>player,refresh:()=>bookmark.refresh(),onOpen:()=>select(null)})
 const passes=boarding($('ticket'),v=>bookmark.to(v))
 const menu=mountDirectory(dlg,{navigate(v,shelf){
   if(v==='pass'){
@@ -43,10 +45,11 @@ const menu=mountDirectory(dlg,{navigate(v,shelf){
   }
   bookmark.to(v,{replay:v==='tour',shelf})
 },exit:()=>bookmark.dismiss(),share,fullscreen})
-const bookmark=book({update:route,directory(section,shelf){
-  if(section){stopCycle();passes.dismiss()}
+const bookmark=book({update:route,skies,directory(section,shelf){
+  if(section){stopCycle();skies.close();passes.dismiss()}
   menu(section,bookmark.view,shelf)
   player?.freeze(!!section||!flight())
+  skies.suspend(!!section||!!player?.paused)
   active?.suspend?.(!!section)
   if(section)panels.querySelector('div')?.shadowRoot?.querySelector('video')?.pause()
 }})
@@ -100,6 +103,8 @@ function failure(err){
   $('retry').focus({preventScroll:true})
 }
 function pauseButtons(paused){
+  skies.suspend(paused||bookmark.modal)
+  skies.display()
   for(const name of ['wind','cruise','play']){
     setIcon($(name),paused?'play':'pause',(paused?'Resume':'Pause')+(name==='play'?' intro':' flight'))
   }
@@ -191,7 +196,7 @@ function flightController(){
     life=new AbortController()
     const {signal}=life
     starting=play(canvas,{
-      signal,onTime:position,onEnd:finish,onPause:pauseButtons,onBuffer:buffer,onResident:anticipate,
+      signal,onTime:position,onEnd:finish,onPause:pauseButtons,onBuffer:buffer,onResident:anticipate,onSky:skies.report,
       audio:$('score'),onSound:on=>setIcon($('sound'),on?'sound':'muted',site(on?'Mute intro':'Turn on sound')),
       onError:err=>{if(!signal.aborted&&flight())failure(err)},
       onZoom:isActive=>$('reset').hidden=!isActive||!flying(),
@@ -225,6 +230,7 @@ function setMode(mode){
   desk.hidden=!glide
   panels.hidden=flight()
   $('wind').hidden=!glide
+  skies.mode(mode)
   $('reset').hidden=true
   $('slider').hidden=mode!=='assembly'&&mode!=='cutaway'
   $('separate').setAttribute('aria-label',mode==='cutaway'?'Reveal the cabin':'Separate the aircraft')
@@ -350,6 +356,7 @@ async function route(view,previous,options={}){
       p.freeze(bookmark.modal)
       p.show(view,{replay:options.replay||previous===view,gesture:!options.initial&&!options.history,
         animate:options.animate!==false&&group(previous||'home')==='flight'})
+      if(flying()&&(options.retry||!['flight','cutaway','assembly'].includes(previous)))skies.attach()
       if(p.isReady){
         document.body.dataset.ready=view
         if(flying())level(p.level)
@@ -402,6 +409,7 @@ world.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&(e.movement
 world.addEventListener('pointerdown',e=>{if(e.target===canvas)hint()})
 addEventListener('keydown',e=>{
   if(e.defaultPrevented||bookmark.modal||e.altKey||e.ctrlKey||e.metaKey||!$('notice').hidden)return
+  if(e.key==='Escape'&&skies.open){skies.close(true);e.preventDefault();return}
   const source=e.composedPath()[0]
   if(source.closest?.('input,textarea,select,[contenteditable=true],dialog'))return
   if(e.key==='Escape'){

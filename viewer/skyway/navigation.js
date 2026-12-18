@@ -25,14 +25,18 @@ export function group(view){
   const root=view.split('/')[0]
   return Object.keys(kinds).find(key=>kinds[key].has(root))||'flight'
 }
-export function book({update,directory}){
+export function book({update,directory,skies}){
   // Consume the personal fragment before creating a history entry or
   // passing a route to the model. Ordinary sharing only sees the seat.
   const destination=pass=>pass?(pass.invalid?'pass':seated(pass.seat)):normalize(location.hash)
   let initial=readPass(location.hash)
   let view=destination(initial)
   let modal=false,rendered=view
-  const url=v=>location.pathname+location.search+(v==='home'?'':'#'+v)
+  const url=v=>location.pathname+location.search+(v==='home'?'':'#'+(skies?.url(v)??v))
+  function refresh(){
+    if(!modal&&url(view)!==location.pathname+location.search+location.hash)
+      history.replaceState(history.state,'',url(view))
+  }
   const write=(mode,v,depth,menu='',parent='',wall)=>history[mode+'State']({sky:1,depth,menu,parent,wall},'',url(v))
   const depth=()=>history.state?.sky===1?history.state.depth:0
   if(initial||history.state?.sky!==1)write('replace',view,0)
@@ -42,6 +46,7 @@ export function book({update,directory}){
     if(!options.silent)update(next,old,options)
   }
   function openMenu(page='highlights'){
+    refresh()
     if(!modal)write('push',view,depth()+1,page,view)
     modal=true
     directory(page)
@@ -94,6 +99,7 @@ export function book({update,directory}){
     const next=destination(pass)
     if(pass)write('replace',next,depth())
     const menu=history.state?.menu
+    if((!modal||rendered!==next)&&!menu&&['flight','cutaway','assembly'].includes(next))skies?.restore(location.hash)
     if(modal&&!menu)directory(null)
     modal=!!menu
     view=next
@@ -103,7 +109,10 @@ export function book({update,directory}){
     else if(rendered!==view||pass)display(view,{history:true,pass})
   }
   addEventListener('popstate',pop)
-  addEventListener('hashchange',()=>{if(location.hash.startsWith('#board/')||normalize(location.hash)!==view)pop()})
+  addEventListener('hashchange',()=>{
+    if(location.hash.startsWith('#board/')||normalize(location.hash)!==view)pop()
+    else if(!modal&&['flight','cutaway','assembly'].includes(view)&&location.hash!=='#'+skies?.url(view))skies?.restore(location.hash)
+  })
   return {
     begin(){
       if(history.state?.menu){
@@ -112,7 +121,7 @@ export function book({update,directory}){
         directory(history.state.menu,history.state.shelf)
       }else update(view,null,{initial:true,pass:initial})
       initial=null
-    },openMenu,dismiss,to,sync,back,
+    },openMenu,dismiss,to,sync,back,refresh,
     get view(){return view},get modal(){return modal},
     get link(){return new URL(url(view),location.href).href}
   }

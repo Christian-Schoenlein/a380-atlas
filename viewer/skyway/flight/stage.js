@@ -2,6 +2,7 @@ import * as T from 'three'
 import {firstFrame} from '../../first-frame.js'
 import {airframe,packet,skinMaterial,shadowMaterial} from './air.js'
 import {atmosphere,skyMaterial} from './sky.js'
+import {climate} from './climate.js'
 import {wake,lamps,trailMaterial} from './weather.js'
 import {loadDecks,deckLayouts} from '../decks/index.js'
 import {loadDetail,detailLayouts} from '../details/index.js'
@@ -19,7 +20,7 @@ const subdir=dir=>new URL('./'+dir+'/',location.href).href
 
 // The flight and the entire prologue share a WebGL context, a depth buffer
 // and the same camera. Geometry decompression takes place in short-lived workers.
-export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRestore=()=>{},qa=false}){
+export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRestore=()=>{},redraw=()=>{},onSky,qa=false}){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,
     preserveDrawingBuffer:qa,powerPreference:'high-performance'})
   const touch=matchMedia('(pointer:coarse)').matches
@@ -30,7 +31,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
   renderer.setClearColor(0x0a1626,1)
   const scene=new T.Scene(),camera=new T.PerspectiveCamera()
   const b=subdir('air'),resources={},pending={}
-  let air,sky,wind,inside,section
+  let air,sky,wind,inside,section,clock
   const turned=[],core=[]
   let pieces=[],lost=false,disposed=false,factor=1
   const master=new T.Group(),transition=splice(renderer)
@@ -45,6 +46,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     }
     master.visible=true
     air.shadows(renderer,lightMap)
+    clock?.restore()
     lost=false
     onRestore()
   }
@@ -106,6 +108,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     for(const s of Object.values(resources))s.dispose()
     section?.dispose()
     inside?.dispose()
+    clock?.dispose()
     air?.dispose()
     sky?.dispose()
     wind?.dispose()
@@ -135,6 +138,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     wind=wake(air.meta.fans)
     sky.uniforms.vapor.value=wind.cloud
     air.surface.atmosphere.value=sky.uniforms.earth.value
+    clock=climate({base:b,air,sky,scene,camera,renderer,link,touch,signal,redraw,report:onSky})
     master.add(air.root)
     scene.add(sky.sky,master,wind.root,bulbs.root)
     air.shadows(renderer,lightMap)
@@ -237,6 +241,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     master.visible=pass?pass.t>=15.85:atGlass||!closeUp&&lock<.98
     if(master.visible){
       for(const item of turned)item.visible=!preview
+      air.relight(renderer,lightMap,!clock.changing)
       const info={time,spread,openness,cut,side,diagram,switchover,rotorAngle}
       air.update(info)
       // Object3D.visible is tested against boolean false. Numeric zero still
@@ -291,12 +296,15 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     // The lamps and trails are world-anchored. Fade them before the
     // first rotating joint leaves its socket in the alternate openings.
     const glow=pass||closeUp?0:state.take&&state.release!==undefined?1-step(state.release,5.74,6.1):1-step(spread,0,.26)
-    wind.update(time,glow)
-    bulbs.update(time,glow,canvas.height)
+    const atmosphere=air.surface.climate.value
+    const night=clock.custom*Math.max(atmosphere.z,atmosphere.y*.61)
+    wind.update(time,glow*(1-.49*night),clock.haze,clock.custom)
+    bulbs.update(time,glow*(1+night*1.12),canvas.height)
     sky.uniforms.density.value=pass?.23+.77*step(pass.t,16.91,18.85)*(1-step(pass.t,20.72,23.41)):
       closeUp&&!atGlass?.23:1-.77*step(lock,.827,1)
-    sky.update(camera,time,dusk)
+    sky.update(camera,time,dusk*(1-.56*clock.custom))
     if(atGlass)closeUp.rollSky(sky,progress)
+    clock.capture(time,glow)
     renderer.render(scene,camera)
     return renderer.info.render
   }
@@ -371,7 +379,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
   async function load(key){
     signal.throwIfAborted()
     if(key==='decks'){
-      inside=await loadDecks({base:subdir('decks'),signal})
+      inside=await loadDecks({base:subdir('decks'),signal,lighting:air.surface})
       if(disposed){inside.dispose();signal.throwIfAborted();return}
       const objects=Object.values(inside.groups)
       for(const group of objects)group.visible=false
@@ -468,7 +476,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     const {x,y,z}=point.point.clone().sub(point.object.parent.position)
     return {x,y,z,code}
   }
-  return {renderer,camera,meta:air.meta,hit,resources,draw,direct,resize,dispose,prepare,fillSky,
+  return {renderer,camera,meta:air.meta,hit,resources,draw,direct,resize,dispose,prepare,fillSky,clock,
     ...(globalThis.__FLIGHT_DEBUG__?{subject:master}:{}),
     get lost(){return lost},get count(){return pieces.length},get factor(){return factor}}
 }

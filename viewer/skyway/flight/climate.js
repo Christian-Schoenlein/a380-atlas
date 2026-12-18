@@ -1,0 +1,303 @@
+import * as T from 'three'
+import {artwork} from './print.js'
+import {skyMaterial} from './sky.js'
+import {leaders,stormCell} from './lightning.js'
+import {crystals,windowGlow} from './precipitation.js'
+
+const {lerp:mix,smoothstep:step,smootherstep:ease}=T.MathUtils
+const V=T.Vector3
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const nextFrame=()=>new Promise(r=>requestAnimationFrame(r))
+export const cruise=17*60+15
+const wrap=value=>(value%1440+1440)%1440
+
+// Give the few minutes of rapidly changing light at each horizon more
+// screen time when jumping between presets. Playback itself is linear.
+function pace(value){
+  const m=wrap(value)
+  return value+590*(2*Math.floor(value/1440)+step(m,265,402)+step(m,1038,1175))
+}
+function crossfade(from,to){
+  if(from===to)return ()=>to
+  // Two daylight choices should always travel through midday. Going from
+  // night to sunrise can instead cross midnight on the short arc.
+  const daylight=m=>m>=320&&m<=1120
+  const last=daylight(from)&&daylight(to)?to:from+wrap(to-from+720)-720
+  const a=pace(from),b=pace(last)
+  return u=>{
+    if(u<=0)return from
+    if(u>=1)return to
+    const goal=mix(a,b,u)
+    let lo=Math.min(from,last),hi=Math.max(from,last)
+    for(let i=0;i<18;i++){
+      const m=.5*(lo+hi)
+      if(pace(m)<goal)lo=m
+      else hi=m
+    }
+    return wrap(.5*(lo+hi))
+  }
+}
+
+// One clock for the aircraft, the sky and its reflection probe. No wall
+// clock deltas accumulate in background tabs or behind the directory.
+export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,redraw,report}){
+  const skin=air.surface,earth=sky.uniforms.earth.value
+  const ambient=sky.sky.material
+  const original=skin.sunDirection.value.clone(),power=skin.sunlight.value.clone()
+  const exposed=new T.Scene()
+  const weather=skin.climate.value
+  const cycle=stormCell(report)
+  const uniforms={
+    ...sky.uniforms,climate:skin.climate,strike:skin.strike,
+    sun:{value:new V()},moon:{value:new V(-.734,-.55,.389).normalize()},
+    solar:{value:new T.Vector4()},cloudFill:{value:new V()},cloudBeam:{value:new V()},
+    veilColor:{value:new V()},sidereal:{value:0},morning:{value:0},probe:{value:false},leader:{value:0},
+    scattered:{value:earth},transport:{value:earth},midnight:{value:earth},anvil:{value:earth},
+    leaders:{value:null}
+  }
+  let material,probe,ice,windows,loading,ready=false,disposed=false,requested
+  let minute=cruise,storm=0,mixIn=0,running=false,transition,side=1,dirty=false
+  let lastMinute,lastStorm,lastSide,lastTravel
+  let moving=false,elapsed=0
+  const cache=new Set()
+  let upload=Promise.resolve(),decode=Promise.resolve()
+  async function load(name,field){
+    if(cache.has(field))return
+    const width=touch&&name!=='sky'?2560:0
+    const limit=AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(24000)]):signal
+    const res=await fetch(base+name+'.webp',{signal:limit})
+    if(!res.ok)throw Error('Missing sky '+name)
+    const blob=await res.blob()
+    // Keep at most one full 4K bitmap and its conversion canvas in flight.
+    const job=decode.then(()=>artwork(blob,limit,-1,true,width))
+    decode=job.then(()=>{},()=>{})
+    const img=await job
+    if(name!=='sky')img.wrapS=T.RepeatWrapping
+    img.generateMipmaps=false
+    img.minFilter=T.LinearFilter
+    // Spread large texture uploads across frames on mobile GPUs.
+    await (upload=upload.then(nextFrame))
+    if(disposed||signal.aborted){img.dispose();return}
+    try{renderer.initTexture(img)}
+    catch(e){img.dispose();throw e}
+    uniforms[field].value=img
+    cache.add(field)
+  }
+  async function compile(){
+    await nextFrame()
+    signal.throwIfAborted()
+    if(!material){
+      uniforms.leaders.value=leaders()
+      material=skyMaterial(uniforms,true)
+      const dome=new T.Mesh(sky.sky.geometry,material)
+      dome.frustumCulled=false
+      exposed.add(dome)
+      ice=crystals(touch)
+      windows=windowGlow(air)
+    }
+    const scratch=new T.Scene()
+    scratch.children=[exposed,ice.mesh,windows.mesh]
+    await link(scratch)
+  }
+  function warm(){
+    const scratch=new T.Scene()
+    const target=new T.WebGLRenderTarget(4,4,{samples:4})
+    const before=renderer.getRenderTarget()
+    const effects=[ice.mesh,windows.mesh]
+    scratch.children=[exposed,...effects]
+    for(const obj of effects)obj.visible=true
+    try{
+      renderer.setRenderTarget(target)
+      renderer.render(scratch,camera)
+    }finally{
+      for(const obj of effects)obj.visible=false
+      renderer.setRenderTarget(before)
+      target.dispose()
+    }
+    scene.add(...effects)
+  }
+  function prepare(){
+    if(loading||disposed||ready)return loading
+    report?.({loading:true})
+    loading=Promise.allSettled([compile(),load('sky','scattered'),load('clouds','transport'),
+      load('midnight','midnight'),load('storm','anvil')]).then(status=>{
+      if(disposed||signal.aborted)return
+      loading=null
+      if(status.every(item=>item.status==='fulfilled')){
+        try{warm();ready=true}
+        catch(error){console.warn('Sky:',error)}
+      }
+      if(!ready){
+        requested=null
+        report?.({loading:false,error:true})
+        redraw()
+        return
+      }
+      report?.({loading:false})
+      if(requested)change(...requested)
+      redraw()
+    })
+    return loading
+  }
+  function change(state,seconds=0){
+    if(!ready){
+      requested=state.active?[state,seconds]:null
+      if(requested)prepare()
+      return
+    }
+    requested=null
+    const {active,cycle,minute:target}=state
+    running=active&&cycle
+    // Blend in and out of the original artwork at a fixed solar angle.
+    // Only sweep through the intervening hours between two chosen times.
+    const at=crossfade(!mixIn&&active?target:minute,active?target:minute)
+    transition={at,
+      first:storm,final:active?(state.storm?1:0):storm,begin:mixIn,end:active?1:0,
+      age:0,duration:reduced.matches?0:seconds}
+    redraw()
+  }
+  function advance(dt,playing,flying,flyout){
+    moving=false
+    elapsed=0
+    if(!ready)return
+    if(flying){
+      if(flyout!==null)side=flyout?-1:1
+      if(transition){
+        const tr=transition
+        const u=tr.duration?ease(tr.age+=dt,0,tr.duration):1
+        minute=tr.at(u)
+        storm=mix(tr.first,tr.final,u)
+        mixIn=mix(tr.begin,tr.end,u)
+        if(u>=1){
+          transition=null
+          if(!mixIn)storm=0
+        }
+        moving=!!transition
+      }else if(running&&playing){
+        minute=wrap(minute+20*dt)
+        report?.({minute})
+      }
+      elapsed=playing?dt:0
+    }
+    const alpha=flying?mixIn:0
+    if(!alpha&&!dirty)return
+    dirty=alpha>0
+    weather.set(alpha,storm,0,0)
+    sky.sky.material=alpha?material:ambient
+    skin.atmosphere.value=earth
+    if(!alpha){
+      windows.mesh.visible=ice.mesh.visible=false
+      skin.sunDirection.value.copy(original)
+      skin.sunlight.value.copy(power)
+      skin.skyGain.value.setScalar(1)
+      skin.groundGain.value.setScalar(1)
+      return
+    }
+    illuminate()
+  }
+  const lamp=new V(),energy=new V(),bolt=new V(1,-.348,.174).normalize()
+  const tint=new V(),lower=new V(),white=new V(1,1,1),thunderhead=new V(.159,.255,.466)
+  function illuminate(){
+    const a=minute*Math.PI/720
+    // A virtual flight clock, independent of latitude. The aircraft course
+    // curves between the two low-angle approaches, with high sun abeam.
+    const rise=1-step(minute,640,800)
+    const z=-.851*Math.cos(a)-.024
+    const high=step(z,.012,.72)
+    const golden=1-step(Math.abs(z+.016),.005,.168)
+    const dark=step(-z,.049,.153)
+    weather.z=dark
+    const az=mix(mix(-.682,-.403,rise),-1.666,high)*side
+    const radius=Math.sqrt(1-z*z)
+    const sun=uniforms.sun.value.set(Math.cos(az)*radius,Math.sin(az)*radius,z)
+    const layer=z<0?Math.max(0,20+100*z):20+43*(Math.sqrt(.0529+3.08*z)-.23)/1.54
+    uniforms.solar.value.set(high,layer,golden,side)
+    uniforms.sidereal.value=a
+    uniforms.morning.value=rise
+    const glow=step(z,-.115,-.006)
+    const beam=uniforms.cloudBeam.value
+    const fill=uniforms.cloudFill.value
+    fill.set(.196,.32,.566).lerp(tint.set(.087,.091+.067*rise,.154+.13*rise),1-step(z,-.013,.185))
+      .lerp(tint.set(.041,.045,.112),1-step(z,-.091,-.019))
+    beam.set(.77,.74,.72).lerp(tint.set(1.22,.31+.36*rise,.087+.296*rise),golden)
+      .lerp(tint.set(.92,.165,.058),1-step(z,-.054,-.014)).multiplyScalar(glow)
+    // The below-horizon glow lasts longer in the upper atmosphere.
+    const twilight=step(z,-.088,.054)
+    energy.set(3.22,2.98,2.68).lerp(tint.set(3.64,1.11+.53*rise,.32+.44*rise),golden)
+      .multiplyScalar(.12+.88*step(z,-.064,.01))
+    const moon=uniforms.moon.value
+    lamp.copy(sun).lerp(moon,step(-z,.049,.158)).normalize()
+    energy.lerp(tint.set(.355,.63,1.07),dark)
+    lamp.lerp(bolt,storm).normalize()
+    energy.lerp(tint.set(.52,.61,.785).multiplyScalar(1-.63*dark),storm)
+    const altitude=step(z,-.01,.36)
+    tint.set(1.49,1.74,1.93).lerp(lower.set(.79,.76,.899),1-altitude)
+      .lerp(lower.set(.32,.44,.67),1-twilight)
+    tint.x*=1+golden*.19
+    tint.z*=1-golden*.10
+    tint.lerp(lower.set(.166,.274,.481),dark)
+    tint.lerp(lower.set(.58,.72,.92).lerp(thunderhead,dark),storm)
+    skin.skyGain.value.copy(white).lerp(tint,mixIn)
+    lower.copy(tint).multiplyScalar(.83+.12*high)
+    lower.x+=golden*.295+dark*.105
+    lower.y+=golden*.083+dark*.038
+    lower.z*=1-.192*golden
+    skin.groundGain.value.copy(white).lerp(lower,mixIn)
+    skin.sunDirection.value.copy(original).lerp(lamp,mixIn).normalize()
+    skin.sunlight.value.copy(power).lerp(energy,mixIn)
+    uniforms.veilColor.value.set(.968,.979,1.).lerp(lower.set(1.,.668+.13*rise,.519+.20*rise),golden)
+      .multiplyScalar(.59+.41*twilight).lerp(lower.set(.24,.336,.515),dark)
+      .lerp(lower.set(.49,.567,.68).multiplyScalar(1-.64*dark),storm)
+  }
+  function capture(time,glow){
+    if(!weather.x)return
+    cycle(elapsed,storm,!reduced.matches,camera,uniforms)
+    const canvas=renderer.domElement
+    windows.update(weather.x*glow*Math.max(weather.z,.28*storm),canvas.height)
+    ice.update(time,weather,glow,canvas)
+    // The probe is small and only needs updates on a change of illumination
+    // or a substantial translation. Glossy materials use its linear mip chain.
+    if(!probe){
+      const size=touch?512:1024
+      probe=new T.WebGLRenderTarget(size,size/2,{
+        depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,
+        wrapS:T.RepeatWrapping})
+    }
+    if(!lastSide||Math.abs(lastMinute-minute)>.88||Math.abs(lastStorm-storm)>.027||
+      lastSide!==side||Math.abs(time-lastTravel)>1.24){
+      const before=renderer.getRenderTarget()
+      uniforms.probe.value=true
+      const strength=weather.w
+      weather.w=0
+      renderer.setRenderTarget(probe)
+      try{renderer.render(exposed,camera)}
+      finally{
+        renderer.setRenderTarget(before)
+        weather.w=strength
+        uniforms.probe.value=false
+      }
+      lastMinute=minute;lastStorm=storm;lastSide=side;lastTravel=time
+    }
+    skin.atmosphere.value=probe.texture
+  }
+  function dispose(){
+    disposed=true
+    for(const field of cache)uniforms[field].value.dispose()
+    uniforms.leaders.value?.dispose()
+    ice?.dispose()
+    windows?.dispose()
+    sky.sky.material=ambient
+    material?.dispose()
+    probe?.dispose()
+  }
+  return {advance,prepare,change,capture,dispose,
+    leave(duration){change({active:false,minute},duration)},
+    restore(){lastSide=null},
+    get moving(){return moving},
+    get waiting(){return !ready&&!!requested},
+    get changing(){return moving||running&&elapsed>0},
+    get custom(){return weather.x},
+    get ready(){return ready},
+    get height(){return weather.x*(1-step(Math.abs(uniforms.sun.value.z),.075,.46)+.45*uniforms.solar.value.x)*(1-weather.y*.72)},
+    get haze(){return uniforms.veilColor.value}}
+}

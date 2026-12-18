@@ -55,7 +55,7 @@ export function wake(fans){
   const root=new T.Group()
   const cone=volume()
   const materials=[]
-  const time={value:0},amount={value:1}
+  const time={value:0},amount={value:1},lightColor={value:new V(1,1,1)}
   for(let i=1;i<=4;i++){
     const info=fans[i]
     const axis=new V().fromArray(info,3).normalize()
@@ -64,7 +64,7 @@ export function wake(fans){
     const across=new V().crossVectors(new V(0,0,1),jet).normalize()
     const vertical=new V().crossVectors(jet,across)
     const orientation=new T.Matrix4().makeBasis(jet,across,vertical)
-    const mat=trailMaterial({frost:{value:cloud},time,amount,phase:{value:i*11.351},
+    const mat=trailMaterial({frost:{value:cloud},time,amount,lightColor,phase:{value:i*11.351},
         outlet:{value:origin},basis:{value:new T.Matrix3().setFromMatrix4(orientation).transpose()}})
     const mesh=new T.Mesh(cone,mat)
     mesh.position.copy(origin)
@@ -73,10 +73,12 @@ export function wake(fans){
     materials.push(mat)
     root.add(mesh)
   }
-  const update=(t,a)=>{
+  const update=(t,a,haze,weight=0)=>{
     root.visible=a>.001
     time.value=t
     amount.value=a
+    lightColor.value.setScalar(1)
+    if(weight)lightColor.value.lerp(haze,weight)
   }
   function dispose(){
     root.removeFromParent()

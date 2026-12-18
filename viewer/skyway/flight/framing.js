@@ -2,6 +2,49 @@ import {Matrix4,PerspectiveCamera,Vector3,MathUtils} from 'three'
 import {pose,flying} from './director.js'
 import edge from './extent.json' with {type:'json'}
 
+const neutral={zoom:1,sx:0,sy:0,roll:0}
+
+// Project the actual outline at both limits of the low-sun camera move.
+// Find a line through the lower left of the panel that keeps the aircraft
+// on its clear side. A diagonal often leaves the full lens untouched.
+export function besideSky(view,kind,panel,dock,w,h){
+  if(!panel?.offsetParent||!w||!h)return neutral
+  const left=panel.offsetParent.offsetLeft+panel.offsetLeft-10-w/2
+  const bottom=panel.offsetParent.offsetTop+panel.offsetTop+panel.offsetHeight+10-h/2
+  const floor=(dock?.offsetTop||h)-h/2-9,margin=10-w/2
+  const roll=kind==='assembly'&&w<h&&floor-bottom<w*.8?-.12-view.bank:0
+  const camera=new PerspectiveCamera(50,w/h)
+  const points=[]
+  for(const alt of kind==='flight'?[view.alt,.098]:[view.alt]){
+    pose(camera,{...view,alt,bank:view.bank+roll})
+    for(const point of edge[kind]){
+      const p=new Vector3(...point).project(camera)
+      points.push({x:p.x*w/2,y:-p.y*h/2})
+    }
+  }
+  const low=Math.max(...points.map(p=>p.y)),west=Math.min(...points.map(p=>p.x))
+  if(roll){
+    const top=Math.min(...points.map(p=>p.y)),east=Math.max(...points.map(p=>p.x))
+    const zoom=MathUtils.clamp(Math.min((w-20)/(east-west),(floor-bottom)/(low-top)),.25,1)
+    return {zoom,roll,sx:(west+east)*zoom/(2*w),sy:(bottom+floor-(low+top)*zoom)/(2*w)}
+  }
+  let best,cost=Infinity
+  for(let i=0;i<=12;i++){
+    const x=Math.cos(i*Math.PI/24),y=Math.sin(i*Math.PI/24)
+    const bound=Math.max(...points.map(p=>x*p.x-y*p.y))
+    const distance=left*x-bottom*y
+    if(bound<=distance)return neutral
+    const zoom=MathUtils.clamp(((left-margin)*x+(floor-bottom)*y)/(bound-west*x+low*y),.25,1)
+    const gap=bound*zoom-distance
+    const dx=Math.max(0,west*zoom-margin),dy=Math.max(0,floor-low*zoom)
+    const sx=Math.min(dx,Math.max(x*gap,(gap-y*dy)/Math.max(x,.001)))
+    const sy=Math.min(dy,Math.max(y*gap,(gap-x*dx)/Math.max(y,.001)))
+    const weight=(1-zoom)*w*2+Math.hypot(sx,sy)
+    if(weight<cost){best={zoom,sx:sx/w,sy:sy/w,roll};cost=weight}
+  }
+  return best
+}
+
 // The dock can occupy a third of a phone in landscape. Constrain the
 // default overview by its measured top edge. A visitor remains free to
 // pan or zoom past that frame. Only do this survey on a resize or switch.

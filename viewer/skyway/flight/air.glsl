@@ -6,6 +6,8 @@ uniform sampler2D hdr,atmosphere;
 uniform float windscreen,observer;
 uniform highp sampler2D shade;
 uniform vec3 sunDirection,sunlight;
+uniform vec4 climate;
+uniform vec3 strike,skyGain,groundGain;
 uniform mat4 sunView;
 uniform float edge,opened,part,side,pressure,dispersion,diagram,shadows,hull,detail,replaceEngine;
 uniform vec3 sh[9];
@@ -38,7 +40,14 @@ vec3 environment(vec3 d,float r){
   vec2 ab=vec2(.5/1024.,.5/768.);
   vec3 low=texture2D(hdr,offsetA+mix(ab,ratio*p-ab,uv)).rgb;
   vec3 high=texture2D(hdr,offsetB+mix(ab,ratio*q-ab,uv)).rgb;
-  return (exp2(12.*mix(low,high,fract(level)))-1.)*(1.035/128.);
+  vec3 original=(exp2(12.*mix(low,high,fract(level)))-1.)*(1.035/128.);
+  if(climate.x<.00001)return original;
+  // The moving sky is captured into a small reflection probe. Expand
+  // its soft shoulder back to radiance before applying the metal BRDF.
+  vec3 reflected=textureLod(atmosphere,uv,max(0.,level-.4)).rgb;
+  vec3 radiance=reflected*reflected;
+  radiance*=.56/max(vec3(.11),vec3(1.)-.82*radiance);
+  return mix(original,radiance,climate.x);
 }
 // LIGHT FIELD
 vec3 readWash(vec2 at){
@@ -221,7 +230,7 @@ void main() {
     measured=(exp2(lookup.rgb*(255./32.))-1.)/256.*vec3(.955,.947,.951);
     covered=(1.-lookup.a)*(255./127.);
   }
-  float influence=transfer*shadows;
+  float influence=transfer*shadows*(1.-climate.x);
   float facing=0.;
   if(nl>0.){
     float hard=influence>.999?1.:shadow(.022*n);
@@ -255,14 +264,33 @@ void main() {
   vec4 hit=response(assembled,n,normalize(mix(reflect(-eye,n),n,r*r*.6)),e,skylight);
   if(chart==1||chart==2||chart==3||chart==8)
     hit=hullReflection(assembled,normalize(mix(reflect(-eye,n),n,r*r*.6)),r,hit);
+  vec3 gain=mix(groundGain,skyGain,smoothstep(-.71,.56,n.z));
+  hit.rgb*=gain;
   vec3 skySpec=specularSky(n,eye,f0,r,nv,hit);
   // Match the cast of the high-contrast twilight profile in open shade.
   vec3 fill=mix(e,skylight,dispersion*.84)*ambient;
   fill*=mix(vec3(1.),vec3(.864,.954,1.016),smoothstep(.0,.45,n.z+.35));
   if(transfer>0.)fill=mix(fill,max(.085*skylight,measured),transfer);
+  fill*=gain;
+  if(climate.w>.001){
+    float incidence=max(dot(n,strike),0.);
+    vec3 sheetLight=vec3(.46,.56,1.)*climate.w*climate.x;
+    fill+=sheetLight*(.068+.59*incidence)*ambient;
+    float spot=pow(max(0.,dot(reflect(-eye,n),strike)),19.);
+    skySpec+=sheetLight*(.13+.92*finish.g)*spot;
+  }
   vec3 diffuse=tint*(fill+direct*(sunAO/PI));
   vec3 spec=skySpec*specAO+direct*ggx(f0,r,max(0.,nl),nv,nh,vh)*sqrt(sunAO);
   vec3 surface=diffuse+spec+emissive;
+  float lamps=climate.x*max(max(climate.z,.4*climate.y),.16*(1.-smoothstep(-.03,.12,sunDirection.z)));
+  if(lamps>.001){
+    // Two tail-logo floodlights, each aimed at the vertical stabiliser.
+    // The light pool follows the physical surface through an orbit.
+    float dz=assembled.z-16.35;
+    vec2 pool=vec2(assembled.x-62.79-.38*dz,dz)*vec2(.284,.184);
+    float fin=exp(-dot(pool,pool))*smoothstep(10.,12.5,assembled.z)*abs(n.y);
+    surface+=lamps*(1.-dispersion)*fin*(tint*vec3(.43,.5,.68)+vec3(.012,.017,.024));
+  }
   if(finish.b>.001){
     float a=r*.64;
     vec3 clear=vec3(.04);
@@ -282,6 +310,15 @@ void main() {
   if(printUV.z<-.5){
     float through=.75*pow(nv,.64);
     vec3 cabin=windowLight(-eye,sign(assembled.y))*vec3(.85,.94,.98);
+    if(lamps>.001){
+      // The pane field already contains the individual window shades,
+      // trim and seat backs. Expose that detail as cabin light takes over.
+      float radiance=dot(cabin,vec3(.31,.58,.11));
+      float shade=smoothstep(.001,.043,radiance);
+      float row=.44+.56*hash(vec2(floor(-printUV.z),sign(assembled.y)));
+      vec3 warm=vec3(1.,.676,.384)*(.52+shade*1.42)*row;
+      cabin+=lamps*(warm+cabin*vec3(1.92,1.5,.85));
+    }
     surface=mix(surface,cabin,through*(1.-dispersion));
     opacity=1.-through*dispersion*(1.-diagram);
   }
@@ -295,6 +332,7 @@ void main() {
     // Faint blue-green transmission, a second sky reflection and a growing
     // Fresnel return across the side panes of the flight deck.
     outColor=outColor*.84+(reflection*coatingTint)*(.205+.56*rim);
+    outColor+=lamps*vec3(.024,.135,.17)*(1.-rim);
     opacity=(1.-.26*windscreen*(1.-rim)*(1.-diagram))*(1.-observer);
   }
   if(diagram>.001&&part>.5)outColor=exposed(outColor,nv,section);

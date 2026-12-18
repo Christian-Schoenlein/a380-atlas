@@ -4,6 +4,20 @@
 
 Run the commands below from the repository root. The web edition ships as static files. It uses the geometry and lighting from the Light edition, a separate resolution budget for the airborne sequence and a progressive loader for the detailed inspector. Previous editions remain separate.
 
+## Flight lighting
+
+[Sky](skylight.js) loads four optional WebP textures on the first opening or when following a sky link. The homepage and intro retain their original lighting. The [clock](flight/climate.js) drives the [sky shader](flight/solar.glsl), aircraft lighting, moving shadows, reflections and cabin lighting. [Storm cells](flight/lightning.js) anchor strikes in the scene. The optional [sound](flight/thunder.js) is synthesized in the browser.
+
+The [public installer](../../README.md#run-the-web-viewer) restores the released textures. To generate alternatives locally, use a C++17 compiler and Python with NumPy, Pillow and OpenCV. Run these commands from the repository root. They write to `build/flight7/air/`. The daylight bake stores atmospheric scattering and cloud transport separately. The cities, cloud cover and storm are procedural. The shader adds stars and the moon at runtime.
+
+```sh
+python3 scripts/skyway/daylight.py
+python3 scripts/skyway/night.py
+python3 scripts/skyway/storm.py
+FOLDER=build/flight7 node viewer/skyway/flight/sky-test.mjs
+FOLDER=build/flight7 WEBKIT=1 MOBILE=1 DPR=2 GERMAN=1 node viewer/skyway/flight/sky-test.mjs
+```
+
 ## Virtual boarding passes
 
 [The seat picker](passes/picker.js) uses the occupied columns compiled from `Atlas/stream/catalogue.bin` by [roster.mjs](passes/roster.mjs). Opening the editor alone does not load the 3D catalogue. [The link codec](passes/link.js) carries the seat, a UTF-8 name encoded as base64url and the design in the URL fragment. Treat it as readable by anyone who receives it. The viewer replaces it with a normal seated view before opening the model. The QR encoder runs locally.
@@ -36,6 +50,7 @@ Use Node 26 and the dependencies pinned in `viewer/bun.lock`. Run `bun install -
 cp -R build/flight7/story/. build/skyway/story/
 cp build/flight7/covers/cockpit.webp build/skyway/covers/
 cp build/flight7/air/flight-deck-fcd7263482.flac build/skyway/air/
+cp build/flight7/air/{sky,clouds,midnight,storm}.webp build/skyway/air/
 node viewer/skyway/package.mjs build/flight-next
 .venv/bin/python scripts/skyway/export.py build/flight-next --media --zip build/flight-next.zip
 ```

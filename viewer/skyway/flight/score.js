@@ -2,14 +2,23 @@
 // browser refuses autoplay or cannot decode AAC.
 import {adaptiveScore} from './phrases.js'
 
-// On iPhone, Web Audio defaults to ambient sound and follows the ringer.
-// Request the media channel only for music the visitor chose to play.
-function requestPlayback(){
+// The final chord can overlap the visitor turning on storm audio. Keep
+// the iPhone media channel until both user-initiated tracks are idle.
+let owners=0,previous
+export function requestPlayback(){
   try{
-    const session=navigator.audioSession,previous=session?.type
-    if(previous!=='auto'&&previous!=='ambient')return
-    session.type='playback'
+    const session=navigator.audioSession
+    if(!owners){
+      previous=session?.type
+      if(previous!=='auto'&&previous!=='ambient')return
+      session.type='playback'
+    }
+    owners++
+    let active=true
     return ()=>{
+      if(!active)return
+      active=false
+      if(--owners)return
       try{if(session.type==='playback')session.type=previous}catch{}
     }
   }catch{} // A missing or restricted session must not block Web Audio.
