@@ -192,13 +192,13 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     waitingAt=null
     playhead=next==='tour'?at:0
     epoch=time-playhead
-    pacing.reset()
     swipe=false
     if(next==='tour'){
       // Re-read a choice saved in another tab only on entry. An active
       // release must not change its choreography partway through.
       take=opening()
-      score.begin(playhead,gesture)
+      const coldScore=score.begin(playhead,gesture)
+      pacing.reset(coldScore)
       pause(false)
     }
     else if(still())pause(true)

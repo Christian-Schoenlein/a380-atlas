@@ -42,6 +42,7 @@ export function soundtrack(media,signal,notify){
     media.playbackRate=1
     if(media.src)media.currentTime=t
     notify(enabled)
+    return enabled&&!media.src
   }
   function toggle(t,run){
     enabled=!enabled

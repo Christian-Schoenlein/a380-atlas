@@ -34,10 +34,23 @@ export function pace(loaded,aircraftStart){
   const elapsed=arrival&&arrival.responseEnd>arrival.startTime?(arrival.responseEnd-arrival.startTime)*.001:clock()-aircraftStart
   let seconds=Math.min(3,elapsed/1.94)
   let velocity=0
+  const overhead=new Map()
+  function reset(coldScore=false){
+    velocity=0
+    overhead.clear()
+    // On the first click the browser also streams 1 MB of AAC. Charge
+    // only the part that overlaps the bank to that request. The rest
+    // shares bandwidth with the decks. Replays use the resident track.
+    if(!coldScore||loaded.has('decks'))return
+    const spent=starts.has('bank')?clock()-starts.get('bank'):0
+    const bank=loaded.has('bank')?0:Math.min(1,Math.max(0,shots[0][1]-spent/Math.max(.001,seconds)))
+    overhead.set('bank',bank)
+    overhead.set('decks',1-bank)
+  }
   function begin(key){starts.set(key,clock())}
   function end(key){
     const row=shots.find(a=>a[0]===key)
-    const speed=(clock()-starts.get(key))/row[1]
+    const speed=(clock()-starts.get(key))/(row[1]+(overhead.get(key)||0))
     if(key!=='window'&&speed>0&&Number.isFinite(speed))seconds=.2*seconds+.8*speed
     starts.delete(key)
   }
@@ -50,13 +63,17 @@ export function pace(loaded,aircraftStart){
     for(const [key,mb,by,budget] of schedule){
       if(loaded.has(key)||t>=by)continue
       const spent=starts.has(key)?now-starts.get(key):0
-      remaining+=Math.max(.028,(mb*seconds+.048)*1.035-spent)
+      const estimate=(mb+(overhead.get(key)||0))*seconds
+      // The audio and geometry can receive different network priorities.
+      // Allow one extra tenth on the shared requests until we have a sample.
+      const margin=overhead.has(key)?1.135:1.035
+      remaining+=Math.max(.028,(estimate+.048)*margin-spent)
       const extra=remaining-(by-t)
       if(extra>0){
         const stretch=extra*weight/Math.max(1e-7,budget-here)
         multiplier=Math.min(multiplier,1/(1+stretch))
       }
-      if(spent>mb*seconds&&spent<10)multiplier=Math.min(multiplier,Math.max(0,by-t)*3.1)
+      if(spent>estimate&&spent<10)multiplier=Math.min(multiplier,Math.max(0,by-t)*3.1)
     }
     const target=Math.max(.12,multiplier)
     if(!velocity)velocity=target
@@ -64,5 +81,5 @@ export function pace(loaded,aircraftStart){
     if(velocity>.9999)velocity=1
     return velocity
   }
-  return {begin,end,softLimit,reset(){velocity=0}}
+  return {begin,end,softLimit,reset}
 }

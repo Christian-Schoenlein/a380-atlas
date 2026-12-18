@@ -53,9 +53,12 @@ export const cuts={
   cockpit:cue(source.cockpit),section:18.75,exit:37.5,end:duration,
   ...Object.fromEntries(cabins.map(([at,id])=>[id,at]))
 }
-const early=packets.slice(0,6).map(([id,mb,by])=>[id,mb,cue(by)])
+// This edit tracks the tail before banking. The opening mesh covers the
+// first part of the roll and the passenger decks are hidden until the cut.
+const visibleFrom={bank:.405,decks:1.86}
+const early=packets.slice(0,6).map(([id,mb,by])=>[id,mb,visibleFrom[id]??cue(by)])
 const sizes=new Map(packets.map(([id,mb])=>[id,mb]))
-export const stages=[...early,['section',1.33,cuts.section],
+export const stages=[...early,['section',1.45,cuts.section],
   ...cabins.map(([at,id])=>[id,sizes.get(id),at])]
 export const sequence=stages.map(([id])=>id)
 
@@ -95,7 +98,7 @@ export function launch(stage,t,time,x,y,epoch){
         aim:[48-9*p,0,9.25-1.6*p],sx:-.018,sy:0}
       if(narrow){tail.bank-=.296+.46*p;tail.sy=-.05}
       state.view=interpolate(tail,state.view,step(t,.6,2.66))
-      if(t<.93)state.view=interpolate(stage.direct(0,time,x,y).view,state.view,ease(t,0,.93))
+      if(t<1.05)state.view=interpolate(stage.direct(0,time,x,y).view,state.view,ease(t,.12,1.05))
     }
     if(t<8.57){
       state.view.width*=1-.15*step(t,2.02,3.55)*(1-step(t,3.8,5.18))
