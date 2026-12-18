@@ -2,10 +2,27 @@
 // browser refuses autoplay or cannot decode AAC.
 import {adaptiveScore} from './phrases.js'
 
+// On iPhone, Web Audio defaults to ambient sound and follows the ringer.
+// Request the media channel only for music the visitor chose to play.
+function requestPlayback(){
+  try{
+    const session=navigator.audioSession,previous=session?.type
+    if(previous!=='auto'&&previous!=='ambient')return
+    session.type='playback'
+    return ()=>{
+      try{if(session.type==='playback')session.type=previous}catch{}
+    }
+  }catch{} // A missing or restricted session must not block Web Audio.
+}
+
 export function soundtrack(media,signal,notify,pacing){
   let enabled=false,muted=false,playing=false,attempt=0,started=0
-  let music
+  let music,restoreSession
 
+  function releasePlayback(){
+    restoreSession?.()
+    restoreSession=null
+  }
   function stop(){
     ++attempt
     playing=false
@@ -30,8 +47,10 @@ export function soundtrack(media,signal,notify,pacing){
     playing=true
     // A connection can slow down even after a fast first download.
     // Unlock the audio clock here, inside the original user gesture.
-    if(!music&&!media.src&&window.AudioContext){
-      try{music=adaptiveScore(new AudioContext(),pacing,signal,unavailable)}catch{}
+    if(!media.src&&window.AudioContext){
+      restoreSession??=requestPlayback()
+      try{music??=adaptiveScore(new AudioContext(),pacing,signal,unavailable,releasePlayback)}
+      catch{releasePlayback()}
     }
     if(music){music.resume(t);return}
     if(!media.src||media.error)media.src='story/rotation.m4a'

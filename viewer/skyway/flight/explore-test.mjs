@@ -6,6 +6,7 @@ import {test,home,MOBILE,WEBKIT} from '../qa.mjs'
 await test(async({page,shot,width,height})=>{
   const media=[]
   await page.addInitScript(native=>{
+    window.initialSession=navigator.audioSession?.type
     if(native)window.AudioContext=undefined
     // Observe the actual device clock without changing the app bundle.
     const element=()=>document.getElementById('score')
@@ -35,7 +36,7 @@ await test(async({page,shot,width,height})=>{
     const a=clock(),s=document.getElementById('time')
     return !a.paused&&!a.seeking&&a.currentTime>.4&&Math.abs(a.currentTime-s.valueAsNumber)<.08
   })
-  const silent=()=>wait(()=>clock().paused)
+  const silent=()=>wait(()=>clock().paused&&navigator.audioSession?.type===window.initialSession)
   const at=t=>page.locator('#time').fill(String(t))
   const reveal=async()=>{
     await page.locator('#flight')[MOBILE?'tap':'click']({position:{x:width/2,y:height/2}})

@@ -73,7 +73,7 @@ export function arrange(t,pacing,join,offset=t){
 
 // Fast starts use one continuous master. On slower connections a short
 // opening cue can play while the master is still downloading.
-export function adaptiveScore(ctx,pacing,signal,failed){
+export function adaptiveScore(ctx,pacing,signal,failed,onIdle){
   let master,opening,voice,clock,started,active=false,idleTimer,attempt=0
   const voices=new Set()
   async function decode(name){
@@ -144,8 +144,11 @@ export function adaptiveScore(ctx,pacing,signal,failed){
     // Sources stop immediately. A seek restarts on the next frame, so
     // don't race an asynchronous device suspension against that restart.
     clearTimeout(idleTimer)
-    if(!signal.aborted)idleTimer=setTimeout(()=>{
-      if(!active&&ctx.state==='running')ctx.suspend().catch(()=>{})
+    if(signal.aborted)return onIdle()
+    idleTimer=setTimeout(()=>{
+      if(active)return
+      if(ctx.state==='running')ctx.suspend().catch(()=>{})
+      onIdle()
     },160)
   }
   let fromStart=false,requestTime=0

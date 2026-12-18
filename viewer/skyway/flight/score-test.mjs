@@ -12,9 +12,16 @@ await test(async({page,width,height})=>{
     await page.locator('#flight')[MOBILE?'tap':'click']({position:{x:width/2,y:height/2}})
     await page.locator('#transport.visible').waitFor()
   }
-  const hearing=()=>wait(()=>window.mix?.live===1&&mix.ctx.state==='running')
+  const session=()=>page.evaluate(()=>navigator.audioSession.type)
+  const hearing=async()=>{
+    await wait(()=>window.mix?.live===1&&mix.ctx.state==='running')
+    assert.equal(await session(),'playback')
+  }
   // The ended event for a stopped node can wait until the context resumes.
-  const quiet=()=>wait(()=>mix.ctx.state==='suspended')
+  const quiet=async()=>{
+    await wait(()=>mix.ctx.state==='suspended')
+    assert.equal(await session(),initial)
+  }
   page.setDefaultTimeout(20000)
   page.on('request',req=>{
     const url=new URL(req.url())
@@ -28,6 +35,10 @@ await test(async({page,width,height})=>{
     })
   }
   await page.addInitScript(()=>{
+    // Use WebKit's real session. Exercise restoration of a different
+    // starting mode in browsers that don't expose the API.
+    if(!navigator.audioSession)Object.defineProperty(navigator,'audioSession',{value:{type:'ambient'}})
+    window.initialSession=navigator.audioSession.type
     const connect=AudioNode.prototype.connect
     AudioNode.prototype.connect=function(node,...args){
       const ctx=this.context
@@ -60,6 +71,8 @@ await test(async({page,width,height})=>{
   })
   await page.goto(home+'?lang=en',{waitUntil:'domcontentloaded'})
   await ready('home')
+  const initial=await page.evaluate(()=>window.initialSession)
+  assert.equal(await session(),initial)
   assert.deepEqual(tracks,[])
   await click('#explore')
   await ready('tour')
