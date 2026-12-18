@@ -16,6 +16,7 @@ Airbus, Lufthansa, Star Alliance and Rolls-Royce names and marks identify the su
 - The toned sky in `assets/afternoon.hdr` derives from [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Poly Haven, available under [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 - The moving map uses [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) public-domain coastline data.
 - Explore and both launch trailers feature “Rotation”, edited from music generated with [Eleven Music v2](https://elevenlabs.io/music-terms). The aircraft and cabin effects were synthesized for A380 Atlas.
+- The interactive flight deck uses effects generated with [ElevenLabs Sound Effects v3](https://elevenlabs.io/sound-effects), edited and mixed for A380 Atlas. The cockpit audio file is part of the media covered by the artwork notice above.
 - The earlier score “Positive Climb” was rendered with FluidSynth and [MuseScore General](docs/MuseScore-General.txt).
 - The [reference register](SOURCES.md) and [seatback display sources](viewer/skyway/inflight/References.md) document the drawings and photographs used for the reconstruction. Those references retain their own terms.
 

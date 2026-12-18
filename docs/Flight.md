@@ -4,9 +4,9 @@ Serve the contents of `build/flight7/` over HTTPS after [building from source](.
 
 ## Host it
 
-1. Choose a static host or object store that accepts at least 8,400 files and an individual file of at least 221 MB. The complete folder is about 4.6 GB. Assets load on demand.
+1. Choose a static host or object store that has room for about 8,400 files and an individual file of at least 221 MB. The complete folder is about 4.6 GB. Assets load on demand.
 2. Upload the contents of the folder together. Keep the capitalization and spaces in filenames. The site works at the domain root or under a subfolder ending in a slash. Set the directory index to `index.html`.
-3. Serve JavaScript as `text/javascript` or `application/javascript`, CSS as `text/css`, WebP as `image/webp`, MP4 as `video/mp4`, VTT captions as `text/vtt` and M4A as `audio/mp4`. Allow byte ranges for films and music. Serve `.bin`, `.jet` and `.mesh` as `application/octet-stream`. Keep their internal compression intact.
+3. Serve JavaScript as `text/javascript` or `application/javascript`, CSS as `text/css`, WebP as `image/webp`, MP4 as `video/mp4`, VTT captions as `text/vtt`, FLAC as `audio/flac` and M4A as `audio/mp4`. Allow byte ranges for films and music. Serve `.bin`, `.jet` and `.mesh` as `application/octet-stream`. Keep their internal compression intact.
 4. Preserve same-origin access for modules, workers and the model frame. Enable gzip or Brotli for text. Let browsers revalidate HTML and boot scripts and cache content-hashed files in `code/`. Keep missing-file responses as 404s.
 
 There is no backend or account setup. For an offline, double-click version, use **Start here.html** in the separate A380 Light edition.

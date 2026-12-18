@@ -16,10 +16,12 @@ The controls are local to the current view. Leaving it restores the original ins
 - [Systems](systems.js) advances a shared simulation clock. The guide reads that state after every action, so it can recover after a shutdown or a detour in free play.
 - [Layout](layout.js) uses the millimetre coordinates from [the Blender model](../../../src/cockpit.py). [Hardware](hardware.js) animates the switches, dial geometry and levers in place. [Targets](targets.js) projects the same positions for touch, pointer and keyboard input.
 - [Glass](glass.js) remaps the existing instrument faces using [the original UV atlas](../../../assets/cockpit/avionics.json). [Displays](displays.js), [flight instruments](avionics-flight.js) and [engine indications](avionics-engines.js) paint the live textures.
-- [Audio](audio.js) synthesizes the switches, turbines and ventilation on the device. [Airfield](airfield.js) adds a stand to the existing sky and windshield.
+- [Airfield](airfield.js) adds a stand to the existing sky and windshield.
+- [Audio](audio.js) mixes the switches, ventilation and four engines in stereo. Engine position sets the pan. Simulated shaft speeds control pitch and volume, and each ignition triggers a single burst.
+- [The sample loader](sounds.js) fetches one 924 KB FLAC when you enter the interactive cockpit. It contains twelve short cues and eight loops edited from ElevenLabs Sound Effects v3 generations. The [installer](../../../scripts/flight7.py) verifies the file against the [asset manifest](../../../docs/Flight7.sha256). The browser synthesizes sounds while the samples load or if decoding fails. Playback starts on a user gesture and requires no third-party service.
 - [The controller](index.js) holds the shared clock, pauses it behind the directory and releases the session on exit.
 
-Reference material includes FlyByWire's simulator documentation for the [overhead](https://docs.flybywiresim.com/pilots-corner/a380x/a380x-briefing/flight-deck/ovhd/eng-start/), [engine display](https://docs.flybywiresim.com/pilots-corner/a380x/a380x-briefing/flight-deck/main-panel/ewd/) and [startup](https://docs.flybywiresim.com/pilots-corner/a380x/a380x-beginner-guide/04_engine-start-taxi/). Artwork and synthesis are original.
+Reference material includes FlyByWire's simulator documentation for the [overhead](https://docs.flybywiresim.com/pilots-corner/a380x/a380x-briefing/flight-deck/ovhd/eng-start/), [engine display](https://docs.flybywiresim.com/pilots-corner/a380x/a380x-briefing/flight-deck/main-panel/ewd/) and [startup](https://docs.flybywiresim.com/pilots-corner/a380x/a380x-beginner-guide/04_engine-start-taxi/). The sounds are an interpretation of the cockpit environment.
 
 ## Tests
 
@@ -27,7 +29,7 @@ Run from the repository root with the [viewer dependencies and Flight 7 build](.
 
 ```bash
 node --test viewer/skyway/cockpit/systems-test.mjs
-node viewer/skyway/cockpit/audio-test.mjs
+FOLDER=build/flight7 node viewer/skyway/cockpit/audio-test.mjs
 node viewer/skyway/cockpit/displays-test.mjs
 WEBKIT=1 node viewer/skyway/cockpit/displays-test.mjs
 FOLDER=build/flight7 OUT=cockpit-desktop node viewer/skyway/cockpit/browser-test.mjs

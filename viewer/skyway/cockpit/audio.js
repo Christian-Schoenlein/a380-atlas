@@ -1,5 +1,5 @@
-// Interior sound study. Tune the bands by ear for the flight deck. These
-// are neither exterior recordings nor measured frequencies of the aircraft.
+// Procedural sounds keep the deck responsive while the samples load,
+// or when a device cannot decode them. Both mixes are illustrative.
 const tau=Math.PI*2
 const limit=x=>Math.min(1,Math.max(0,x))
 // Table lookup keeps cold synthesis off the critical path of a switch tap.
@@ -97,11 +97,25 @@ function playback(){
   }catch{}
 }
 
-export function createAudio(){
+export function createAudio(sounds){
   let context,bus,restore,latest,clock,enabled=false,muted=false,hidden=false,closed=false
   let sleeping=false,ring
   const beds=new Map(),buffers=new Map(),voices=new Set()
   const live=()=>enabled&&!closed&&!muted&&!hidden
+  const phases=[],starts=[]
+  let bank,bleed=false,valve,button=false,click=false,lastSlide=-Infinity
+
+  // Let any short clicks finish. Crossfade sustained voices at their current
+  // speed so a slow connection cannot restart an already running motor.
+  if(sounds instanceof Map)bank=sounds
+  else sounds?.then(loaded=>{
+    if(!loaded||closed)return
+    bank=loaded
+    const spinning=beds.size>0
+    for(const v of beds.values())fade(v,.54)
+    beds.clear()
+    if(latest&&live()&&context)mix(latest,spinning)
+  })
 
   function sleep(){
     if(closed||voices.size||!context)return
@@ -135,7 +149,7 @@ export function createAudio(){
     }
   }
   function voice(kind,pan,loop,rate,level){
-    let sample=buffers.get(kind)
+    let sample=bank?.get(kind)||buffers.get(kind)
     if(!sample){
       sample=loop?atmosphere(context,air[kind]):cue(context,kind)
       buffers.set(kind,sample)
@@ -180,15 +194,55 @@ export function createAudio(){
     if(Math.abs(rate-v.rate)>.0005)
       v.source.playbackRate.setTargetAtTime(v.rate=rate,context.currentTime,spin?.37:.062)
   }
+  // The air starter follows the high-pressure shaft. The low fan and
+  // compressor keep separate pitch curves as the throttle is moved.
+  function engines(s){
+    for(let i=0;i<4;i++){
+      const e=s.engines[i],n=limit(e.n1/91),core=limit((e.n2+e.n3)/200)
+      const pan=[-.68,-.31,.31,.68][i],distance=i===1||i===2?1:.79
+      const crank=e.phase==='crank',light=e.phase==='light'
+      const speed=1+pan*.011
+      const drive=crank?1:light?limit((.56-core)/.385):0
+      const throttle=limit((e.n1-21)/70)
+      const idle=limit(e.n1/21),rotor=limit(core/.61)
+      const starter=.243+.609*limit(e.n3/46)**.72
+      bed(5*i,'starter',pan,speed*starter,distance*drive*(.051+.048*starter))
+      bed(5*i+1,'core',pan,speed*(.26+core*1.03),distance*rotor*(.122+.027*throttle))
+      bed(5*i+2,'fan',pan,speed*(.46+.32*idle+.72*throttle),distance*Math.sqrt(idle)*(.11+.064*throttle))
+      bed(5*i+3,'rush',pan,speed*(.38+.68*n),distance*throttle**.67*.207)
+      bed(5*i+4,'buzz',pan,speed*(.13+.96*n),distance*limit((throttle-.042)/.958)**.74*.274)
+      if(light&&phases[i]==='crank')
+        starts[i]=voice('ignition',pan,false,.94+pan*.065,.80*distance)
+      if(!light&&starts[i]){
+        if(voices.has(starts[i]))fade(starts[i],.22)
+        starts[i]=null
+      }
+    }
+  }
   function update(s){
     if(closed)return
     latest=s
-    if(!live()||!context)return
+    if(live()&&context)mix(s)
+    bleed=s.bleed
+    for(let i=0;i<4;i++)phases[i]=s.engines[i].phase
+  }
+  function mix(s,spinning=false){
     const power=+s.power,apu=limit(s.apu.rpm/100)
-    bed('left','fans',-.69,.937,.055*power,true)
-    bed('right','fans',.67,1.077,.051*power,true)
+    bed('left','fans',-.69,.937,.055*power,!spinning)
+    bed('right','fans',.67,1.077,.051*power,!spinning)
     const packFlow=s.packs?(+s.packs[0]+ +s.packs[1])*.5:1
     const supply=s.bleed?apu:+s.engines.some((e,i)=>e.phase==='run'&&s.air?.[i])
+    if(bank){
+      if(s.bleed&&!bleed)valve=voice('valve',-.12,false,1,.85)
+      if(!s.bleed&&valve){
+        if(voices.has(valve))fade(valve,.17)
+        valve=null
+      }
+      bed('bleed','vent',-.04,.89,.041*supply*packFlow)
+      bed('tail','apu',.08,.3+.81*apu,.143*Math.sqrt(apu))
+      bed('whine','starter',.04,.21+.52*apu,.0365*Math.sqrt(apu)*(1-.68*apu))
+      return engines(s)
+    }
     bed('bleed','vent',-.04,1.05,.075*supply*packFlow)
     bed('tail','apu',.08,.25+.75*apu,.136*Math.sqrt(apu))
     for(let i=0;i<4;i++){
@@ -204,17 +258,27 @@ export function createAudio(){
     }
   }
   function effect(kind){
-    if((kind!=='chime'&&!Object.hasOwn(impacts,kind))||!wake())return
+    if(!bank&&(kind==='selector'||kind==='slide'))kind='dial'
+    if((kind!=='chime'&&kind!=='selector'&&kind!=='slide'&&!Object.hasOwn(impacts,kind))||!wake())return
+    if(bank){
+      if(kind==='slide'){
+        if(context.currentTime-lastSlide<.09)return
+        lastSlide=context.currentTime
+      }
+      if(kind==='key'&&(button=!button))kind='button'
+      if(kind==='dial'&&(click=!click))kind='click'
+    }
     const fixed=kind==='chime'
     if(fixed&&ring)fade(ring,.065)
-    const v=voice(kind,fixed?0:(Math.random()-.5)*.4,false,fixed?1:.95+Math.random()*.1,1)
+    const v=voice(kind,fixed?0:(Math.random()-.5)*.4,false,fixed?1:.95+Math.random()*.1,bank&&kind==='power'?.72:1)
     if(fixed)ring=v
   }
   function hush(){
     clearTimeout(clock)
     for(const v of voices)fade(v,.06)
     beds.clear()
-    ring=null
+    ring=valve=null
+    starts.length=0
     restore?.();restore=null
   }
   function sync(){
@@ -231,7 +295,7 @@ export function createAudio(){
       if(closed)return
       closed=true
       hush()
-      latest=null
+      latest=bank=null
       buffers.clear()
       if(context)setTimeout(()=>{
         context.close().catch(()=>{})

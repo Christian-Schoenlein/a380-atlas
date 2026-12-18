@@ -37,6 +37,7 @@ export async function licenses(dest){
   const content=await Promise.all(files.map(async file=>file.split('/')[0]+'\n\n'+await fs.readFile(path.join(repo,'viewer/node_modules',file),'utf8')))
   content.push(await fs.readFile(path.join(repo,'docs/Octicons.txt'),'utf8'))
   content.push('Explore and both launch trailers · “Rotation”\nEdited from music generated with Eleven Music v2. Aircraft and cabin effects by A380 Atlas.\nhttps://elevenlabs.io/music-terms')
+  content.push('Interactive flight deck · Sound effects\nEdited and mixed for A380 Atlas from effects generated with ElevenLabs Sound Effects v3.\nhttps://elevenlabs.io/sound-effects')
   content.push('Earlier score · “Positive Climb”\nRendered with FluidSynth and MuseScore General.\n\n'+await fs.readFile(path.join(repo,'docs/MuseScore-General.txt'),'utf8'))
   await fs.writeFile(path.join(dest,'Notices.txt'),content.join('\n\n'))
   const sections=await Promise.all([process.env.FLIGHT7_ASSETS==='1'?path.join(repo,'SOURCES.md'):path.join(offline,'Sources.md'),path.join(source,'inflight/References.md')].map(file=>fs.readFile(file,'utf8')))

@@ -46,6 +46,8 @@ def check(folder, url):
         'entertainment/alps.webp': {'image/webp'}, 'line/through/bed-1A.webp': {'image/webp'},
         'Atlas/stream/catalogue.bin': None, 'share.jpg': {'image/jpeg'}
     }
+    for sound in (root / 'air').glob('flight-deck-*.flac'):
+        targets[sound.relative_to(root).as_posix()] = {'audio/flac', 'audio/x-flac'}
     for name in sorted((root / 'code').glob('*.js'))[:2]:
         targets[name.relative_to(root).as_posix()] = js
     has_takes = (root / 'takes.html').is_file()

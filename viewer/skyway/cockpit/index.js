@@ -6,6 +6,7 @@ import {hardware} from './hardware.js'
 import {glassware} from './glass.js'
 import {airfield} from './airfield.js'
 import {createAudio} from './audio.js'
+import {loadSounds} from './sounds.js'
 import {interfaceFor} from './interface.js'
 
 export function openCockpit(stage,items,back,previous,suspended=false){
@@ -20,7 +21,7 @@ export function openCockpit(stage,items,back,previous,suspended=false){
   stage.eyeline?.approach?.cancel()
   const deck=hardware(stage,items,reduced)
   const glass=glassware(stage,items,instruments)
-  const audio=createAudio()
+  const audio=createAudio(loadSounds())
   const state=previous?.state||initialState()
   const session={state,guided:previous?.guided??true,muted:previous?.muted??false}
   let dirty=true,frame=0,last=0,painted=-1,previousStep='',disposed=false
@@ -90,6 +91,8 @@ export function openCockpit(stage,items,back,previous,suspended=false){
     id=id==='normal'?'mode':id
     const c=byID.get(id)
     if(c?.kind==='key'&&!reduced)deck.press(id)
+    const thrust=id.startsWith('thrust')
+    const prior=thrust?(id==='thrust'?state.engines[0].thrust:controlValue(state,id)):0
     let reason
     if(id.startsWith('idle'))adjust(state,'thrust'+id.slice(-1),0,true)
     else if(value!==undefined)adjust(state,id,value,true)
@@ -103,9 +106,12 @@ export function openCockpit(stage,items,back,previous,suspended=false){
       return
     }
     if(value===undefined){
-      audio.effect(id.startsWith('ext')?'power':c?.kind==='lever'||id.startsWith('thrust')?'lever':
+      audio.effect(id.startsWith('ext')?'power':id==='mode'?'selector':c?.kind==='lever'||thrust?'lever':
         c?.kind==='dial'?'dial':c?.kind==='toggle'?'toggle':'key')
       if(id==='belts'&&state.power)audio.effect('chime')
+    }else if(thrust&&prior!==value){
+      const changed=[.01,.5,.75,1].some(v=>(prior<v)!==(value<v))
+      if(changed)audio.effect('slide')
     }
     audio.update(state)
     dirty=true
@@ -115,7 +121,7 @@ export function openCockpit(stage,items,back,previous,suspended=false){
   function increment(id,count){
     touch()
     adjust(state,id,count)
-    audio.effect('dial')
+    audio.effect(id.startsWith('thrust')?'slide':'dial')
     dirty=true
     if(!session.guided)ui.feedback(id)
   }

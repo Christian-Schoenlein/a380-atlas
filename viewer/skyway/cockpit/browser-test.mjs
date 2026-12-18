@@ -3,8 +3,13 @@
 // read instrument state, but no action manipulates state or advances the clock.
 import assert from 'node:assert/strict'
 import {test,home,MOBILE} from '../qa.mjs'
+import {flightDeckAudio} from './sounds.js'
 const de=!!process.env.GERMAN
 await test(async({page,shot,width,height})=>{
+  const sounds=[]
+  page.on('response',r=>{
+    if(r.url()===new URL(flightDeckAudio,home).href)sounds.push(r.status())
+  })
   const wait=ms=>page.waitForTimeout(ms)
   page.setDefaultTimeout(7000)
   const frame=page.frameLocator('iframe')
@@ -72,6 +77,7 @@ await test(async({page,shot,width,height})=>{
     await page.goto(home+(de?'?lang=de':'?lang=en')+'#model/25-15',{waitUntil:'domcontentloaded'})
     await entry.waitFor({timeout:56000})
     assert.equal(await entry.innerText(),de?'Triebwerke starten':'Start engines')
+    assert.deepEqual(sounds,[],'Cockpit audio fetched before entering the simulation')
     await shot('entry')
     await click(entry)
     await cold()
@@ -103,6 +109,7 @@ await test(async({page,shot,width,height})=>{
     assert.equal(await host.getAttribute('data-mode'),'free')
     assert.ok((await $('#notice').innerText()).includes(de?'Alle vier':'All four'))
     await checkLayout()
+    assert.deepEqual(sounds,[200],'Cockpit should load the sound bank once')
     await shot('ready')
     const atIdle=await metrics()
     if(atIdle)assert.ok(atIdle.engines.every(e=>e.phase==='run'&&e.n1>20&&e.n1<22))

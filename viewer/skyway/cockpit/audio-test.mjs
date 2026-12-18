@@ -1,19 +1,22 @@
 // Standalone browser tests. Listen upstream of a zero-gain node, never
-// change the system volume or audio session, and use no recordings.
+// change the system volume or audio session. Optionally test the packed cues.
 import {strict as assert} from 'node:assert'
 import {chromium,webkit} from 'playwright'
 import {build} from 'esbuild'
 import {fileURLToPath} from 'node:url'
+import {readFile} from 'node:fs/promises'
+import path from 'node:path'
 
 const code=await build({
   stdin:{resolveDir:fileURLToPath(new URL('.',import.meta.url)),contents:`
     import {createAudio} from './audio.js'
     import {initialState} from './systems.js'
-    Object.assign(window,{createAudio,initialState})
+    import {loadSounds} from './sounds.js'
+    Object.assign(window,{createAudio,initialState,loadSounds})
   `},bundle:true,write:false
 })
 
-async function exercise(){
+async function exercise(sampled){
   const check=(v,why)=>{if(!v)throw Error(why)}
   const session={type:'auto'}
   Object.defineProperty(navigator,'audioSession',{value:session})
@@ -48,7 +51,29 @@ async function exercise(){
     meter.getFloatTimeDomainData(levels)
     return levels.some(x=>Math.abs(x)>.001)
   }
-  const a=createAudio(),model=initialState()
+  if(sampled){
+    const original=window.fetch
+    window.fetch=async()=>new Response(null,{status:503})
+    check(await loadSounds()===null,'Missing bank should leave synthesis enabled')
+    window.fetch=async()=>new Response(new Uint8Array(96))
+    check(await loadSounds()===null,'Invalid bytes should leave synthesis enabled')
+    window.fetch=original
+  }
+  const audio=sampled?await loadSounds():null
+  if(sampled){
+    check(audio?.size===20,'Missing samples')
+    check((await loadSounds())===audio,'Bank decoded twice')
+    for(const [name,buffer] of audio){
+      const samples=buffer.getChannelData(0)
+      check(samples.every(x=>Number.isFinite(x)&&Math.abs(x)<1)&&samples.some(x=>x>.04),'Unusable '+name)
+      const length=samples.length
+      let energy=0
+      for(let j=1;j<length;j++)energy+=(samples[j]-samples[j-1])**2
+      check(Math.abs(samples[0]-samples[length-1])<4*Math.sqrt(energy/length),'Click at '+name+' seam')
+    }
+  }
+  const a=createAudio(audio),model=initialState()
+  await Promise.resolve()
   model.power=true
   a.update(model);a.effect('power');a.mute(true);a.mute(false)
   check(!created&&session.type==='auto','Audio began before a gesture')
@@ -92,7 +117,69 @@ async function exercise(){
       suspend:async()=>{},close:async()=>{}
     })
   }
-  const deck=createAudio(),s=initialState()
+  if(sampled){
+    let deliver,discard,voices=[]
+    const context=oac=>proxy(oac,{
+      state:'running',suspend:async()=>{},close:async()=>{},
+      get currentTime(){return time},
+      createBufferSource(){
+        const node=oac.createBufferSource(),start=node.start.bind(node)
+        node.start=(...args)=>{
+          const kind=[...audio].find(([,b])=>b===node.buffer)?.[0]
+          voices.push([kind||'fallback',node.playbackRate.value])
+          start(...args)
+        }
+        return node
+      }
+    })
+    const real=window.AudioContext
+    const delay=new OfflineAudioContext(2,rate*4,rate)
+    window.AudioContext=function(){return context(delay)}
+    const late=createAudio(new Promise(resolve=>deliver=resolve)),d=initialState()
+    d.power=d.bleed=true
+    d.apu.rpm=100
+    late.update(d)
+    late.enable()
+    late.effect('power')
+    check(voices.length>0&&voices.every(v=>v[0]==='fallback'),'First switch delayed by loading')
+    time=.95
+    deliver(audio)
+    await Promise.resolve()
+    check(voices.some(([name,speed])=>name==='fans'&&speed>.9),'Fans restarted on handoff')
+    check(!voices.some(([name])=>name==='valve'),'Valve replayed on handoff')
+    late.effect('toggle')
+    check(voices.at(-1)[0]==='toggle','New sample not selected')
+    time=1.2
+    d.engines[0].phase='crank';late.update(d)
+    time=1.38
+    d.engines[0].phase='light';late.update(d);late.update(d)
+    check(voices.filter(([name])=>name==='ignition').length===1,'Ignition repeated')
+    time=1.5
+    late.mute(true)
+    d.engines[1].phase='crank';late.update(d)
+    d.engines[1].phase='light';late.update(d)
+    time=1.73
+    late.mute(false)
+    check(voices.filter(([name])=>name==='ignition').length===1,'Ignition replayed after mute')
+    time=2.2
+    late.dispose()
+    const silent=createAudio(new Promise(resolve=>discard=resolve))
+    silent.dispose()
+    const n=voices.length
+    discard(audio)
+    await Promise.resolve()
+    check(voices.length===n,'Sound started after exit')
+    const mix=(await delay.startRendering()).getChannelData(0)
+    for(let i=rate*.25;i<rate*1.35;i+=rate*.04){
+      const samples=mix.subarray(i,i+rate*.04)
+      check(samples.some(v=>Math.abs(v)>.001),'Gap switching from fallback to samples')
+    }
+    check(!mix.subarray(rate*2.35).some(x=>Math.abs(x)>1e-5),'Sound continued after exit')
+    window.AudioContext=real
+    time=0
+  }
+  const deck=createAudio(audio),s=initialState()
+  await Promise.resolve()
   deck.enable()
   const keys=['dial','key','toggle','lever','power','chime']
   for(const [i,key] of keys.entries()){
@@ -130,7 +217,7 @@ async function exercise(){
     const t=.1+i*.36
     check(rms(t,t+.12)>.001,'Missing '+key+' sound')
   }
-  check(rms(2.42,2.7)>.01,'Missing second chime')
+  check(rms(sampled?2.54:2.42,2.76)>.01,'Missing second chime')
   check(rms(5,5.5)>.003&&rms(6,6.5)>rms(5,5.5),'Missing fans or APU')
   check(rms(7.5,8)>.005&&rms(8.5,9)>.005,'Missing starter or ignition')
   check(rms(9.5,10)>2*rms(9.5,10,1)&&rms(10.5,11,1)>2*rms(10.5,11),'Engine panning')
@@ -144,16 +231,31 @@ async function exercise(){
 for(const engine of [chromium,webkit]){
   const browser=await engine.launch({headless:true})
   try{
-    const page=await browser.newPage()
-    const failures=[]
-    page.on('pageerror',e=>failures.push(e.message))
-    page.on('request',r=>failures.push(r.url()))
-    await page.setContent('<button>Start</button>')
-    await page.addScriptTag({content:code.outputFiles[0].text})
-    const result=page.evaluate(exercise)
-    await page.waitForFunction(()=>document.querySelector('button').onclick)
-    await page.click('button')
-    console.log(engine.name(),await result)
-    assert.deepEqual(failures,[])
+    for(const sampled of (process.env.FOLDER?[false,true]:[false])){
+      const page=await browser.newPage()
+      const failures=[]
+      page.on('pageerror',e=>failures.push(e.message))
+      let requests=0
+      await page.route('https://a380.test/**',async route=>{
+        const pathname=new URL(route.request().url()).pathname
+        if(pathname==='/')return route.fulfill({contentType:'text/html',body:'<button>Start</button>'})
+        if(sampled&&/^\/air\/flight-deck-[0-9a-f]+\.flac$/.test(pathname)){
+          requests++
+          const body=await readFile(path.join(process.env.FOLDER,pathname))
+          return route.fulfill({body,contentType:'audio/flac'})
+        }
+        failures.push(pathname)
+        await route.abort()
+      })
+      await page.goto('https://a380.test/')
+      await page.addScriptTag({content:code.outputFiles[0].text})
+      const result=page.evaluate(exercise,sampled)
+      await page.waitForFunction(()=>document.querySelector('button').onclick)
+      await page.click('button')
+      console.log(engine.name(),sampled?'sampled':'fallback',await result)
+      assert.equal(requests,+sampled)
+      assert.deepEqual(failures,[])
+      await page.close()
+    }
   }finally{await browser.close()}
 }

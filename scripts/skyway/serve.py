@@ -13,7 +13,7 @@ TYPES = {
     '.js': 'application/javascript; charset=utf-8', '.txt': 'text/plain; charset=utf-8',
     '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
     '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
-    '.webp': 'image/webp', '.json': 'application/json', '.mp4': 'video/mp4', '.m4a': 'audio/mp4',
+    '.webp': 'image/webp', '.json': 'application/json', '.mp4': 'video/mp4', '.m4a': 'audio/mp4', '.flac': 'audio/flac',
     '.pdf': 'application/pdf', '.wasm': 'application/wasm', '.vtt': 'text/vtt; charset=utf-8',
     '.jet': 'application/octet-stream', '.bin': 'application/octet-stream',
     '.mesh': 'application/octet-stream'
