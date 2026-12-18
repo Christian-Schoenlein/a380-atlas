@@ -23,30 +23,6 @@ await test(async ({page}) => {
     }))
     assert.deepEqual(labels, pages.map(([title,file])=>[title.replace(' policy',''),'/'+file+'.html']))
   }
-  await page.goto(home,{waitUntil:'domcontentloaded'})
-  await page.waitForSelector('body[data-ready]:not([data-boot]) #explore')
-  await page.waitForTimeout(1000)
-  for (const [width,height] of [[320,568],[375,667],[390,844],[844,390],[1024,768],[1440,900]]) {
-    await page.setViewportSize({width,height})
-    await page.waitForTimeout(120)
-    await links('body >')
-    const a=await page.locator('#landing').boundingBox(), b=await page.locator('body>.legal').boundingBox()
-    assert(a.y+a.height<=b.y || b.x+b.width<=a.x, 'Control overlap at '+width)
-  }
-  await page.setViewportSize(MOBILE?{width:390,height:844}:{width:1440,height:900})
-  await page.click('#browse')
-  await page.waitForTimeout(450)
-  await links('#directory >')
-  await page.click('#cancel')
-  await page.waitForTimeout(400)
-  await page.click('#explore')
-  await page.locator('body[data-view=tour]').waitFor()
-  await page.locator('body>.legal').waitFor({state:'hidden'})
-  // Let the tour start and exit through its own controls. Navigating away
-  // mid-decode makes WebKit report cancelled artwork as a failed load.
-  await page.waitForFunction(()=>Number(document.getElementById('time').value)>2,null,{timeout:60000})
-  await page.keyboard.press('Escape')
-  await page.waitForSelector('body[data-ready=flight]')
   await page.goto(home+'takes.html',{waitUntil:'domcontentloaded'})
   // Wait for the opening assets before leaving this page. The buttons alone
   // are available while WebKit can still cancel the in-flight requests.
@@ -98,6 +74,32 @@ await test(async ({page}) => {
     if (title==='Datenschutz') assert.match(await page.locator('main').innerText(),/Cloudflare Pages und R2/)
     await page.screenshot({path:path.join(out,title+'.png'),mask:[page.locator('address'),page.locator('p:has-text("Identifikationsnummer"),p:has-text("VAT identification")')]})
   }
+  // Exercise the tour last. The aircraft keeps streaming artwork after
+  // Escape, so a forced page navigation here would interrupt those requests.
+  await page.goto(home,{waitUntil:'domcontentloaded'})
+  await page.waitForSelector('body[data-ready]:not([data-boot]) #explore')
+  await page.waitForTimeout(1000)
+  for (const [width,height] of [[320,568],[375,667],[390,844],[844,390],[1024,768],[1440,900]]) {
+    await page.setViewportSize({width,height})
+    await page.waitForTimeout(120)
+    await links('body >')
+    const a=await page.locator('#landing').boundingBox(), b=await page.locator('body>.legal').boundingBox()
+    assert(a.y+a.height<=b.y || b.x+b.width<=a.x, 'Control overlap at '+width)
+  }
+  await page.setViewportSize(MOBILE?{width:390,height:844}:{width:1440,height:900})
+  await page.click('#browse')
+  await page.waitForTimeout(450)
+  await links('#directory >')
+  await page.click('#cancel')
+  await page.waitForTimeout(400)
+  await page.click('#explore')
+  await page.locator('body[data-view=tour]').waitFor()
+  await page.locator('body>.legal').waitFor({state:'hidden'})
+  // Let the tour start and exit through its own controls. Navigating away
+  // mid-decode makes WebKit report cancelled artwork as a failed load.
+  await page.waitForFunction(()=>Number(document.getElementById('time').value)>2,null,{timeout:60000})
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('body[data-ready=flight]')
   assert.deepEqual([...sources].filter(s=>s!=='null'),[new URL(home).origin])
   assert.equal((await page.context().cookies()).length,0)
   console.log('Legal links, opening preference and first-party requests passed')
