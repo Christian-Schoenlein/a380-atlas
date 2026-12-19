@@ -45,10 +45,13 @@ node viewer/skyway/inspector/landing/contact-test.mjs
 node viewer/skyway/inspector/aft-stair-test.mjs
 node viewer/skyway/inspector/carafes-test.mjs
 node viewer/skyway/inspector/freight-test.mjs
-node viewer/skyway/inflight/settings-test.mjs
 node viewer/skyway/flight/landscape-test.mjs
 WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3 node viewer/skyway/flight/landscape-test.mjs
 FLIGHT7_ASSETS=1 node viewer/skyway/build.mjs
+node viewer/skyway/inflight/settings-test.mjs
+node viewer/skyway/inspector/entry-release.mjs
+node viewer/skyway/inspector/freight-release.mjs
+WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3 GERMAN=1 node viewer/skyway/inspector/freight-release.mjs
 node viewer/skyway/flight/sky-test.mjs
 WEBKIT=1 MOBILE=1 DPR=2 GERMAN=1 node viewer/skyway/flight/sky-test.mjs
 ```

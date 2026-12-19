@@ -9,6 +9,8 @@ process.chdir(repo)
 export const {WEBKIT,MOBILE,SIZE,DPR,OUT='flight',FOLDER='build/skyway',REMOTE}=process.env
 export const home=REMOTE||'https://a380.test/'
 const folder=path.resolve(FOLDER)
+// Pages redirects model.html to the extensionless path on the live site.
+export const aircraftFrame=page=>page.frame({url:/\/model(?:\.html)?(?:[?#]|$)/})
 export const out=path.resolve('qa/skyway',OUT)
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.mjs':'application/javascript',
   '.json':'application/json','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.png':'image/png','.mp4':'video/mp4',

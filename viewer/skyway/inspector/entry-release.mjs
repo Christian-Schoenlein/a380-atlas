@@ -1,6 +1,6 @@
 // Follow the same two public room links and use the real controls.
 // No debug globals, camera injection or timing changes to the site.
-import {test,home,out,MOBILE} from '../qa.mjs'
+import {test,home,out,MOBILE,aircraftFrame} from '../qa.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -12,7 +12,7 @@ await test(async({page,shot})=>{
     await page.goto('about:blank')
     await page.goto(home+'#model/'+id,{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>document.querySelector('iframe')?.contentDocument?.querySelector('#aircraft'))
-    const frame=page.frames().find(f=>f.url().includes('model.html'))
+    const frame=aircraftFrame(page)
     await frame.waitForFunction(()=>document.querySelector('#aircraft').dataset.stream==='complete'&&
       !document.body.hasAttribute('aria-busy'),null,{timeout:85000})
     const canvas=frame.locator('#aircraft')

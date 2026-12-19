@@ -1,7 +1,7 @@
 // Returning to the cabin preserves an open setting on the physical
 // seat display as well as in the enlarged player, separately per seat.
 import assert from 'node:assert/strict'
-import {test,home,MOBILE} from '../qa.mjs'
+import {test,home,MOBILE,aircraftFrame} from '../qa.mjs'
 
 await test(async({page,shot,width,height})=>{
   const wait=ms=>page.waitForTimeout(ms)
@@ -14,7 +14,7 @@ await test(async({page,shot,width,height})=>{
   async function visit(seat){
     await page.goto(home+'#bed/'+seat+'/27-01')
     await page.waitForFunction(()=>document.querySelector('iframe')?.contentDocument?.querySelector('#aircraft')?.dataset.stream==='complete',null,{timeout:85000})
-    const frame=page.frames().find(f=>f.url().includes('model.html'))
+    const frame=aircraftFrame(page)
     await frame.waitForFunction(()=>!document.body.hasAttribute('aria-busy')&&!document.body.classList.contains('waiting'))
     await wait(670)
   }
