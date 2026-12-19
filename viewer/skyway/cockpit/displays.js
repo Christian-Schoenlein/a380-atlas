@@ -2,7 +2,8 @@
 // belong to the exhibit. All time, light and movement follow its state.
 import {brush,black,white,green,cyan,amber,pale,slate,panel,clamp,utc,gross,fuel,flapLabels,pad} from './avionics-paint.js'
 import {ewd,systems} from './avionics-engines.js'
-import {pfd,nd,airport,standby,ddr,course} from './avionics-flight.js'
+import {pfd,nd,airport,airportPlan,standby,ddr,course} from './avionics-flight.js'
+import {bagTabs,atIdle} from './systems.js'
 
 function fms(p,side){
   const {label,box}=p
@@ -64,14 +65,53 @@ function init(p,s){
 }
 
 function efb(p,s){
-  const {label,box,line}=p
+  const {label,box}=p
   box(0,0,444,40,'#133969')
   label(11,21,'Lufthansa',21,white,'left')
   label(435,21,'DLH380    D-AIMK',14,white,'right')
-  for(const [i,t] of ['FLIGHT','TAKEOFF','LANDING','AIRPORT','DOCS'].entries()){
-    box(i*89,41,88,24,i===1?'#416594':panel)
+  for(const [i,t] of bagTabs.entries()){
+    box(i*89,41,88,24,i===s.bagPage?'#416594':panel)
     label(i*89+44,53,t,12)
   }
+  const pages=[flight,takeoff,landing,diagram,documents]
+  const category=pages[s.bagPage](p,s)
+  box(0,274,444,26,slate)
+  label(222,288,category+'   |   A380-841   |   '+utc(s).slice(0,5)+' UTC',12)
+}
+
+function flight(p,s){
+  const {label,line,arc,c,shape,box}=p
+  for(const [x,code,city,t] of [[56,'FRA','FRANKFURT',course[0][3]],[388,'LAX','LOS ANGELES','17:45']]){
+    label(x,103,code,31)
+    label(x,130,city,13,pale)
+    label(x,151,t,16,cyan)
+  }
+  c.beginPath()
+  c.moveTo(117,131);c.quadraticCurveTo(222,58,327,131)
+  c.lineWidth=1.5;c.strokeStyle=green;c.stroke()
+  for(const x of [117,327])arc(x,131,3.8,0,360,green,2)
+  // Flight symbol follows the arc tangent at its apex.
+  box(198,88,48,13,black)
+  shape(green,243,95,238,93,228,93,216,79,212,79,218,93,208,93,
+    203,88,200,88,202,95,200,102,203,102,208,97,218,97,212,111,
+    216,111,228,97,238,97)
+  label(222,124,'5 040 NM',14)
+  label(222,145,'11 H 35',13,pale)
+  line(slate,1,12,175,432,175)
+  for(const [i,[title,val]] of [
+    ['AIRCRAFT','A380-841'],['STAND','C'],['DEPARTURE','25C'],
+    ['GROSS WT',(gross(s)/1000).toFixed(1)+' T'],['FUEL',(fuel(s)/1000).toFixed(1)+' T'],['DEST FUEL',arrivalFuel(s).toFixed(1)+' T']
+  ].entries()){
+    const x=10+i%3*143,y=184+43*Math.floor(i/3)
+    box(x,y,138,39,panel)
+    label(x+12,y+11,title,11,pale,'left')
+    label(x+126,y+29,val,14,green,'right')
+  }
+  return 'FLIGHT PLAN'
+}
+
+function takeoff(p,s){
+  const {label,box,line}=p
   const pills=['EDDF / FRA','RWY  25C','INT  B','DRY','WND  250 / 08','OAT   +16°C','QNH   '+s.qnh,'PACKS  '+(s.packs.some(Boolean)?'ON':'OFF')]
   for(const [i,t] of pills.entries()){
     const y=83+24*i
@@ -87,8 +127,62 @@ function efb(p,s){
     label(426,y,v,15,green,'right')
     line(slate,1,166,y+10,426,y+10)
   }
-  box(0,274,444,26,slate)
-  label(222,288,'PERFORMANCE   |   A380-841   |   '+utc(s).slice(0,5)+' UTC',12)
+  return 'PERFORMANCE'
+}
+
+function landing(p,s){
+  const {label,line,box}=p
+  label(12,88,'KLAX     LOS ANGELES',17,white,'left')
+  label(432,88,'ETA   17:45 UTC',14,cyan,'right')
+  const fuel=arrivalFuel(s)
+  for(const [i,[key,val]] of [['EST LDG WT',343.9+fuel],['DEST FUEL',fuel]].entries()){
+    const x=12+i*214
+    box(x,106,206,36,panel)
+    label(x+9,124,key,12,pale,'left')
+    label(x+196,124,val.toFixed(1)+' T',16,green,'right')
+  }
+  label(12,165,'CURRENT CONFIGURATION',13,pale,'left')
+  const lamps=s.landing?s.landingR?'L + R':'L':s.landingR?'R':'OFF'
+  for(const [i,[key,value]] of [['FLAPS',flapLabels[s.flaps]],['SPEED BRAKE',s.spoilers*25+'%'],
+    ['LANDING LIGHTS',lamps],['PARK BRAKE',s.park?'ON':'OFF']].entries()){
+    const y=188+22*i
+    label(14,y,key,13,white,'left')
+    label(428,y,value,14,green,'right')
+    line(slate,1,12,y+10,432,y+10)
+  }
+  return 'ARRIVAL'
+}
+
+function diagram(p){
+  const {label,c,box,clip}=p
+  label(10,82,'EDDF   FRANKFURT',14,white,'left')
+  label(434,82,'RWY  25C',14,cyan,'right')
+  clip(9,96,426,169)
+  box(9,96,426,169,'#161f2a')
+  airportPlan(p,222,181,.74,44,-45,.035)
+  c.restore()
+  return 'GROUND MAP'
+}
+
+function documents(p,s){
+  const {label,line,box}=p
+  const engines=s.engines.filter(atIdle).length
+  const rows=[
+    ['ELECTRICAL POWER',s.power],['APU AVAILABLE',s.apu.available],['APU BLEED',s.bleed],
+    ['BEACON',s.beacon],['ENGINES RUNNING',engines===4,engines+' / 4'],['ENG MODE SELECTOR',s.mode==='NORM',s.mode]
+  ]
+  label(12,87,'START STATUS',16,white,'left')
+  label(432,87,'LIVE',13,green,'right')
+  for(const [i,[labelText,ok,value]] of rows.entries()){
+    const y=117+26*i
+    const colour=ok?green:pale
+    box(15,y-7,14,14,panel,colour)
+    if(ok)line(green,2,17,y-1,21,y+4,28,y-4)
+    label(44,y,labelText,13,white,'left')
+    label(428,y,value||(ok?'ON':'OFF'),13,colour,'right')
+    line(slate,1,14,y+13,430,y+13)
+  }
+  return 'AIRCRAFT LOG'
 }
 
 function radio(p,s){

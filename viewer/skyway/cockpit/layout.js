@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {bagTabs,airportTabs,ndRows} from './systems.js'
 
 // Match the millimetre work planes in src/cockpit.py. A control's pivot,
 // lamp, hit target and camera all share the aircraft's own coordinates.
@@ -50,10 +51,12 @@ bank('air',0,-403,419,166,[
   [null,null,null,'bleed',null,null,null],null
 ])
 bank('lights',0,-555,419,137,[
-  ['#strobe','#beacon',null,'#nav',null,'#taxi',null],
-  ['#landing','#landing','@flood','#belts',null,null]
+  ['#strobe','#beacon',null,'#nav','#turn','#taxi','#nose'],
+  ['#landing','#landingR','@domeLevel','#belts',null,null]
 ])
-bank('interior',329,-524,209,199,[['@brightness',null,'@flood'],[null,'#dome',null],null])
+bank('interior',329,-524,209,199,[
+  ['@brightness','@glare','@flood'],['#storm','#dome','#lampTest'],['@wiper','#washer','@consoleLevel']
+])
 control('mode','ignition','dial',overhead,128,345,29,41)
 for(let i=0;i<4;i++){
   const n=i+1
@@ -68,7 +71,19 @@ for(let i=0;i<4;i++){
 control('fd','fcu','key',glare,0,14,6,21,{led:true,height:16})
 control('autoThrust','fcu','key',glare,0,-41,6,21,{led:true,height:16})
 control('qnh','efis','dial',glare,-367,-16,18,30)
+control('ndMode','efis','dial',glare,-298,-27,20,30)
 control('range','efis','dial',glare,-222,-27,20,30)
+for(const [row,keys] of ndRows.entries())for(const [i,name] of keys.entries())
+  control('nd:'+name,'efis','key',glare,-320+i*30,48-49*row,6,21,{led:true,strip:true,height:10})
+for(const [i,name] of ['LS','VV'].entries())
+  control('nd:'+name,'efis','key',glare,-379+i*24,-44,6,17,{height:12})
+for(const [i,id] of ['bagPage','bagLight','contrast'].entries())
+  control(id,'ois','dial',EFB[0],i*55-110,103,13,22,{offset:i*23})
+// Display taps use the exact texture rectangles on the tilted glass.
+for(const [i,id] of bagTabs.entries())control('bag:'+id,'ois','tab',EFB[0],
+  (i*89+44-222)*277/444,-19+(150-53)*187/300,5.18,88*277/444,{height:24*187/300})
+for(const [i,id] of airportTabs.entries())control('map:'+id,'airport','tab',main,
+  405+(34+i*63-192)*191/384,(246-471)*245/492,3.18,60*191/384,{height:27*245/492})
 control('park','brake','lever',pedestal,-266,-424,26,52)
 control('flaps','brake','lever',pedestal,165,-257,88,48)
 control('spoilers','brake','lever',pedestal,-165,-257,80,48)
@@ -77,7 +92,7 @@ for(const [i,row] of [['ENG','BLEED','PRESS','ELEC','HYD'],['APU','COND','DOOR',
     control(name==='ALL'?'nextPage':'sd:'+name,'ecam','key',pedestal,(j-2.5)*31,-117-i*31,6,24)
   })
 }
-control('nextPage','system','screen',lower,0,0,4,184)
+control('nextPage','system','screen',lower,0,0,3.18,193,{height:247})
 for(let i=0;i<3;i++){
   control('radio:swap'+(i+1),'radio','key',pedestal,-308,-4-26*i,6,20)
   control('radio:select'+(i+1),'radio','key',pedestal,-126,-4-26*i,6,20)
@@ -95,6 +110,9 @@ export function controlValue(s,id){
   if(id==='start')return s.apu.available||s.apu.start
   if(id==='mode')return s.mode==='IGN'
   if(id==='nextPage')return s.page
+  if(id.startsWith('nd:'))return s.layers[id.slice(3)]
+  if(id.startsWith('bag:'))return bagTabs[s.bagPage]===id.slice(4)
+  if(id.startsWith('map:'))return s.airport===id.slice(4)
   if(id.startsWith('sd:'))return s.page===id.slice(3)
   const bank={bat:'batteries',ext:'ground',pack:'packs',apuGen:'apuGenerators'}[id.slice(0,-1)]||id.slice(0,-1)
   if(Array.isArray(s[bank]))return s[bank][n]

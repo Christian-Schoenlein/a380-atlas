@@ -1,5 +1,6 @@
 import {de} from '../lang/core.js'
 import {controlValue} from './layout.js'
+import {dimmers,bagTabs,ndModes} from './systems.js'
 
 export const t=(en,deutsch)=>de?deutsch:en
 export const sections=[
@@ -44,7 +45,24 @@ const labels={
   brightness:t('Display brightness','Helligkeit'),flood:t('Flood lights','Flutlicht'),park:t('Parking brake','Parkbremse'),
   thrust:t('All engines','Alle Triebwerke'),nextPage:t('Next system','Nächstes System'),
   mode:t('Ignition','Zündung'),beacon:t('Beacon','Warnlicht'),strobe:t('Strobe','Blitzlicht'),
-  nav:t('Navigation lights','Positionslichter'),landing:t('Landing lights','Landescheinwerfer'),taxi:t('Taxi lights','Rolllicht'),
+  nav:t('Navigation lights','Positionslichter'),taxi:t('Taxi lights','Rolllicht'),nose:t('Nose light','Buglicht'),
+  landing:t('Left landing light','Landescheinwerfer links'),landingR:t('Right landing light','Landescheinwerfer rechts'),
+  turn:t('Turnoff lights','Abrollscheinwerfer'),
+  storm:t('Storm lights','Gewitterlicht'),lampTest:t('Lamp test','Lampentest'),
+  glare:t('Glare shield','Blendrahmen'),consoleLevel:t('Console','Konsole'),domeLevel:t('Dome light','Deckenlicht'),
+  washer:t('Windscreen wash','Scheibenwäsche'),wiper:t('Right wiper','Wischer rechts'),
+  bagPage:t('Page','Seite'),bagLight:t('Brightness','Helligkeit'),contrast:t('Contrast','Kontrast'),
+  'bag:FLIGHT':t('Flight','Flug'),'bag:TAKEOFF':t('Takeoff','Start'),'bag:LANDING':t('Landing','Landung'),
+  'bag:AIRPORT':t('Airport','Flughafen'),'bag:DOCS':t('Documents','Dokumente'),
+  'map:MAP':t('Map','Karte'),'map:ARPT':t('Overview','Übersicht'),'map:RWY':t('Runway','Startbahn'),
+  'map:TWY':t('Taxiway','Rollweg'),'map:STAND':t('Stand','Position'),'map:EXIT':t('Exit map','Karte verlassen'),
+  ndMode:t('Map mode','Kartenmodus'),
+  'nd:CSTR':t('Constraints','Höhenvorgaben'),'nd:WPT':t('Waypoints','Wegpunkte'),
+  'nd:VORD':t('VOR stations','VOR-Stationen'),'nd:NDB':t('NDB beacons','NDB-Funkfeuer'),
+  'nd:ARPT':t('Airports','Flughäfen'),'nd:WX':t('Weather radar','Wetterradar'),
+  'nd:TERR':t('Terrain','Gelände'),'nd:TRAF':t('Traffic','Verkehr'),
+  'nd:VOR1':t('Bearing 1','Peilung 1'),'nd:VOR2':t('Bearing 2','Peilung 2'),
+  'nd:LS':t('Landing system','Landesystem'),'nd:VV':t('Vertical view','Höhenprofil'),
   dome:t('Dome light','Deckenlicht'),belts:t('Seat belt sign','Anschnallzeichen'),apu:'APU MASTER',
   apuBat:'APU BAT',bleed:'APU BLEED',start:'APU START'
 }
@@ -76,8 +94,12 @@ export function valueText(state,id){
     if(rest.some(e=>Math.abs(e.thrust-first.thrust)>.005))return t('Split','Getrennt')
     return Math.round(first.thrust*100)+'%'
   }
-  if(id.startsWith('thrust')||id==='flood'||id==='brightness')return Math.round(value*100)+'%'
+  if(id.startsWith('thrust')||Object.hasOwn(dimmers,id))return Math.round(value*100)+'%'
   if(id==='mode')return state.mode
+  if(id==='wiper')return [t('Off','Aus'),t('Slow','Langsam'),t('Fast','Schnell')][value]
+  if(id==='bagPage')return controlName('bag:'+bagTabs[value])
+  if(id==='ndMode')return ndModes[value]
+  if(id.startsWith('nd:'))return value?t('On','Ein'):t('Off','Aus')
   if(id==='start'&&state.apu.available)return 'AVAIL'
   if(id==='flaps')return ['0','1+F','2','3','FULL'][value]
   if(id==='spoilers')return value*25+'%'

@@ -1,4 +1,6 @@
 import {black,white,green,cyan,yellow,red,magenta,slate,pale,panel,rad,clamp,pad,flapLabels,heading,selected,altitude} from './avionics-paint.js'
+import {airportTabs,ndModes} from './systems.js'
+import {paintRadar} from './radar.js'
 
 // The aircraft is parked. The heading bug and target readouts follow the
 // selector knobs, but the horizon, map and speed tape stay with the airframe.
@@ -149,7 +151,17 @@ export function pfd(p,s){
     line(green,2,167,135,167,233)
     box(163,180,8,8,black,yellow,2)
   }
-  label(167,275,'0',18,green)
+  if(s.layers.LS){
+    label(38,17,'ILS 25C',13,magenta)
+    label(38,35,'250°',13,magenta)
+    for(const n of [-2,-1,1,2]){
+      p.arc(270,184+n*20,3,0,360,white,1.3)
+      p.arc(167+n*20,286,3,0,360,white,1.3)
+    }
+    p.shape(magenta,264,184,270,176,276,184,270,192)
+    p.shape(magenta,159,286,167,281,175,286,167,291)
+  }
+  label(167,271,'0',18,green)
   headingTape(p,s)
   controls(p,s)
 }
@@ -164,14 +176,8 @@ function aircraft(p,x,y,r=1){
   line(yellow,2.6,-7,15,0,12,7,15)
   c.restore()
 }
-function waypoint(p,x,y,name,color=green){
-  p.line(color,1.5,x,y-5,x+5,y,x,y+5,x-5,y,x,y-5)
-  p.box(x+7,y-14,name.length*6.7+2,13,black)
-  p.label(x+8,y-7,name,11,color,'left')
-}
-function compass(p,s){
+function compass(p,s,r,x,y){
   const {c,label,arc,line,shape,tick}=p
-  const r=247,x=192,y=320
   arc(x,y,r,-51,51,white,1.5)
   for(let i=-10;i<=10;i++){
     const a=5*i
@@ -242,67 +248,221 @@ function profile(p,s){
   c.restore()
 }
 
-export function nd(p,s){
-  const {c,label,arc,line,clip}=p
-  const span=s.range||40,scale=247/span
-  clip(0,0,384,362)
-  label(8,15,'GS  0  TAS  ---',12,white,'left')
-  label(8,33,'250° / 08',13,green,'left')
-  label(376,15,'EDDF  25C',13,green,'right')
-  label(376,33,span+' NM',13,cyan,'right')
-  compass(p,s)
+// Track-up arc, rotating roses and north-up plan all use one map transform.
+// The display remains parked. Only the selected heading, range and display
+// settings move while comparing the two screens.
+const symbols={
+  VORD:aids,
+  WPT:[[-3.4,5,'DF191'],[4,6,'DF620'],[-6,13,'SOBRA'],[10,18,'ANEKI'],[-16,22,'KOMIB'],
+    [11,33,'TAKIT'],[-17,47,'NOVUM'],[34,54,'BIBTI'],[-52,110,'TIMIS'],[132,350,'BETEX']],
+  ARPT:[[-4,3,'EDFE'],[3.2,6,'EDFZ'],[-8.5,15,'EDFM'],[12,18,'EDFK'],[-17,24,'EDFH'],
+    [14,39,'ETAR'],[-27,51,'EDDK'],[36,71,'EDDL'],[-37,125,'EBBR'],[111,210,'EHAM']],
+  NDB:[[-3,5,'FR'],[4.2,5,'FW'],[8,13,'WIB'],[-10,17,'MZ'],[13,22,'RDE'],
+    [-18,34,'KBO'],[18,63,'KN'],[-35,114,'LUX'],[77,211,'EH']]
+}
+function north(p,x,y){
+  p.label(x,y-15,'N',12)
+  p.shape(white,x,y-5,x+5,y+11,x,y+7,x-5,y+11)
+}
+function rose(p,s,x,y,r,plan){
+  const {c,arc,label,tick,line,shape}=p
+  arc(x,y,r,0,360,white,1.5)
+  if(plan){
+    for(const [a,d] of ['N','E','S','W'].entries()){
+      const t=a*Math.PI*.5
+      label(x+(r+14)*Math.sin(t),y-(r+14)*Math.cos(t),d,14)
+    }
+    north(p,347,70)
+  }else{
+    for(let i=0;i<72;i++){
+      const a=i*5
+      tick(x,y,r,a,i%2?5:9)
+      if(i%6===0){
+        c.save()
+        c.translate(x,y)
+        c.rotate(a*rad)
+        label(0,-r-13,pad((heading+a)%360/10),12)
+        c.restore()
+      }
+    }
+    line(yellow,2.1,x,y-r-10,x,y-r+8)
+    c.save()
+    c.translate(x,y)
+    c.rotate(selected(s)*rad)
+    shape(cyan,-6,-r,6,-r,0,-r+11)
+    c.restore()
+  }
   c.setLineDash([6,5])
-  for(let i=1;i<=3;i++)arc(192,320,247*i/4,-78,78,white,1.1)
+  arc(x,y,r*.5,0,360,pale,1)
   c.setLineDash([])
-  for(let i=1;i<=3;i++){
-    const r=247*i/4
-    label(192-.74*r,313-.74*r,Number((span*i/4).toFixed(1)),11,cyan)
+  label(x-.5*r,y-12,s.range*.5,11,cyan)
+}
+function navigation(p,s,mode,x,y,r){
+  const {line,c,arc,label,box,shape}=p
+  const plan=mode==='PLAN',rotation=plan?heading*rad:0
+  const scale=r/s.range,du=Math.cos(rotation)*scale,dv=Math.sin(rotation)*scale
+  const project=(u,v)=>[x+du*u+dv*v,y+dv*u-du*v]
+  // Keep the scale and radio bearings readable when layers are combined.
+  const labels=[[x-20,y-22,x+20,y+22]]
+  for(let i=0;i<2;i++)if(s.layers['VOR'+(i+1)]){
+    const [u,v]=aids[i],bearing=Math.atan2(u,v)+rotation
+    const cx=x+(r-21)*Math.sin(bearing),cy=y-(r-21)*Math.cos(bearing)
+    labels.push([cx-10,cy-10,cx+10,cy+10])
   }
-  const marks=[]
-  function mark(x,y,name,color){
-    if(marks.some(([u,v])=>Math.abs(u-x)<51&&Math.abs(v-y)<21))return
-    marks.push([x,y])
-    waypoint(p,x,y,name,color)
-  }
-  const a=selected(s)
-  if(Math.abs(a)<=50){
-    c.setLineDash([10,7])
-    line(cyan,1.2,192,320,192+246*Math.sin(a*rad),320-246*Math.cos(a*rad))
+  paintRadar(p,s,x,y,r,rotation)
+  if(mode==='ARC'){
+    compass(p,s,r,x,y)
+    c.setLineDash([6,5])
+    for(let i=1;i<=3;i++)arc(x,y,r*i/4,-78,78,white,1.1)
     c.setLineDash([])
+    for(let i=1;i<=3;i++){
+      const d=r*i/4,u=x-.74*d,v=y-7-.74*d
+      label(u,v,s.range*i/4,11,cyan)
+      labels.push([u-12,v-7,u+12,v+7])
+    }
+  }else{
+    rose(p,s,x,y,r,plan)
+    labels.push([x-.5*r-12,y-19,x-.5*r+12,y-5])
   }
+
   c.save()
   c.beginPath()
-  c.arc(192,320,246,0,Math.PI*2)
+  c.arc(x,y,r-1,0,Math.PI*2)
   c.clip()
-  for(let i=1;i<course.length;i++){
-    const [u,v]=course[i-1],[x,y]=course[i]
-    if(v>span)break
-    line(green,2.2,192+u*scale,320-v*scale,192+x*scale,320-y*scale)
+  const a=selected(s)*rad+rotation
+  if(mode==='NAV'||mode==='PLAN'||mode==='ARC'&&Math.abs(selected(s))<=50){
+    c.setLineDash([10,7])
+    line(cyan,1.2,x,y,x+r*Math.sin(a),y-r*Math.cos(a))
+    c.setLineDash([])
   }
-  let last=320
-  for(const [x,y,t] of course){
-    const sx=192+x*scale,sy=320-y*scale
-    if(Math.hypot(x,y)*scale>232||last-sy<28)continue
-    mark(sx,sy,t,green)
-    last=sy
+  if(mode==='LS'||mode==='VOR'){
+    const approach=mode==='LS',color=approach?magenta:cyan
+    c.save()
+    c.translate(x,y)
+    c.rotate(approach?0:Math.atan2(aids[0][0],aids[0][1]))
+    for(const i of [-2,-1,1,2])arc(23*i,0,3,0,360,white,1.4)
+    line(color,2.4,0,-r+6,0,-32,0,-48,-8,-34,0,-48,8,-34)
+    line(color,2.4,0,32,0,r-10)
+    line(color,3,0,-27,0,27)
+    c.restore()
+  }else{
+    line(green,2.2,...course.flatMap(([u,v])=>project(u,v)))
   }
-  for(const [x,y,t] of aids)if(Math.hypot(x,y)*scale<216&&y*scale>62&&Math.abs(x*scale)<142)
-    mark(192+x*scale,320-y*scale,t,magenta)
+
+  // Draw constraints and then optional aids, in that order. Keep the
+  // symbol labels clear of the aircraft and more important flight-plan text.
+  function space(u,v,right,bottom){
+    if(labels.some(([a,b,c,d])=>u<c&&v<d&&right>a&&bottom>b))return false
+    labels.push([u,v,right,bottom])
+    return true
+  }
+  function mark(leg,route,layer){
+    const [u,v,name,,,ft]=leg
+    const [sx,sy]=project(u,v)
+    const constraint=route&&s.layers.CSTR
+    const d=Math.hypot(u,v)*scale
+    if(d<(route?28:40)||d>r-12||sx<7||sx>377)return
+    // Keep both the label and the fix inside the circle. In north-up
+    // plan a first fix off the left wing often needs a left-facing label.
+    const w=name.length*6.7+2,h=constraint?25:13
+    function place(side){
+      const end=sx+side*(w+7)
+      return end>2&&end<382&&Math.hypot(end-x,sy-14-y)<r-2&&
+        space(Math.min(sx-6,end),sy-16,Math.max(sx+6,end),sy+(constraint?14:7))
+    }
+    const dx=place(1)?1:place(-1)?-1:0
+    if(!dx)return
+    const color=route?green:magenta
+    if(layer==='ARPT'){
+      for(let i=0;i<4;i++)p.tick(sx,sy,6,i*45,12,color)
+    }else if(layer==='NDB'){
+      arc(sx,sy,5,0,360,color,1.5)
+      box(sx-1,sy-1,2,2,color)
+    }else if(layer==='VORD'){
+      line(color,1.5,sx-5,sy,sx-2.5,sy-4,sx+2.5,sy-4,sx+5,sy,sx+2.5,sy+4,sx-2.5,sy+4,sx-5,sy)
+    }else line(color,1.5,sx,sy-5,sx+5,sy,sx,sy+5,sx-5,sy,sx,sy-5)
+    const align=dx>0?'left':'right'
+    box(sx+7*dx-(dx<0?w:0),sy-14,w,h,black)
+    label(sx+8*dx,sy-7,name,11,color,align)
+    if(constraint)label(sx+8*dx,sy+6,ft>=10000?'FL'+ft/100:ft,11,magenta,align)
+  }
+  if(mode!=='LS'&&mode!=='VOR')for(const leg of course)mark(leg,true)
+  for(const [key,points] of Object.entries(symbols)){
+    if(s.layers[key])for(const point of points)mark(point,false,key)
+  }
+  if(s.layers.TRAF){
+    for(const [u,v,text] of [[-2.1,2,'+09'],[3,4,'+24'],[-5,7,'+35'],[12,9,'+52'],[-15,28,'+96'],[29,48,'+140']]){
+      const [tx,ty]=project(u,v)
+      const dist=Math.hypot(u,v)*scale
+      const w=3.5*text.length+1
+      if(dist<22||dist>r-19||!space(tx-w,ty-21,tx+w,ty+7))continue
+      box(tx-w,ty-20,2*w,13,black)
+      shape(cyan,tx,ty-6,tx+5,ty,tx,ty+6,tx-5,ty)
+      label(tx,ty-13,text,11,cyan)
+      line(cyan,1.4,tx+8,ty+6,tx+8,ty-5,tx+6,ty-2,tx+8,ty-5,tx+10,ty-2)
+    }
+  }
   c.restore()
-  aircraft(p,192,320)
+  c.save()
+  c.translate(x,y)
+  c.rotate(rotation)
+  aircraft(p,0,0,mode==='ARC'?1:.86)
   c.restore()
-  profile(p,s)
 }
 
-export function airport(p){
-  const {c,label,line,box,clip}=p
-  clip(0,0,384,413)
-  box(0,0,384,415,'#161f2a')
-  c.translate(185,221)
-  c.rotate(.35)
+export function nd(p,s){
+  const {label,c,line,clip,box}=p
+  const mode=ndModes[s.ndMode],{VV,WX,TERR,TRAF}=s.layers
+  const arc=mode==='ARC',bottom=VV?362:492
+  const r=arc?(VV?247:355):(VV?129:161)
+  const x=192,y=arc?73+r:(VV?194:244)
+  clip(0,0,384,bottom)
+  navigation(p,s,mode,x,y,r)
+  label(8,15,'GS  0  TAS  ---',12,white,'left')
+  label(8,33,'250° / 08',13,green,'left')
+  if(!arc)label(192,15,mode,13,cyan)
+  label(376,15,mode==='LS'?'ILS 25C':mode==='VOR'?'FFM':'EDDF  25C',13,green,'right')
+  label(376,33,s.range+' NM',13,cyan,'right')
+  if(WX||TERR)label(8,56,WX?'WX':'TERR',12,cyan,'left')
+  if(TRAF)label(8,75,'TRAF',11,cyan,'left')
+  for(const [i,side] of [-1,1].entries()){
+    const key='VOR'+(i+1)
+    if(!s.layers[key])continue
+    const [u,v,id]=aids[i]
+    const bearing=Math.atan2(u,v)+(mode==='PLAN'?heading*rad:0)
+    const a=side<0?8:376,align=side<0?'left':'right'
+    box(side<0?3:307,bottom-41,74,40,black)
+    label(a,bottom-30,key+' '+id,11,white,align)
+    label(a,bottom-14,Math.hypot(u,v).toFixed(1)+' NM',12,green,align)
+    c.save()
+    c.translate(x,y)
+    c.rotate(bearing)
+    line(white,1.6,-5,-r+23,0,-r+15,5,-r+23)
+    if(i)line(white,1.5,-5,-r+28,0,-r+20,5,-r+28)
+    c.restore()
+  }
+  c.restore()
+  if(VV)profile(p,s)
+}
+
+// One schematic for both displays. All crops follow the same painted
+// centreline from our stand, through the taxiway to the runway.
+export function airportPlan(p,x,y,scale,focusX=0,focusY=0,angle=.35){
+  const {c,label,line,box}=p
+  c.save()
+  c.translate(x,y)
+  c.scale(scale,scale)
+  c.rotate(angle)
+  c.translate(-focusX,-focusY)
   for(const sign of [-1,1]){
     const y=sign*155
     box(-310,y-14,620,28,'#465368',pale)
+    if(sign<0){
+      for(const pos of [-284,284]){
+        box(pos-23,y-13,46,26,'#2d3747')
+        label(pos,y+1,pos<0?'07C':'25C',14)
+      }
+    }
     c.setLineDash([9,7]);line(white,1.4,-310,y,310,y);c.setLineDash([])
     for(let i=0;i<2;i++)line(yellow,1.9,-310,y-sign*(28+i*17),310,y-sign*(28+i*17))
     for(let i=-5;i<=5;i++){
@@ -331,15 +491,37 @@ export function airport(p){
     label(x+54,81,'L'+(i+5),9,yellow)
   }
   line(cyan,3,0,0,15,0,15,-92,131,-92,135,-110,135,-127,118,-155)
+  p.shape(cyan,116,-155,126,-149,119,-145)
+  if(scale>1.3){
+    box(75,-144,36,14,'#323744')
+    label(93,-137,'25C',10)
+  }
   c.restore()
-  aircraft(p,185,221,.91)
+  const px=x-scale*(focusX*Math.cos(angle)-focusY*Math.sin(angle))
+  const py=y-scale*(focusX*Math.sin(angle)+focusY*Math.cos(angle))
+  aircraft(p,px,py,clamp(scale*.91,.72,1.3))
+}
+
+const charts={
+  MAP:[1,0,0,'PPOS','0.5 NM'],ARPT:[.53,0,0,'AIRPORT','1 NM'],
+  RWY:[1.78,128,-124,'RUNWAY  25C','0.3 NM'],TWY:[1.53,73,-70,'TAXIWAY','0.3 NM'],
+  STAND:[2.64,6,-5,'STAND  C','0.2 NM']
+}
+export function airport(p,s){
+  const {c,label,box,clip}=p
+  const [scale,dx,dy,title,range]=charts[s.airport]||charts.MAP
+  clip(0,37,384,377)
+  box(0,37,384,377,'#161f2a')
+  airportPlan(p,185,221,scale,dx,dy)
+  c.restore()
   box(0,0,384,38,black)
   label(10,20,'EDDF',17,green,'left')
   label(374,20,'FRANKFURT',14,white,'right')
-  label(9,438,'PPOS',14,green,'left')
-  label(375,438,'0.5 NM',13,cyan,'right')
-  for(const [i,name] of ['MAP','ARPT','RWY','TWY','STAND','EXIT'].entries()){
-    box(4+i*63,457,60,27,i?panel:slate,pale,1)
+  label(9,438,title,14,green,'left')
+  label(375,438,range,13,cyan,'right')
+  for(const [i,name] of airportTabs.entries()){
+    const active=name===s.airport
+    box(4+i*63,457,60,27,active?slate:panel,active?cyan:pale,1)
     label(34+i*63,471,name,12,cyan)
   }
 }

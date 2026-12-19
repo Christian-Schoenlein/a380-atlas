@@ -15,7 +15,7 @@ try{
   const page=await browser.newPage({viewport:{width:1546,height:1978}})
   await page.addScriptTag({content:compiled.outputFiles[0].text})
   const {count,checks,errors,snapshots}=await page.evaluate(save=>{
-    const {initialState,operate,adjust,advance,renderDisplay,pages,ranges}=glass
+    const {initialState,operate,adjust,advance,renderDisplay,pages,ranges,ndModes,bagTabs,airportTabs}=glass
     const s=initialState(),errors=[],snapshots=[]
     const dims={RMP:[320,158],ISIS:[160,160],DDR:[160,160],BRAKE:[160,160],EFB:[444,300],CLOCK:[224,84]}
     const solid=document.createElement('canvas'),g=solid.getContext('2d',{alpha:false,willReadFrequently:true})
@@ -134,18 +134,53 @@ try{
     reacts('FUEL','main1 main2 main3 main4')
     reacts('WHEEL','park')
     reacts('BRAKE','park')
-    reacts('EWD','mode autoThrust park beacon belts nav taxi landing strobe eng1 eng2 eng3 eng4')
+    reacts('EWD','mode autoThrust park beacon belts nav taxi landing landingR strobe eng1 eng2 eng3 eng4')
     reacts('EWD','thrust1 thrust2 thrust3 thrust4',true)
     reacts('ENG','thrust1 thrust2 thrust3 thrust4',true)
-    reacts('PFD','fd autoThrust')
+    reacts('PFD','fd autoThrust nd:LS')
     reacts('PFD','hdg alt spd vs qnh flaps',true)
-    reacts('ND','hdg alt range',true)
+    reacts('ND','hdg alt range ndMode',true)
+    reacts('ND','nd:CSTR nd:WPT nd:VORD nd:NDB nd:ARPT nd:VOR1 nd:VOR2 nd:WX nd:TERR nd:TRAF nd:VV')
     reacts('ISIS','qnh',true)
     reacts('EFB','qnh flaps',true)
     reacts('F/CTL','flaps spoilers',true)
     const clock=paint('CLOCK')
     advance(s,1)
     if(clock===paint('CLOCK'))errors.push('Clock not ticking')
+    newSheet(4,2)
+    const modes=new Set()
+    const nav=structuredClone(s)
+    for(let i=0;i<ndModes.length;i++){
+      adjust(nav,'ndMode',i,true)
+      modes.add(paint('ND',i,1,2,2,nav))
+    }
+    if(modes.size!==ndModes.length)errors.push('Duplicate compass mode')
+    adjust(nav,'ndMode',3,true)
+    operate(nav,'nd:WX')
+    operate(nav,'nd:TRAF')
+    paint('ND',5,1,2,2,nav)
+    operate(nav,'nd:TERR')
+    operate(nav,'nd:CSTR')
+    paint('ND',6,1,2,2,nav)
+    operate(nav,'nd:LS')
+    paint('PFD',7,1,2,2,nav)
+    finish('navigation')
+    newSheet(3,2,444,300)
+    const tabs=new Set()
+    for(const [j,key] of bagTabs.entries()){
+      operate(nav,'bag:'+key)
+      tabs.add(paint('EFB',j,1,2,2,nav))
+    }
+    if(tabs.size!==bagTabs.length)errors.push('Duplicate flight bag page')
+    finish('bag')
+    newSheet(3,2)
+    tabs.clear()
+    for(const [j,key] of airportTabs.entries()){
+      operate(nav,'map:'+key)
+      tabs.add(paint('OANS',j,1,2,2,nav))
+    }
+    if(tabs.size!==airportTabs.length-1)errors.push('Airport views, Exit should restore the map')
+    finish('airport')
     newSheet(4,2)
     const charts=new Set()
     for(let i=0;i<ranges.length;i++){

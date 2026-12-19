@@ -2,6 +2,11 @@
 // and permissives illustrate cause and effect, not aircraft performance data.
 export const pages=['ENG','APU','BLEED','ELEC','FUEL','HYD','PRESS','COND','DOOR','F/CTL','WHEEL']
 export const ranges=[10,20,40,80,160,320,640]
+export const washDuration=6.8
+export const bagTabs=['FLIGHT','TAKEOFF','LANDING','AIRPORT','DOCS']
+export const airportTabs=['MAP','ARPT','RWY','TWY','STAND','EXIT']
+export const ndModes=['LS','VOR','NAV','ARC','PLAN']
+export const ndRows=[['CSTR','WPT','VORD','NDB','ARPT'],['VOR1','WX','TERR','TRAF','VOR2']]
 export const isStarting=e=>e.phase==='crank'||e.phase==='light'
 export const atIdle=e=>e.phase==='run'
 const clamp=(v,b=0,t=1)=>Math.min(t,Math.max(b,v))
@@ -21,8 +26,13 @@ export function initialState(){
       master:false,phase:'off',elapsed:0,n1:0,n2:0,n3:0,egt:ambient,ff:0,oil:0,thrust:0
     })),
     hdg:250,alt:5000,vs:0,spd:160,qnh:1016,range:40,fd:true,autoThrust:false,
-    beacon:false,nav:false,taxi:false,landing:false,strobe:false,belts:false,park:true,
-    flaps:0,spoilers:0,brightness:1,flood:.35,dome:false,
+    ndMode:3,layers:{CSTR:false,WPT:false,VORD:true,NDB:false,ARPT:false,
+      VOR1:true,WX:false,TERR:false,TRAF:false,VOR2:true,LS:false,VV:true},
+    beacon:false,nav:false,taxi:false,landing:false,landingR:false,turn:false,nose:false,
+    strobe:false,belts:false,park:true,flaps:0,spoilers:0,
+    brightness:1,glare:1,consoleLevel:1,flood:.35,dome:false,domeLevel:1,storm:false,lampTest:false,
+    wiper:0,washer:false,wash:0,
+    bagPage:1,bagLight:1,contrast:1,airport:'MAP',
     radio:{selected:0,input:'',active:['123.900','132.375','DATA'],standby:['120.500','121.500','120.150']}
   }
 }
@@ -36,7 +46,7 @@ function electrical(s){
   if(bus!==s.power){
     s.power=bus
     s.boot=0
-    if(!bus){s.bleed=false;s.autoThrust=false}
+    if(!bus){s.bleed=false;s.autoThrust=false;s.lampTest=false;s.wash=0;s.washer=false}
   }
 }
 
@@ -63,12 +73,17 @@ function beforeStart(s,i){
   return null
 }
 
-const toggles=['beacon','nav','taxi','landing','strobe','belts','dome','park','fd','autoThrust','apuBat']
+const toggles=['beacon','nav','taxi','landing','landingR','turn','nose','strobe','belts',
+  'dome','storm','lampTest','park','fd','autoThrust','apuBat']
 const banks={ext:'ground',bat:'batteries',gen:'gen',apuGen:'apuGenerators',pack:'packs',air:'air',main:'main'}
+export const dimmers={
+  brightness:[.2,1.3,.05],glare:[.1,1.4,.05],consoleLevel:[.1,1.4,.05],
+  flood:[0,1,.05],domeLevel:[0,1,.05],bagLight:[.1,1.4,.05],contrast:[.5,1.4,.05]
+}
 export const dials={
   spd:[100,399,1],hdg:[0,359,1],alt:[0,43000,100],vs:[-6000,6000,100],
   qnh:[950,1050,1],range:[0,6,1],flaps:[0,4,1],spoilers:[0,4,1],
-  brightness:[.2,1.3,.05],flood:[0,1,.05]
+  wiper:[0,2,1],bagPage:[0,bagTabs.length-1,1],ndMode:[0,ndModes.length-1,1],...dimmers
 }
 export function adjust(s,id,by,absolute=false){
   if(!Number.isFinite(by))return
@@ -86,6 +101,7 @@ export function adjust(s,id,by,absolute=false){
   const n=Math.round(value/step)*step
   const bounded=clamp(Math.round(n*100)/100,lo,hi)
   s[id]=id==='range'?ranges[bounded]:id==='hdg'?(n%360+360)%360:bounded
+  if(id==='domeLevel')s.dome=bounded>0
   if(id==='flaps'||id==='spoilers')s.page='F/CTL'
 }
 
@@ -115,7 +131,21 @@ function tune(r,key){
 export function operate(s,id){
   const n=+id.slice(-1)-1,bank=banks[id.slice(0,-1)]
   const a=s.apu
-  if(id.startsWith('radio:')){
+  if(id.startsWith('nd:')&&Object.hasOwn(s.layers,id.slice(3))){
+    if(!s.power)return 'ext1'
+    const key=id.slice(3),on=!s.layers[key]
+    // The top row shares one overlay. Weather and terrain also share
+    // their raster layer, independently of bearings and traffic.
+    if(ndRows[0].includes(key))for(const item of ndRows[0])s.layers[item]=false
+    if(key==='WX'||key==='TERR')s.layers.WX=s.layers.TERR=false
+    s.layers[key]=on
+  }else if(id.startsWith('bag:')&&bagTabs.includes(id.slice(4))){
+    if(!s.power)return 'ext1'
+    s.bagPage=bagTabs.indexOf(id.slice(4))
+  }else if(id.startsWith('map:')&&airportTabs.includes(id.slice(4))){
+    if(!s.power)return 'ext1'
+    s.airport=id==='map:EXIT'?'MAP':id.slice(4)
+  }else if(id.startsWith('radio:')){
     if(!s.power)return 'ext1'
     tune(s.radio,id.slice(6))
   }else if(bank&&s[bank]?.[n]!==undefined){
@@ -123,8 +153,14 @@ export function operate(s,id){
     s.page=bank==='main'?'FUEL':bank==='packs'||bank==='air'?'BLEED':'ELEC'
     if(bank==='main'&&!s.main[n])stop(s.engines[n])
   }else if(toggles.includes(id)){
+    if(id==='lampTest'&&!s.power)return 'ext1'
     s[id]=!s[id]
+    if(id==='dome'&&s.dome&&!s.domeLevel)s.domeLevel=1
     if(id==='park')s.page='WHEEL'
+  }else if(id==='washer'){
+    if(!s.power)return 'ext1'
+    s.washer=true
+    s.wash=washDuration
   }else if(id==='apu'){
     if(!a.master&&!s.power)return 'ext1'
     a.master=!a.master
@@ -166,7 +202,7 @@ export function operate(s,id){
     const [min,max]=dials[id]
     if(id==='range'&&s.range===ranges.at(-1))s.range=ranges[0]
     else if(s[id]===max)adjust(s,id,min,true)
-    else adjust(s,id,id==='flood'||id==='brightness'?3:1)
+    else adjust(s,id,Object.hasOwn(dimmers,id)?3:1)
   }
   electrical(s)
   return null
@@ -213,6 +249,10 @@ function turbine(s,e,i,dt){
 }
 function tick(s,dt){
   s.time+=dt
+  if(s.wash){
+    s.wash=Math.max(0,s.wash-dt)
+    if(s.wash<washDuration-.3)s.washer=false
+  }
   const a=s.apu
   if(a.start&&!a.available&&(!s.power||!s.apuBat))a.start=false
   if(a.master&&(a.start||a.available)){

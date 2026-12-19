@@ -71,7 +71,8 @@ export function ewd(p,s){
   let right=285
   for(const [on,v] of [
     [s.bleed,'APU BLEED'],[s.belts,'SEAT BELTS'],[s.park,'PARK BRK ON'],
-    [s.beacon,'BEACON ON'],[s.nav,'NAV & LOGO'],[s.landing,'LDG LT'],
+    [s.beacon,'BEACON ON'],[s.nav,'NAV & LOGO'],
+    [s.landing||s.landingR,'LDG LT  '+(s.landing?'L ':'')+(s.landingR?'R':'')],
     [s.strobe,'STROBE ON'],[s.taxi,'TAXI LT']
   ])if(on){
     label(204,right,v,14,green,'left')

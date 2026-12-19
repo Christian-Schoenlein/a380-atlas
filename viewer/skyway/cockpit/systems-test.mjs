@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {initialState,guide,operate,adjust,advance,pages,atIdle,isStarting} from './systems.js'
+import {PerspectiveCamera,Box3,Vector3} from 'three'
+import {initialState,guide,operate,adjust,advance,pages,atIdle,isStarting,
+  bagTabs,airportTabs,ndModes,ndRows,dimmers,washDuration} from './systems.js'
 import {controls,byID} from './layout.js'
+import {cameraRig} from './camera.js'
 import {sections,stations,controlName,targetId,stepText,waiting} from './labels.js'
 
 function move(s,...ids){
@@ -135,6 +138,58 @@ test('numerical limits, heading wrap and every SD page',()=>{
   for(let i=0;i<pages.length;i++){sequence.push(s.page);move(s,'nextPage')}
   assert.deepEqual(sequence,pages)
 })
+test('independent lamp banks, momentary washer and dimmer travel',()=>{
+  const s=initialState()
+  for(const id of ['lampTest','washer'])assert.equal(operate(s,id),'ext1')
+  move(s,'ext1','landingR','lampTest','washer',.22)
+  assert.ok(s.landingR&&!s.landing&&s.washer&&s.lampTest)
+  move(s,.18,'landing','landingR')
+  assert.ok(!s.washer&&s.wash>0&&s.landing&&!s.landingR)
+  move(s,'washer')
+  assert.equal(s.wash,washDuration)
+  move(s,washDuration+.05)
+  assert.equal(s.wash,0)
+  move(s,'washer','ext1')
+  assert.ok(!s.wash&&!s.washer&&!s.lampTest)
+  for(const [id,[lo,hi]] of Object.entries(dimmers)){
+    adjust(s,id,-1,true);assert.equal(s[id],lo)
+    if(id==='domeLevel')assert.ok(!s.dome)
+    adjust(s,id,2,true);assert.equal(s[id],hi)
+    move(s,id);assert.equal(s[id],lo)
+  }
+  move(s,'dome')
+  assert.equal(s.domeLevel,1)
+  for(let n=0;n<3;n++){move(s,'wiper');assert.equal(s.wiper,(n+1)%3)}
+})
+test('screen tabs and panel controls share one selection',()=>{
+  const s=initialState()
+  for(const id of ['bag:FLIGHT','map:RWY','nd:WX'])assert.equal(operate(s,id),'ext1')
+  move(s,'ext1')
+  for(const [index,name] of bagTabs.entries()){
+    move(s,'bag:'+name)
+    assert.equal(s.bagPage,index)
+    move(s,'bagPage')
+    assert.equal(s.bagPage,(index+1)%bagTabs.length)
+  }
+  for(const name of airportTabs){
+    move(s,'map:'+name)
+    assert.equal(s.airport,name==='EXIT'?'MAP':name)
+  }
+  for(const [index] of ndModes.entries()){
+    adjust(s,'ndMode',index,true)
+    move(s,'ndMode')
+    assert.equal(s.ndMode,(index+1)%ndModes.length)
+  }
+  for(const key of ndRows[0]){
+    move(s,'nd:'+key)
+    assert.deepEqual(ndRows[0].filter(name=>s.layers[name]),[key])
+  }
+  move(s,'nd:ARPT','nd:TERR','nd:TRAF','nd:WX')
+  assert.ok(s.layers.WX&&!s.layers.TERR&&s.layers.TRAF&&!s.layers.ARPT)
+  move(s,'nd:WX','nd:VV')
+  assert.ok(!s.layers.WX&&!s.layers.TERR&&!s.layers.VV)
+  assert.deepEqual(initialState().layers,running().layers)
+})
 test('radio line keys, correction, entry and transfer stay local to each session',()=>{
   const s=initialState()
   assert.equal(operate(s,'radio:5'),'ext1')
@@ -153,6 +208,28 @@ test('all controls have a named station, finite placement and action labels',()=
     assert.ok(all.includes(c.view)&&stations[c.view],c.id)
     assert.ok(c.at.toArray().every(Number.isFinite),c.id)
     assert.ok(controlName(c.id))
+  }
+})
+test('observer transitions go around both seat backs and headrests',()=>{
+  // Extents of parts 660–662, mirrored for the first officer.
+  const head=new Box3(new Vector3(3.407,.457,6.935),new Vector3(3.600,.835,7.242))
+  const seat=new Box3(new Vector3(3.298,.411,6.313),new Vector3(3.663,.881,6.967))
+  for(const [width,height] of [[1536,960],[390,740],[667,320]]){
+    const live=new PerspectiveCamera(65,width/height,.006,180)
+    const rig=cameraRig({width,height,live,orbit:{target:new Vector3()}},false)
+    for(const [name,detail] of [['captain'],['ois'],['pilots'],['captain','right']]){
+      for(const to of [name,'deck']){
+        rig.move(to,to===name&&detail)
+        for(let i=0;i<180&&rig.moving;i++){
+          rig.animate(1/120)
+          const eye=live.position.clone()
+          eye.y=Math.abs(eye.y)
+          assert.ok(Math.min(head.distanceToPoint(eye),seat.distanceToPoint(eye))>.085,name+' '+eye.toArray())
+        }
+        assert.ok(!rig.moving)
+      }
+    }
+    rig.dispose()
   }
 })
 test('guide can always resume after a detour in free play',()=>{

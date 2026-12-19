@@ -23,6 +23,13 @@ const name=(el,v)=>{el.title=v;el.setAttribute('aria-label',v)}
 const free=t('Free play','Freies Spiel'),guided=t('Guided start','Geführter Start')
 const retry=t('Restart','Neu starten'),panels=t('Panels','Instrumente')
 const marks=t('Show controls','Schalter markieren'),recenter=t('Center view','Blick zentrieren')
+// The existing arrow takes the visitor straight to the affected instrument.
+const previews={
+  glare:'fcu',consoleLevel:'radio',brightness:'pilots',flood:'deck',domeLevel:'interior',range:'pilots',
+  ndMode:'pilots',qnh:'pilots',
+  dome:'deck',storm:'deck',lampTest:'electric',landing:'captain',landingR:'captain',turn:'captain',taxi:'captain',nose:'captain',
+  wiper:'captain'
+}
 const prev=t('Decrease','Verringern'),next=t('Increase','Erhöhen')
 const hot=t('All four engines running','Alle vier Triebwerke laufen')
 const clock=()=>performance.now()
@@ -39,7 +46,7 @@ export function interfaceFor(api){
   const listen=(target,type,fn)=>target.addEventListener(type,fn,{signal:life.signal})
   let popup='',anchor,until=0,picked
   const actionText=id=>stepText(id)[0]
-  const caption=id=>id.startsWith('radio:')?controlName(id):controlName(id)+' · '+valueText(s,id)
+  const caption=id=>/^(radio|bag|map):/.test(id)?controlName(id):controlName(id)+' · '+valueText(s,id)
   root.innerHTML=`<style>${style}</style>
     <div id="canvas" aria-hidden="true"></div>
     <div id="layer" hidden></div>
@@ -119,7 +126,7 @@ export function interfaceFor(api){
   el('mode').onclick=()=>{
     const finished=s.engines.every(e=>e.phase==='run')&&s.mode==='NORM'&&s.power&&s.beacon
     const entries=session.guided||!finished?[{id:'change',word:session.guided?free:guided,icon:'compass',select:()=>api.guided(!session.guided)}]:[]
-    if(!session.guided)entries.push({id:'center',word:recenter,icon:'aim',select:()=>api.visit(rig.view)})
+    if(!session.guided)entries.push({id:'center',word:recenter,icon:'aim',select:api.center})
     entries.push({id:'restart',word:retry,icon:'replay',select:()=>show('confirm',el('mode'),[
       {id:'yes',word:t('Reset to cold & dark','Alles ausschalten'),icon:'replay',select:api.restart},
       {id:'cancel',word:t('Cancel','Abbrechen'),select:()=>{}}
@@ -166,6 +173,7 @@ export function interfaceFor(api){
     aim.guide()
     if(!api.reduced)el('instruction').animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:280})
   }
+  let lit=false
   function update(projection){
     if(!rpm.hidden){
       for(const [i,e] of s.engines.entries()){
@@ -176,7 +184,9 @@ export function interfaceFor(api){
         n.parentElement.style.setProperty('--reading',(live?e.n1:0).toFixed(1)+'%')
       }
     }
-    if(projection||session.guided)aim.update()
+    const ready=s.power&&s.boot>=1
+    if(projection||session.guided||ready!==lit)aim.update()
+    lit=ready
     if(session.guided){
       const {id,progress}=api.step,wait=waiting(id)
       const disabled=!api.ready||wait
@@ -190,7 +200,8 @@ export function interfaceFor(api){
     }else if(!notice.hidden&&until&&clock()>until)notice.hidden=true
   }
   function flash(label,go,ms=2300){
-    text(notice,label)
+    // Replace the previous arrow too, even when a key repeats its message.
+    notice.textContent=label
     notice.hidden=false
     notice.onclick=go?()=>{notice.hidden=true;go()}:()=>{notice.hidden=true}
     notice.dataset.action=String(!!go)
@@ -218,7 +229,9 @@ export function interfaceFor(api){
     }
     aim.station()
     text(el('announce'),stations[id])
-    if(id==='thrust')readout('thrust')
+    if(!s.power&&(id==='ois'||sections[3][1].includes(id))){
+      flash(stepText('ext1')[0],()=>api.visit('electric'),4400)
+    }else if(id==='thrust')readout('thrust')
     else if(id==='radio')flash(t('Left swaps · Right selects · Enter six digits','Links tauschen · Rechts wählen · Sechs Ziffern'),null,5200)
     else if(id==='system')flash(t('Tap the display to change pages','Anzeige antippen zum Blättern'),null,3200)
   }
@@ -233,12 +246,26 @@ export function interfaceFor(api){
     slider.setAttribute('aria-label',controlName(id))
     slider.setAttribute('aria-valuetext',valueText(s,id))
     slider.style.setProperty('--pos',(Number(slider.value)-a)/(b-a)*100+'%')
-    el('link').hidden=!thrust
-    if(thrust)text(el('link'),id==='thrust'?t('Idle','Leerlauf'):t('All','Alle'))
+    const link=el('link')
+    link.hidden=!thrust&&!previews[id]
+    if(thrust){
+      link.textContent=id==='thrust'?t('Idle','Leerlauf'):t('All','Alle')
+      name(link,link.textContent)
+    }else if(!link.hidden){
+      link.innerHTML=icon('arrow')
+      name(link,id==='wiper'?t('Right windscreen','Rechte Frontscheibe'):stations[previews[id]])
+    }
     selection.hidden=false
     notice.hidden=true
   }
-  el('link').onclick=()=>{if(picked==='thrust')api.action('thrust',0);else readout('thrust')}
+  el('link').onclick=()=>{
+    if(previews[picked]){
+      const detail=picked==='wiper'?'right':picked==='qnh'?'PFD':picked==='ndMode'||picked==='range'?'ND':false
+      api.visit(previews[picked],detail)
+    }
+    else if(picked==='thrust')api.action('thrust',0)
+    else readout('thrust')
+  }
   el('dec').onclick=()=>api.increment(picked,-1)
   el('inc').onclick=()=>api.increment(picked,1)
   slider.oninput=()=>api.action(picked,Number(slider.value))
@@ -246,14 +273,23 @@ export function interfaceFor(api){
     if(id.startsWith('thrust')||Object.hasOwn(dials,id))return readout(id)
     selection.hidden=true
     picked=null
-    if(id.startsWith('radio:')){
+    if(id.startsWith('map:')||id.startsWith('bag:')){
+      notice.hidden=true
+      text(el('announce'),controlName(id))
+      if(id==='map:EXIT')api.visit('deck')
+      if(id==='bag:AIRPORT')flash(stations.airport,()=>api.visit('airport'))
+    }else if(id.startsWith('nd:')){
+      flash(caption(id),()=>api.visit('pilots',id==='nd:LS'?'PFD':'ND'))
+    }else if(id==='washer'){
+      flash(controlName(id),()=>api.visit('captain',true),3400)
+    }else if(id.startsWith('radio:')){
       const {selected,input,standby}=s.radio
       flash('VHF '+(selected+1)+' · STBY  '+(input||standby[selected]),null,1200)
     }else if(id.startsWith('sd:')||id==='nextPage'){
       flash(s.page,rig.view==='system'?null:()=>api.visit('system'))
     }else{
-      const where=id.startsWith('eng')?'instruments':id==='apu'||id==='bleed'||id==='start'||id.startsWith('ext')?'system':null
-      flash(caption(id),where?()=>api.visit(where):null)
+      const where=previews[id]||(id.startsWith('eng')?'instruments':id==='apu'||id==='bleed'||id==='start'||id.startsWith('ext')?'system':null)
+      flash(caption(id),where?()=>api.visit(where,id==='landingR'?'right':where==='captain'):null)
     }
   }
   function blocked(id){
@@ -281,7 +317,7 @@ export function interfaceFor(api){
       api.action('radio:'+(key==='Backspace'?'erase':key==='Delete'?'clear':key))
     }else if(!active||active===host){
       if(session.guided&&['Enter',' '].includes(key)&&!e.repeat){e.preventDefault();aim.go()}
-      if(!session.guided&&key.toLowerCase()==='r')api.visit(rig.view)
+      if(!session.guided&&key.toLowerCase()==='r')api.center()
       if(!session.guided&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)){
         e.preventDefault()
         rig.turn(key==='ArrowLeft'?50:key==='ArrowRight'?-50:0,key==='ArrowUp'?50:key==='ArrowDown'?-50:0)

@@ -55,7 +55,7 @@ export function targets(api,dom){
     tooltip.textContent=jump?stations[jump]:dom.caption(id)
     tooltip.style.left=clamp(o.a.x,Math.min(116,stage.width/2),Math.max(stage.width-116,stage.width/2))+'px'
     const above=o.a.y>106
-    tooltip.style.top=(above?o.a.y-o.r-41:o.a.y+o.r+7)+'px'
+    tooltip.style.top=clamp(above?o.a.y-o.h-41:o.a.y+o.h+7,5,stage.height-43)+'px'
     tooltip.hidden=false
   }
   function station(){
@@ -68,7 +68,7 @@ export function targets(api,dom){
       const node=document.createElement('button')
       const o={node,item:c}
       node.type='button'
-      node.className=c.jump?'jump':'point'
+      node.className=c.jump?'jump':c.kind==='tab'?'point sheet':'point'
       node.setAttribute('aria-label',c.jump?stations[c.jump]:controlName(c.id))
       if(c.id)node.dataset.control=c.id
       if(c.jump)node.dataset.jump=c.jump
@@ -115,12 +115,16 @@ export function targets(api,dom){
       const {item,node}=o
       const a=o.a=aim(item)
       if(item.label)o.label=aim(item.label)
-      o.r=clamp(a.width*.53,21,item.kind==='screen'?121:85)
+      const tab=item.kind==='tab'
+      o.r=tab?Math.max(20,a.width*.5):clamp(a.width*.53,21,item.kind==='screen'?121:85)
+      o.h=tab?Math.max(19,a.width*.5*item.height/item.size):o.r
       const covered=a.y<68&&Math.abs(a.x-stage.width/2)<117||a.y>stage.height-83&&Math.abs(a.x-stage.width/2)<260
-      node.hidden=!a.visible||!!(item.jump&&(covered||seen.some(v=>activeRadius(a,v)<43)))
+      node.hidden=!a.visible||tab&&(!session.state.power||session.state.boot<1)||
+        !!(item.jump&&(covered||seen.some(v=>activeRadius(a,v)<43)))
       if(!node.hidden){
         seen.push(a)
-        node.style.width=node.style.height=o.r*2+'px'
+        node.style.width=o.r*2+'px'
+        node.style.height=o.h*2+'px'
         locate(node,a)
         if(!item.jump){
           const value=controlValue(session.state,item.id)
@@ -134,20 +138,37 @@ export function targets(api,dom){
     // Keep every visible dot inside its own hit circle, even on densely
     // packed keypads. Centred dots would cover the digits on those keys.
     for(const {a,r,node,item} of set.values()){
-      if(item.jump||node.hidden)continue
+      if(item.jump||node.hidden||item.kind==='tab')continue
       let offset=Math.min(.55*r,stage.width-a.x-7,a.y-7)
+      if(item.kind==='toggle')offset=Math.min(offset,.19*a.width)
       for(const other of seen)if(other!==a)offset=Math.min(offset,.24*activeRadius(a,other))
       node.style.setProperty('--offset',Math.max(0,offset).toFixed(2)+'px')
     }
     if(hovered)hint(hovered)
   }
+  // The prompt invites a tap anywhere on the system display. Intersect
+  // the glass itself, including when a pan puts its centre off screen.
+  function onGlass(item,x,y){
+    const {at,p,size,height}=item,cam=stage.live
+    const ray=projected.set(2*x/stage.width-1,1-2*y/stage.height,0).unproject(cam).sub(cam.position)
+    const distance=eye.subVectors(cam.position,at).dot(p.w)
+    const direction=ray.dot(p.w)
+    if(distance<=0||direction>=0)return false
+    eye.addScaledVector(ray,-distance/direction)
+    return Math.abs(eye.dot(p.u))<=size*.0005&&Math.abs(eye.dot(p.v))<=height*.0005
+  }
   function closest(e){
     let best,distance=Infinity
     if(!api.ready||blocked||session.guided)return null
     for(const o of set.values()){
+      if(o.item.kind==='screen'){
+        if(onGlass(o.item,e.clientX,e.clientY))return o
+        continue
+      }
       if(o.node.hidden||!o.a)continue
       const d=distanceToGrip(o.a,o.label,e.clientX,e.clientY)
-      if(d<distance&&d<o.r+3){best=o;distance=d}
+      const hit=o.item.kind==='tab'?Math.abs(e.clientX-o.a.x)<o.r+2&&Math.abs(e.clientY-o.a.y)<o.h:d<o.r+3
+      if(hit&&d<distance){best=o;distance=d}
     }
     return best
   }
@@ -189,7 +210,7 @@ export function targets(api,dom){
     if(session.guided)return
     if(gesture.drag){
       const id=gesture.hit.item.id,amt=id.startsWith('thrust')?clamp(stage.height*.015,5,12):
-        id==='flaps'||id==='spoilers'?-26:id==='range'?18:5
+        id==='flaps'||id==='spoilers'?-26:id==='range'||id==='bagPage'||id==='wiper'||id==='ndMode'?18:5
       const steps=Math.round((dx-dy)/amt)
       if(steps!==gesture.steps){
         api.increment(id,steps-gesture.steps)
@@ -214,7 +235,7 @@ export function targets(api,dom){
   for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,end)
   canvas.addEventListener('pointerleave',()=>hint())
   canvas.addEventListener('dblclick',e=>{
-    if(!session.guided&&!closest(e)&&!blocked&&api.ready)api.visit(rig.view)
+    if(!session.guided&&!closest(e)&&!blocked&&api.ready)api.center()
   })
   canvas.addEventListener('wheel',e=>{
     e.preventDefault()

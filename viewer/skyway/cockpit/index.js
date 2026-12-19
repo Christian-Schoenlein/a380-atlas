@@ -4,6 +4,7 @@ import {controls,byID,controlValue} from './layout.js'
 import {cameraRig} from './camera.js'
 import {hardware} from './hardware.js'
 import {glassware} from './glass.js'
+import {panelLight} from './panel-light.js'
 import {airfield} from './airfield.js'
 import {createAudio} from './audio.js'
 import {loadSounds} from './sounds.js'
@@ -15,12 +16,13 @@ export function openCockpit(stage,items,back,previous,suspended=false){
   const exposure=stage.finish?.u.exposure
   const original=exposure?.value??stage.renderer.toneMappingExposure
   let lighting=original
-  const field=airfield()
+  const field=airfield(reduced)
   scene.add(field.group,instruments)
   const rig=cameraRig(stage,reduced)
   stage.eyeline?.approach?.cancel()
   const deck=hardware(stage,items,reduced)
   const glass=glassware(stage,items,instruments)
+  const lamps=panelLight(stage)
   const audio=createAudio(loadSounds())
   const state=previous?.state||initialState()
   const session={state,guided:previous?.guided??true,muted:previous?.muted??false}
@@ -33,10 +35,11 @@ export function openCockpit(stage,items,back,previous,suspended=false){
     rig.move(name,detail,seconds)
     dirty=true
   }
-  function visit(name){
-    move(name,false)
+  function visit(name,detail=false){
+    move(name,detail)
     ui.station(name)
   }
+  function center(){visit(rig.view,rig.detail)}
   function follow(){
     if(!session.guided)return
     step=guide(state)
@@ -125,7 +128,7 @@ export function openCockpit(stage,items,back,previous,suspended=false){
     dirty=true
     if(!session.guided)ui.feedback(id)
   }
-  const api={stage,rig,session,reduced,back,visit,guided,restart,mute,touch,action,increment,
+  const api={stage,rig,session,reduced,back,visit,center,guided,restart,mute,touch,action,increment,
     get ready(){return !rig.moving&&!route},get step(){return step}}
   const ui=interfaceFor(api)
   function tick(now){
@@ -149,8 +152,9 @@ export function openCockpit(stage,items,back,previous,suspended=false){
     // Let the eye adapt away from the windscreen. The legends on the
     // overhead would otherwise wash out under the observer exposure.
     const wide=rig.view==='captain'||rig.view==='deck'
-    const panel=state.power?.218+state.flood*.236+(state.dome?.126:0):.173
-    const light=wide?panel*2.15:panel
+    const wiping=deck.wipe(state,dt)
+    const dimming=lamps.update(state,dt,reduced||painted<0,hardware)
+    const light=wide?.646:.30
     const goal=original*light
     const adapting=Math.abs(lighting-goal)>.002
     lighting=T.MathUtils.lerp(lighting,goal,reduced||painted<0||!adapting?1:1-Math.exp(-dt*5.6))
@@ -158,17 +162,23 @@ export function openCockpit(stage,items,back,previous,suspended=false){
     else stage.renderer.toneMappingExposure=lighting
     const age=state.time-painted
     const changing=state.apu.start||state.engines.some(e=>isStarting(e)||e.phase==='stop'||e.phase==='run'&&Math.abs(e.n1-21-70*e.thrust)>.65)
-    const animation=dirty||camera||rotating||hardware||adapting
+    const animation=dirty||camera||rotating||hardware||adapting||dimming||wiping
     const redraw=dirty||age>=(changing||state.boot<1&&state.power?HZ:wide&&!reduced?1/18:state.power?.26:1)
+    let full=animation||wide&&!reduced
     if(redraw){
-      glass.update(state,dirty)
+      if(glass.update(state,dirty))full=true
       audio.update(state)
       painted=state.time
     }
     if(animation||redraw){
-      field.update(state)
       ui.update(camera||hardware||dirty)
-      stage.draw()
+      if(full||!glass.refresh()){
+        // Keep the entire apron, including the moving tug's shadow, frozen
+        // throughout an LCD-only refresh and its first set of AA samples.
+        field.update(state)
+        glass.reset()
+        stage.draw()
+      }
       dirty=false
     }
     frame=requestAnimationFrame(tick)
@@ -207,6 +217,7 @@ export function openCockpit(stage,items,back,previous,suspended=false){
       field.dispose()
       instruments.removeFromParent()
       glass.dispose()
+      lamps.dispose()
       deck.dispose()
       rig.dispose()
       if(exposure)exposure.value=original

@@ -60,6 +60,30 @@ await test(async({page,shot,width,height})=>{
     const data=window.modelQA?.cockpit
     return data?JSON.parse(JSON.stringify(data.session.state)):null
   })
+  async function checkDisplay(){
+    // Sample a native first frame from the middle of the flight bag.
+    // A mobile depth-prepass mismatch let the much brighter sky show
+    // through its glass, then progressive AA concealed most of the hole.
+    const sample=await host.evaluate(()=>{
+      const stage=window.modelQA?.cockpit?.api?.stage
+      if(!stage)return null
+      const canvas=document.createElement('canvas')
+      canvas.width=96;canvas.height=64
+      const c=canvas.getContext('2d')
+      const source=stage.canvas,w=source.width,h=source.height
+      const span=Math.min(w,h)*.47
+      stage.draw()
+      c.drawImage(source,(w-span)*.5,h*.5-span*.28,span,span*.56,0,0,96,64)
+      const pixels=c.getImageData(0,0,96,64).data
+      let n=0,ink=0
+      for(let i=0;i<pixels.length;i+=4){
+        if(pixels[i+2]<85)n++
+        if(pixels[i+1]>138)ink++
+      }
+      return {dark:n/6144,ink}
+    })
+    if(sample)assert.ok(sample.dark>.68&&sample.ink>8,JSON.stringify(sample))
+  }
   const menu=()=>click(page.locator('#menu'))
   const dismiss=()=>click(page.locator('#cancel'))
   async function pause(){
@@ -155,6 +179,8 @@ await test(async({page,shot,width,height})=>{
     await shot('radio')
     await station(2,'ecam')
     await poke('sd:HYD')
+    await poke('sd:HYD')
+    assert.equal(await $('#notice svg').count(),1,'Repeated selections keep one navigation arrow')
     await tap('#notice')
     await wait(1420)
     assert.equal(await host.getAttribute('data-view'),'system')
@@ -162,6 +188,61 @@ await test(async({page,shot,width,height})=>{
     await shot('hydraulics')
     await poke('nextPage')
     assert.equal(await $('#notice').innerText(),'PRESS')
+    if(tuned){
+      // The centre marker used to be the only tap target on this large
+      // screen. Verify the upper left glass and the bezel immediately beside it.
+      for(const [u,expected] of [[-117,'PRESS'],[-70,'COND']]){
+        const [x,y]=await host.evaluate((_,u)=>{
+          const {api,controls}=modelQA.cockpit
+          const screen=controls.find(c=>c.kind==='screen')
+          const p=screen.p(u,86,screen.z).project(api.stage.live)
+          return [(1+p.x)*api.stage.width*.5,(1-p.y)*api.stage.height*.5]
+        },u)
+        const box=await page.locator('iframe').boundingBox()
+        assert.ok(x>0&&x<box.width&&y>0&&y<box.height,JSON.stringify({x,y,box}))
+        if(MOBILE)await page.touchscreen.tap(x+box.x,y+box.y)
+        else await page.mouse.click(x+box.x,y+box.y)
+        assert.equal((await metrics()).page,expected)
+      }
+    }
+    await station(0,'ois')
+    await poke('bag:FLIGHT')
+    assert.equal(await $('[data-control="bag:FLIGHT"]').getAttribute('aria-pressed'),'true')
+    await checkDisplay()
+    await poke('bag:AIRPORT')
+    await tap('#notice')
+    await wait(1450)
+    assert.equal(await host.getAttribute('data-view'),'airport')
+    await poke('map:STAND')
+    if(tuned)assert.equal((await metrics()).airport,'STAND')
+    await station(0,'efis')
+    await poke('nd:WX')
+    assert.ok((await $('#notice').innerText()).includes(de?'Wetterradar':'Weather radar'))
+    await poke('nd:TERR')
+    assert.equal(await $('[data-control="nd:WX"]').getAttribute('aria-pressed'),'false')
+    await tap('#notice')
+    await wait(1450)
+    assert.equal(await host.getAttribute('data-view'),'pilots')
+    if(tuned)assert.equal((await metrics()).layers.TERR,true)
+    await tap('#mode')
+    await option('center')
+    if(tuned)assert.equal(await host.evaluate(()=>modelQA.cockpit.api.rig.detail),'ND')
+    await station(1,'lights')
+    await poke('landingR')
+    if(tuned)assert.ok((await metrics()).landingR&&!(await metrics()).landing)
+    await tap('#notice')
+    await wait(1450)
+    assert.equal(await host.getAttribute('data-view'),'captain')
+    if(tuned)assert.ok(await host.evaluate(()=>modelQA.cockpit.api.stage.live.position.y>0))
+    await station(1,'interior')
+    await poke('lampTest')
+    await poke('lampTest')
+    await poke('washer')
+    assert.ok((await $('#notice').innerText()).includes(de?'Scheibenwäsche':'Windscreen wash'))
+    await tap('#notice')
+    await wait(1450)
+    assert.equal(await host.getAttribute('data-view'),'captain')
+    if(tuned)assert.ok((await metrics()).wash>0&&!(await metrics()).lampTest)
     await station(2,'engines')
     await poke('eng1')
     await wait(825)
@@ -210,7 +291,8 @@ await test(async({page,shot,width,height})=>{
     assert.equal(await page.locator('#cards a:focus').getAttribute('href'),'#cockpit')
     await dismiss()
     await entry.waitFor({timeout:18000})
-    console.log('Passed',de?'DE':'EN',width,height,actions.length,'actions, pause, power, N1',speeds,'radio, ECAM, cut-out, guided recovery, reset, navigation')
+    console.log('Passed',de?'DE':'EN',width,height,actions.length,'actions, pause, power, N1',speeds,
+      'radio, ECAM, flight bag, airport map, navigation display, lights, wash, cut-out, guided recovery, reset, navigation')
   }catch(error){
     await shot('failure').catch(()=>{})
     console.error(await host.evaluate(h=>[h.dataset.mode,h.dataset.step,h.dataset.view,h.shadowRoot.querySelector('#notice').innerText]).catch(()=>null))

@@ -24,6 +24,8 @@ const end=`
 `
 const haze=`
   uniform sampler2D shade,grain;
+  uniform vec4 lamps;
+  uniform float nose;
   const vec2 ray=vec2(${ray[0]},${ray[1]});
   const vec3 sun=normalize(vec3(-ray,1.));
   const vec2 origin=vec2(${shadow.x}.,${shadow.y}.);
@@ -42,6 +44,27 @@ const haze=`
     vec4 blockers=vec4(texture2D(shade,st+a).r,texture2D(shade,st-a).r,
                        texture2D(shade,st+b).r,texture2D(shade,st-b).r);
     return 1.-dot(vec4(.25),smoothstep(vec4(.0),vec4(.36),blockers*(255./12.)-p.z-bias));
+  }
+  // Angles relative to a dipped lamp. The narrow reflector overlaps
+  // a soft skirt. Both spread laterally and fall off with distance.
+  float lobe(float forward,vec2 lateral,vec2 spread,float focus){
+    float d=max(.1,forward);
+    vec2 a=lateral/(spread*d);
+    float r=dot(a,a);
+    float k=d/focus;
+    return (exp2(-r)+.158*exp2(-.29*r))*(1.22/(.44+k*k))*smoothstep(4.,15.,d);
+  }
+  vec3 headlights(vec3 p){
+    if(p.z>9.||p.x>6.||(!any(greaterThan(lamps,vec4(.0)))&&nose==0.))return vec3(0.);
+    float d=22.-p.x;
+    vec2 slope=vec2(8.7+.019*d,p.z-3.63+.055*d);
+    float outer=lamps.x*lobe(d,vec2(p.y+slope.x,slope.y),vec2(.082,.029),62.)
+               +lamps.y*lobe(d,vec2(p.y-slope.x,slope.y),vec2(.082,.029),62.);
+    d=4.97-p.x;
+    float taxi=lamps.z*lobe(d,vec2(p.y,p.z-1.42+.049*d),vec2(.205,.031),28.);
+    float turn=lamps.w*lobe(d,vec2(abs(p.y)-.45-.51*d,p.z-1.76+.056*d),vec2(.19,.035),31.);
+    float centre=nose*lobe(d,vec2(p.y,p.z-2.05+.042*d),vec2(.104,.022),49.);
+    return vec3(.79,.66,.46)*outer+vec3(.68,.48,.29)*(taxi+.84*turn)+vec3(.58,.58,.52)*centre;
   }
 `
 
@@ -91,6 +114,7 @@ function paint(uniforms){
           float sunlit=light(site,.18,.72);
           vec3 key=vec3(2.16,1.15,.505)*sunlit;
           colour=base*(ambient*(.39+.61*open)+key*diffuse);
+          colour+=base*headlights(site)*max(0.,dot(normal,v))*1.36;
           float highlight=pow(max(0.,dot(reflection,sun)),81.);
           vec3 mirror=mix(vec3(.065,.072,.088),vec3(.39,.54,.79),sky);
           colour+=coat.a*(mirror*(.046+.73*glare)+key*(.105+1.27*glare)*highlight);
@@ -112,7 +136,7 @@ function concrete(uniforms){
         gl_Position=projectionMatrix*vec4((modelViewMatrix*vec4(position,1.)).xyz*${depthScale},1.);
       }`,
     fragmentShader:haze+`
-      uniform float lamp,warning,traffic,nav;
+      uniform float warning,traffic,nav;
       uniform sampler2D convoy;
       // Interpolate coverage after the depth comparison. A metre-tall
       // occluder and the edge of a tyre then get the same soft outline.
@@ -211,8 +235,7 @@ function concrete(uniforms){
         c*=max(.052,1.-1.19*contact);
         c*=vec3(.44,.55,.749)+sunlit*vec3(.73,.41,.19);
         c+=sunlit*reflection+vec3(.049,.054,.072)*smoothstep(16.,169.,length(p))*(1.-contact);
-        float beams=length(vec2((x+44.)*.39,abs(y)-9.));
-        c+=lamp*vec3(.47,.37,.229)*(1.-smoothstep(1.,13.,beams));
+        c+=headlights(site)*(.114+2.1*c)*(1.-contact);
         c+=warning*vec3(.11,.005,.002)*(1.-smoothstep(0.,64.,length(p)));
         float side=length(vec2((x-28.)*.56,abs(y)-45.));
         c+=nav*(y<0.?vec3(.032,.0,.0):vec3(.0,.022,.006))*(1.-smoothstep(0.,23.,side));
@@ -501,12 +524,12 @@ function lights(){
   return {glow,finish}
 }
 
-export function airfield(){
+export function airfield(reduced){
   const group=new T.Group()
   group.name='Frankfurt · stand'
   let seed=381
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  const uniforms={lamp:{value:0},warning:{value:0},seconds:{value:0},traffic:{value:0},nav:{value:0}}
+  const uniforms={lamps:{value:new T.Vector4()},nose:{value:0},warning:{value:0},seconds:{value:0},traffic:{value:0},nav:{value:0}}
   const values=new Uint8Array(128*128)
   for(let i=0;i<values.length;i++)values[i]=random()*256
   const grain=new T.DataTexture(values,128,128,T.RedFormat)
@@ -537,11 +560,12 @@ export function airfield(){
   uniforms.convoy={value:shelter(tug,train)}
   group.add(concrete(uniforms),buildings,tug,finish(uniforms))
   function update(s){
-    const t=s.time
+    const t=reduced?1.42:s.time
     uniforms.seconds.value=t
     // Both ends of the route are behind the tree line.
     uniforms.traffic.value=tug.position.y=(t*4.3+156)%340-170
-    uniforms.lamp.value=+!!(s.power&&s.landing)
+    uniforms.lamps.value.set(+s.landing,+s.landingR,+s.taxi,+s.turn).multiplyScalar(+s.power)
+    uniforms.nose.value=+!!(s.power&&s.nose)
     uniforms.nav.value=+!!(s.power&&s.nav)
     uniforms.warning.value=s.power&&s.beacon?Math.pow(Math.max(0,Math.cos(t*5.3)),12):0
   }
