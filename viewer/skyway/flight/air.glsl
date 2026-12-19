@@ -352,8 +352,14 @@ void main() {
       coverage=noseStrips(assembled);
     if(chart==2)coverage=.69*(1.-exp(-6.*coverage));
     else if(chart==1||chart==8)coverage=.34*(1.-exp(-9.1*coverage));
+    float etching=0.;
+    if(chart==8&&ourNormal.z>.45){
+      float reach=1.-smoothstep(12.,29.,length(worldPos-cameraPosition));
+      if(reach>0.)etching=upperCover(assembled,reach,coverage);
+    }
     surface*=1.-coverage;
     surface+=highlight*sunlight*.61;
+    surface*=1.-etching;
   }
   float opacity=1.;
   if(printUV.z<-.5){

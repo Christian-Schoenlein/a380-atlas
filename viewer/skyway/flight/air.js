@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {unzlibSync} from 'fflate'
 import main from './air.glsl'
+import {upperCover} from './upper-cover.js'
+import fasteners from './upper-cover.glsl'
 import {reflections} from './field.js'
 import field from './field.glsl'
 import glassLight from './panes.glsl'
@@ -14,7 +16,7 @@ import seat from './window-paint.glsl'
 import scenes from './weather-paint.glsl'
 import {panesPerSide,paneCount} from './views.js'
 const fragment=main.replace('// LIGHT FIELD',field+glassLight)
-  .replace('// FINE MARKS',precisionMarks+windshields+lamps)
+  .replace('// FINE MARKS',precisionMarks+windshields+lamps+fasteners)
   .replace('// CLOUD FIELD',scattering)
   .replace('// SKY LIGHT',polar+seat+scenes)
 
@@ -330,9 +332,7 @@ export async function airframe(base,signal){
     table.set(glazing.rows.subarray(i*8,(i+1)*8),row)
     level[i]=table[row+8]=cabinLevel(table[row],table[row+1],i)
   }
-  if(plating)for(let i=0;i<512;i++){
-    for(let k=0;k<5;k++)table[(1226+i)*12+k]=plating.rails[i*5+k]/1024
-  }
+  if(plating)upperCover(table,plating.rails)
   const coat=new T.DataTexture(table,3,1226+512+144,T.RGBAFormat,T.FloatType)
   coat.needsUpdate=true
   const sunlight=new V().fromArray(meta.sun.rgb).multiplyScalar(meta.sun.power)

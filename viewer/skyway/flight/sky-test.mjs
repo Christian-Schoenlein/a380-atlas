@@ -105,6 +105,9 @@ await test(async({page,shot,width,height})=>{
     return (elapsed-document.querySelector('#skySlider').valueAsNumber+1440)%1440<=1
   }))
   const slider=page.locator('#skySlider')
+  // At local 23:59 the live clock is already at End, so pressing it
+  // alone cannot raise an input event. Exercise an actual edit every time.
+  if(await minute()===1439)await slider.press('ArrowLeft')
   await slider.press('End')
   assert.equal(await minute(),1439)
   assert.equal(hash(),'#flight/2359')
