@@ -95,6 +95,9 @@ export async function loadAlps({base,signal,renderer,link,touch,scene,camera,vap
     day:{value:0},night:{value:0},sweep:{value:0},amount:{value:0},nearPlane:{value:0}}
   const {geometry,cull}=grid(touch)
   const vertexShader=common+`
+    // The colour pass tests for exact equality with the depth pass.
+    // Keep clip positions identical across the two linked programs.
+    invariant gl_Position;
     attribute vec2 origin;
     void main(){
       vec2 u=(origin+(position.xy+.5))*.125;
