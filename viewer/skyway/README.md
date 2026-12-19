@@ -12,6 +12,8 @@ Low sunlight passing between clouds colours the light shafts and the reflection 
 
 The [coast](flight/coast.glsl) combines a regional chart and an independent cloud layer with [instanced buildings](flight/skyline.js) over New York Harbor. The [waterfront](flight/river.js) projects those same buildings along the sun direction and below the waterline for shadows and reflections. [Ferries](flight/ferries.js) sample the same paths for the hull and the trailing wake. Their schedules are fictional. [New Jersey buildings](flight/boroughs.js) use 400 m cells to keep small roofs outside the camera out of the draw. The local aerial detail and street lights share a texture slot at opposite ends of twilight. [Traffic](flight/traffic.js) follows 222 mapped roads, with another 853 access ramps in the [pavement mesh](flight/carriageway.glsl). [Alpenglow](flight/alps.js) uses a separate elevation mesh, satellite cover and a higher-resolution aerial layer under [Chamonix buildings](flight/alps-chalets.js). At dusk, [valley lights](flight/arve.js) follow surveyed streets and the same ground mesh as the houses. The viewer loads only the layers it needs. It presents them together on arrival, with a panoramic fallback when maps are unavailable or slow. See [terrain sources and credits](../../docs/Terrain.txt).
 
+The two Window panes reflect a small light field from the [four cabin interiors](flight/acrylic-capture.mjs). Only a passenger window requests the image. To regenerate it, run `FOLDER=build/flight7 SIZE=448x448 OUT=acrylic node viewer/skyway/flight/acrylic-capture.mjs` against a local test build and copy `qa/skyway/acrylic/cabin-glass.webp` into `viewer/skyway/flight/terrain/`. The seat lighting is a representative sample for each class.
+
 The [public installer](../../README.md#run-the-web-viewer) restores the released panoramas. The remaining terrain assets are in [flight/terrain](flight/terrain). To regenerate the panoramas under `build/flight7/air/`, use a C++17 compiler and Python with NumPy, Pillow and OpenCV.
 
 ```sh
@@ -43,6 +45,8 @@ After installing the web viewer, test the terrain against a diagnostic build. Re
 ```sh
 export FOLDER=build/flight7
 FLIGHT7_ASSETS=1 TEST=1 node viewer/skyway/build.mjs
+node viewer/skyway/flight/acrylic-test.mjs
+WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3 node viewer/skyway/flight/acrylic-test.mjs
 node viewer/skyway/flight/alpine-survey-test.mjs
 node viewer/skyway/flight/terrain-alpha-test.mjs
 WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3 node viewer/skyway/flight/terrain-alpha-test.mjs

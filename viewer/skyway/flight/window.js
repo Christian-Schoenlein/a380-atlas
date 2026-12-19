@@ -1,6 +1,8 @@
 // The aircraft is already resident. Fit a short station of the upper cabin
 // against the same port wing rather than putting a photograph behind glass.
 import * as T from 'three'
+import acrylic from './acrylic.glsl'
+import {picture} from './air.js'
 import {wetGlass} from './raindrops.js'
 import {localCamera} from '../details/poses.js'
 
@@ -147,8 +149,8 @@ function glass(uniforms){
     const z=p.getY(i)
     p.setXYZ(i,p.getX(i),z*.521+.151*z*z,z)
   }
-  const m=new T.ShaderMaterial({
-    uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,
+  const shader={
+    transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
     vertexShader:`
     varying vec3 local,V,normalWorld;
     void main(){
@@ -157,26 +159,15 @@ function glass(uniforms){
       normalWorld=vec3(vec4(normalMatrix*vec3(0.,1.,-.521-.302*position.z),0.)*viewMatrix);
       gl_Position=projectionMatrix*viewMatrix*w;
     }`,
-    fragmentShader:`${lighting}
-    varying vec3 local,V,normalWorld;
-    void main(){
-      vec3 n=normalize(vec3(0.,1.,-.521-.302*local.z));
-      if(cabin>.5)n=normalize(normalWorld);
-      vec3 r=reflect(-normalize(V),n);
-      float y=abs(r.z-.58+.083*r.x);
-      float light=.018+.087*exp(-y*y*54.)+.064*exp(-y*y*2180.);
-      vec3 tint=vec3(.734,.769,.793);
-      if(cabin>.5){
-        tint=mix(tint,vec3(.264,.324,.52),weather.x*weather.z);
-        tint+=vec3(.18,.35,.64)*weather.w;
-      }
-      gl_FragColor=vec4(tint,light);
-    }`
-  })
+    fragmentShader:lighting+acrylic
+  }
   const panes=[]
-  for(const d of [.028,.095]){
+  for(const [i,d] of [.028,.095].entries()){
+    const m=new T.ShaderMaterial({...shader,uniforms:{...uniforms,layer:{value:i}}})
     const pane=new T.Mesh(g,m)
     pane.position.y=d
+    pane.name=i?'Scratch pane':'Pressure pane'
+    pane.renderOrder=6+i
     panes.push(pane)
   }
   return panes
@@ -196,12 +187,40 @@ export function portView(aspect,t){
   const height=(.837-.288*move+narrow*(.81-.196*move))*Math.min(1,2.14/aspect)
   return {eye,target,bank,height}
 }
-export function aircraftWindow(){
+export function aircraftWindow({base,signal,redraw}){
   const group=new T.Group()
   group.position.copy(port)
   const uniforms={weather:{value:new T.Vector4()},phenomena:{value:new T.Vector4()},
     skies:{value:new T.Vector3()},ages:{value:new T.Vector3()},
-    sunlight:{value:new T.Vector3()},cabin:{value:0}}
+    sunlight:{value:new T.Vector3()},cabin:{value:0},cabinRow:{value:-1},cabinLight:{value:0},cabinView:{value:null}}
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  let loading=false,attempt,disposed=false,start=0
+  function reflect(seat){
+    if(!uniforms.cabinView.value){
+      if(disposed||loading||attempt===seat.index)return
+      loading=true
+      attempt=seat.index
+      // Optional. Keep the tour and first view independent of this
+      // request, including if the light field is offline or corrupt.
+      const limit=AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(10000)]):signal
+      picture(base+'cabin-glass.webp',limit,true).then(texture=>{
+        if(disposed||signal.aborted||texture.image.width!==384||texture.image.height!==768){
+          texture.dispose()
+          return
+        }
+        start=performance.now()
+        texture.wrapS=T.RepeatWrapping
+        texture.generateMipmaps=false
+        texture.minFilter=T.LinearFilter
+        uniforms.cabinView.value=texture
+        redraw()
+      }).catch(()=>{}).finally(()=>{loading=false})
+      return
+    }
+    uniforms.cabinLight.value=reduced.matches?1:step(performance.now()-start,0,320)
+    if(uniforms.cabinLight.value<1)redraw()
+    uniforms.cabinRow.value=seat.z<7.5?(seat.x<17?1:0):seat.x<19?3:seat.x<49?2:0
+  }
   const rim=new T.Mesh(extrusion(),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide}))
   const panes=glass(uniforms)
   group.add(rim,...panes)
@@ -234,6 +253,7 @@ export function aircraftWindow(){
     group.matrix.set(1,0,0,x, mirror*taper,mirror,mirror*(lean*height-.521),y, 0,0,height,z, 0,0,0,1)
     group.matrixWorldNeedsUpdate=true
     uniforms.cabin.value=1
+    reflect(seat)
     uniforms.weather.value=light.weather
     uniforms.phenomena.value=light.phenomena
     uniforms.sunlight.value=light.sun
@@ -306,7 +326,10 @@ export function aircraftWindow(){
     drops.draw(renderer,camera,time,amount,vapor)
   }
   function dispose(){
+    disposed=true
     clearRain()
+    panes[1].material.dispose()
+    uniforms.cabinView.value?.dispose()
     for(const obj of [rim,panes[0],lining]){
       obj.geometry.dispose()
       obj.material.dispose()

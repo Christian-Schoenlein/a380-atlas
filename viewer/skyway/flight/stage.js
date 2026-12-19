@@ -435,7 +435,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
       }
       if(section)await warm([section.scene])
     }else if(details.includes(key)){
-      const detail=key==='window'?aircraftWindow():await loadDetail(key,{base:subdir('details'),signal})
+      const detail=key==='window'?aircraftWindow({base:b,signal,redraw}):await loadDetail(key,{base:subdir('details'),signal})
       if(disposed){detail.dispose();signal.throwIfAborted();return}
       resources[key]=detail
       detail.origin=detail.group.position.clone()
