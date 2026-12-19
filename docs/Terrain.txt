@@ -9,8 +9,15 @@ information funded by the European Union. Global SRTM and GMTED2010
 data courtesy of the U.S. Geological Survey.
 
 A380 Atlas combined four Skadi tiles and resampled them on a local grid.
-Heights are rounded to the nearest metre. The renderer adds small-scale
-relief, snow, rock, light and mist.
+IGN, MNT LiDAR HD, extracted 19 December 2026 via the Géoplateforme.
+Four terrain windows sampled at 3 m in Lambert-93. Reprojected to a 5 m
+grid around Mont Blanc and Chamonix, blended into Skadi near the border.
+Base elevations rounded to the nearest metre. An optional compressed
+layer stores local height differences for fine shading. The mesh spacing,
+snow, sunlight, blowing powder and the flight path are illustrative.
+Licence Ouverte / Open Licence 2.0
+https://www.data.gouv.fr/datasets/mnt-lidar-hd
+https://www.etalab.gouv.fr/wp-content/uploads/2018/11/open-licence.pdf
 
 Contains modified Copernicus Sentinel data (2026).
 Sentinel-2A, 24 July 2026, tile 32TLR, Level-2A. Green, red, near-infrared

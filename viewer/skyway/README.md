@@ -40,6 +40,9 @@ After installing the web viewer, test the terrain against a diagnostic build. Re
 ```sh
 export FOLDER=build/flight7
 FLIGHT7_ASSETS=1 TEST=1 node viewer/skyway/build.mjs
+node viewer/skyway/flight/alpine-survey-test.mjs
+node viewer/skyway/flight/terrain-alpha-test.mjs
+WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3 node viewer/skyway/flight/terrain-alpha-test.mjs
 node viewer/skyway/flight/celestial-test.mjs
 WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3 node viewer/skyway/flight/celestial-test.mjs
 node viewer/skyway/flight/storm-test.mjs

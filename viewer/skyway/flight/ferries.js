@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {landBlend} from './land-blend.js'
 import ground from './coast-common.glsl'
 import ferry from './ferries.glsl'
 
@@ -71,7 +72,7 @@ export function ferries(uniforms){
   const material=new T.ShaderMaterial({
     uniforms:{...uniforms,courseData:{value:route}},side:T.DoubleSide,
     vertexShader:'#define BOAT_VERTEX\n'+common,fragmentShader:common,
-    depthWrite:false,blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor
+    depthWrite:false,...landBlend
   })
   const mesh=new T.Mesh(geometry,material)
   mesh.frustumCulled=mesh.visible=false

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {landBlend} from './land-blend.js'
 import ground from './coast-common.glsl'
 import facades from './skyline.glsl'
 import parcel from './parcel.glsl'
@@ -76,7 +77,7 @@ export async function skyline({base,signal,uniforms,link,scene,renderer,camera,t
   const harbour=river({renderer,touch,camera,geometry,uniforms})
   const boats=ferries(uniforms),spans=landmarks(uniforms)
   const material=new T.ShaderMaterial({uniforms:{...harbour.maps,pixelHeight},vertexShader,
-    blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
+    ...landBlend,
     fragmentShader:varyings+`
       const float tau=6.28318530718;
       uniform float time,dusk;

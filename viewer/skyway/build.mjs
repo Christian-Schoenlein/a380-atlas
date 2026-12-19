@@ -15,6 +15,7 @@ const options={bundle:true,target:['safari17','chrome116','firefox121'],
   minify:!process.env.DEBUG}
 const js=(source,name,format='esm')=>esbuild.build({...options,
   entryPoints:[path.resolve(here,source)],outfile:path.resolve(target,name),format})
+await js('flight/alps-worker.js','air/alps-worker.js','iife')
 await js('flight/print-worker.js','air/print-worker.js','iife')
 await js('flight/air-worker.js','air/air-worker.js','iife')
 if(!(process.env.PROOF||process.env.RUSHES))await js('details/decoder.js','details/decoder.js','iife')

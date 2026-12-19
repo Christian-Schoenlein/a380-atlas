@@ -65,7 +65,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     scattered:{value:earth},transport:{value:earth},midnight:{value:earth},anvil:{value:earth},
     equator:{value:new T.Matrix3()},chartMix:{value:0},
     leaders:{value:null},cells:{value:earth},stormDepth:{value:0},passage:{value:0},chart:{value:new T.Vector4()},survey:{value:new V()},structures:{value:new V()},
-    alpine:{value:earth},chamonix:{value:earth},harbour:{value:earth},streets:{value:earth},overcast:{value:earth},
+    alpine:{value:earth},chamonix:{value:earth},bossons:{value:earth},harbour:{value:earth},streets:{value:earth},overcast:{value:earth},
     quays:{value:earth},quayMix:{value:0},
     suburbs:{value:earth},lamps:{value:earth},approach:{value:earth},localMaps:{value:new T.Vector2()}
   }
@@ -79,13 +79,13 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
   let upload=Promise.resolve(),decode=Promise.resolve()
   async function load(name,field,ground=false){
     if(cache.has(field))return
-    const width=touch&&name!=='sky'?({alpine:1792,chamonix:2304,harbour:1792,streets:3072,suburbs:2304,lamps:2048,quays:1024,cells:1536}[field]||2560):0
+    const width=touch&&name!=='sky'?({alpine:1792,chamonix:2304,bossons:1920,harbour:1792,streets:3072,suburbs:2304,lamps:2048,quays:1024,cells:1536}[field]||2560):0
     const limit=AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(24000)]):signal
     const res=await fetch(base+name+'.webp',{signal:limit})
     if(!res.ok)throw Error('Missing sky '+name)
     const blob=await res.blob()
     // Keep at most one full 4K bitmap and its conversion canvas in flight.
-    const channel=field==='suburbs'||field==='lamps'||field==='quays'?-2:field==='streets'||field==='chamonix'?0:-1
+    const channel=field==='suburbs'||field==='lamps'||field==='quays'?-2:field==='streets'||field==='chamonix'||field==='bossons'?0:-1
     const job=decode.then(()=>artwork(blob,limit,channel,true,width))
     decode=job.then(()=>{},()=>{})
     const img=await job
@@ -105,7 +105,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     cache.add(field)
   }
   const requests=new Map()
-  const fade={cells:0,stars:0,harbour:0,quays:0,streets:0,suburbs:0,lamps:0,alpine:0,chamonix:0,skyline:0,boroughs:0,traffic:0}
+  const fade={cells:0,stars:0,harbour:0,quays:0,streets:0,suburbs:0,lamps:0,alpine:0,chamonix:0,bossons:0,skyline:0,boroughs:0,traffic:0}
   const layers=Object.keys(fade)
   let blocks,town,cars
   let mappedStars=false
@@ -236,7 +236,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     terrain=import('./alps.js').then(({loadAlps})=>{
       signal.throwIfAborted()
       return loadAlps({base,signal,renderer,link,redraw,touch,scene,camera,vapor:sky.uniforms.vapor.value,
-        coverMap:uniforms.alpine,detailMap:uniforms.chamonix})
+        coverMap:uniforms.alpine,detailMap:uniforms.chamonix,surveyMap:uniforms.bossons})
     }).then(chart=>{
       if(disposed||signal.aborted){chart.dispose();return}
       alps=chart
@@ -265,7 +265,8 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
       if(state.effect==='alpenglow'){
         if(!alps)essential.push(relief())
         optional.push(request('alpine',()=>load('alpine','alpine',true)),
-          request('chamonix',()=>load('chamonix','chamonix',true)))
+          request('chamonix',()=>load('chamonix','chamonix',true)),
+          request('bossons',()=>load('bossons','bossons',true)))
       }else if(!['storm','eclipse'].includes(state.effect)){
         landscape(state.minute,state.cycle,optional)
       }
@@ -469,7 +470,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
       const ridge=views.ridge
       ridge.heading=heading
       ridge.station=seat?.x
-      alps.update(ridge,ease(fade.alpine,0,1),ease(fade.chamonix,0,1))
+      alps.update(ridge,ease(fade.alpine,0,1),ease(fade.chamonix,0,1),ease(fade.bossons,0,1))
     }
     const courseAngle=windowSide?-(1.14-(seat?.bearing||0))*windowSide:.615*side
     const a=courseAngle+.086

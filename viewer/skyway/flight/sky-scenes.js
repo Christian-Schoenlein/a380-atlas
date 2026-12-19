@@ -82,7 +82,7 @@ export function scenes(skin,report){
     const day=1-step(dusk,-27,4),night=step(dusk,23,56)
     ridge.amount=mountains
     ridge.phase=ages.x=clamp(step(dusk,-3,34)+.18*Math.sin(seconds*.173-.68),0,1)
-    ridge.day=day;ridge.night=night
+    ridge.day=day;ridge.night=night;ridge.minute=minute
     ridge.seconds=seconds;ridge.side=side;ridge.windowSide=windowSide
     // At midday and midnight keep the Alps, lit by the regular solar clock.
     const glow=mountains*(1-day-night)

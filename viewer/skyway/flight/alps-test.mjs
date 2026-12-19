@@ -11,21 +11,49 @@ await test(async({page,device})=>{
   }
 
   // An incomplete optional survey must never hold up the mountains.
+  const worker='**/air/alps-worker.js*',layer='**/air/bossons.webp*'
+  let workers=0,loads=0
+  await page.route(worker,r=>{
+    workers++
+    return r.fulfill({contentType:'text/javascript',body:'onmessage=()=>postMessage(null)'})
+  })
+  await page.route(layer,r=>{
+    loads++
+    return r.fulfill({contentType:'image/webp',body:'truncated'})
+  })
   const lots='**/air/chalets.bin*'
   const response=page.waitForResponse(r=>r.url().includes('chalets.bin'))
   await page.route(lots,r=>r.fulfill({contentType:'application/octet-stream',body:'truncated'}))
   await take('flight','flight/alpenglow','fallback')
   await response
   await page.unroute(lots)
+  await page.unroute(worker)
+  await page.unroute(layer)
+  assert.equal(workers,1)
+  assert.equal(loads,1)
   assert.ok(await page.evaluate(()=>flightQA.player.stage.subject.parent.children.some(
-    o=>o.visible&&o.renderOrder===10001&&o.material.uniforms.villages.value===0)))
+    o=>o.visible&&o.renderOrder===10001&&o.material.uniforms.villages.value===0&&o.material.uniforms.surveyed.value===0)))
   await device()
 
   const routes=['flight/alpenglow','window/alpenglow/w91','window/alpenglow/w167']
   for(const [i,route] of routes.entries()){
     await take(route.split('/')[0],route,i)
     await page.waitForFunction(()=>flightQA.player.stage.subject.parent.children.some(
-      o=>o.renderOrder===10001&&o.material.uniforms.villages.value===1))
+      o=>o.renderOrder===10001&&o.material.uniforms.villages.value===1&&o.material.uniforms.surveyed.value===1))
+    if(!i){
+      const samples=await page.evaluate(()=>{
+        const p=flightQA.player,clock=p.stage.clock
+        const ridge=p.stage.subject.parent.children.find(o=>o.renderOrder===10001)
+        return [360,720,1080,1093].map(minute=>{
+          clock.change({active:true,effect:'alpenglow',minute})
+          clock.advance(.01,false,true,false)
+          p.stage.draw(p.view,0,{held:true})
+          return ridge.material.uniforms.incidence.value.toArray()
+        })
+      })
+      assert.ok(samples[0][0]>.98&&samples[1][2]>.85&&samples[2][0]<-.98)
+      console.log('Valley lights move east to west. Worker and ice fallback passed')
+    }
     const result=await page.evaluate(async i=>{
       const player=flightQA.player
       const {renderer,camera,subject,clock}=player.stage,scene=subject.parent

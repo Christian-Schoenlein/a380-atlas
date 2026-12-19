@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {landBlend} from './land-blend.js'
 import ground from './coast-common.glsl'
 import surface from './river.glsl'
 import parcel from './parcel.glsl'
@@ -75,7 +76,7 @@ export function river({renderer,touch,camera,geometry,uniforms}){
   // curve the chart to the Earth without requiring a second sky pass.
   const mesh=new T.Mesh(new T.PlaneGeometry(1,1,16,24),new T.ShaderMaterial({
     uniforms:maps,
-    depthWrite:false,blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
+    depthWrite:false,...landBlend,
     vertexShader:plan+`
       uniform vec4 chart;
       uniform vec3 survey;

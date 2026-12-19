@@ -3,6 +3,7 @@ varying vec3 finish;
 varying vec3 surface;
 #ifdef ROOFS
 attribute vec4 parcel;
+attribute vec3 footing;
 void main(){
   // IGN metres and half metres. Keep the two 8-bit pairs packed while
   // culling entire groups in JS. Shift both the roof and the footing.
@@ -13,15 +14,14 @@ void main(){
   mat2 ridge=mat2(cos(theta),sin(theta),-sin(theta),cos(theta));
   vec2 centre=parcel.xy*.001;
   vec4 dem=readPeak(centre);
-  float z=altitude(dem)+.129*(dem.a-.45);
-  site=vec3(ridge*(position.xy*sides),position.z==0.?-17.:eaves+pitch*(position.z-1.));
+  float z=footing.x*.001;
+  site=vec3(ridge*(position.xy*sides),eaves+pitch*(position.z-1.));
+  if(position.z==0.)site.z=min(-3.,dot(site.xy,footing.yz)-2.);
   surface=vec3(position.xy*sides,0.);
   if(position.z<0.){
-    vec2 side=abs(vec2(cos(theta),sin(theta)));
-    float reach=eaves*(.29+1.41*day);
-    site.xy=ridge*(position.xy*(sides+2.6+side*reach))+vec2(.5*reach,0.);
-    vec4 floorSample=readPeak(centre+site.xy*.001);
-    site.z=1000.*(altitude(floorSample)+.129*(floorSample.a-.45)-z)+2.;
+    vec2 shift=-eaves*incidence.xy/max(.274,incidence.z);
+    site.xy=ridge*(position.xy*(sides+2.6+abs(transpose(ridge)*shift)))+.5*shift;
+    site.z=dot(site.xy,footing.yz)+.41;
     surface=vec3(position.xy,1.);
   }
   geo=vec3(centre,z)+site*.001;
@@ -29,7 +29,7 @@ void main(){
   p.x-=56.*floor((p.x+28.)/56.);
   ray=vec3(p,geo.z-eyeGeo.z)-cameraPosition*.001;
   float tag=mod(dot(parcel.xy,vec2(13.,47.)),1571.);
-  finish=vec3(tag/1571.,fract(tag*.037),1.-smoothstep(.51,.78,dem.b));
+  finish=vec3(tag/1571.,fract(tag*.037),sunshine(centre,dem));
   gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);
   gl_Position.z=gl_Position.w-.002*nearPlane;
 }
@@ -37,7 +37,8 @@ void main(){
 void main(){
   vec3 n=normalize(cross(dFdx(site),dFdy(site)));
   float r=length(ray);
-  float lit=max(0.,dot(n,vec3(-.869,0.,.495)))*finish.z;
+  vec3 source=mix(incidence,vec3(-.869,0.,.495),night);
+  float lit=max(0.,dot(n,source))*mix(finish.z,.46,night);
   float alpha=amount*(1.-smoothstep(10.,16.,r));
   if(surface.z>.5){
     float edge=max(abs(surface.x),abs(surface.y));

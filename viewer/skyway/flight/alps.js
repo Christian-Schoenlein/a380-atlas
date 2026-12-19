@@ -1,62 +1,65 @@
 import * as T from 'three'
+import {landBlend} from './land-blend.js'
 import common from './alps.glsl'
 import paint from './alps-paint.glsl'
 import {chalets} from './alps-chalets.js'
+import spindrift from './spindrift.glsl'
+import {gridLayout} from './alpine-grid.js'
+import {survey} from './alpine-survey.js'
 
 const size=1664
 const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 
-// Reverse the mixed differences, then bake shadows and ambient occlusion
-// once. Four bytes per point on the GPU, only heights on the wire.
+function trace(data,signal){
+  return new Promise(resolve=>{
+    const worker=new Worker(new URL('./air/alps-worker.js',location.href))
+    const cancel=()=>finish(null)
+    function finish(output){
+      signal.removeEventListener('abort',cancel)
+      worker.terminate()
+      resolve(output)
+    }
+    signal.addEventListener('abort',cancel,{once:true})
+    worker.onmessage=event=>finish(event.data)
+    worker.onerror=cancel
+    worker.onmessageerror=cancel
+    try{worker.postMessage(data)}
+    catch{cancel()}
+  })
+}
+
 async function relief(base,signal){
   const limit=AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(24000)]):signal
   const response=await fetch(base+'mont-blanc.dem',{signal:limit})
   if(!response.ok)throw Error('Missing Mont Blanc relief')
   const stream=response.body.pipeThrough(new DecompressionStream('gzip'))
   const data=new Uint8Array(await new Response(stream).arrayBuffer())
-  const n=size*size
-  if(data.length!==2*n)throw Error('Incomplete Mont Blanc relief')
-  const heights=new Int16Array(n),rgba=new Uint8ClampedArray(4*n)
-  // Stay responsive on slower phones while decoding the optional chart.
-  let start=performance.now()
-  const resume=async()=>{
-    await frame()
-    signal.throwIfAborted()
-    start=performance.now()
-  }
+  if(data.length!==2*size*size)throw Error('Incomplete Mont Blanc relief')
+  limit.throwIfAborted()
+  let maps=await trace(data,limit).catch(()=>null)
   signal.throwIfAborted()
-  for(let y=0;y<size;y++){
-    if(y%32===0&&performance.now()-start>4)await resume()
-    let sum=0,horizon=0,midday=0
-    for(let x=0,i=y*size;x<size;x++,i++){
-      sum+=(data[i]|data[i+n]<<8)<<16>>16
-      const h=heights[i]=sum+(y?heights[i-size]:0)
-      // Trace both suns west along a row. A midday shadow always
-      // falls inside the dusk shadow, so one channel can store both.
-      const step=x>272&&x<=1392?25:150
-      horizon=Math.max(h,horizon-.022*step)
-      midday=Math.max(h,midday-.57*step)
-      // Reduce interpolation noise at high-byte crossings on mobile.
-      rgba[i*4]=h>>5
-      rgba[i*4+1]=(h&31)<<3
-      rgba[i*4+2]=Math.min(127,3*(horizon-h))+Math.min(128,4*(midday-h))
+  if(!maps){
+    // A disabled or missing worker must not block a flight. Reuse
+    // the same scans in short slices between animation frames.
+    const job=survey(data)
+    let start=performance.now()
+    for(;;){
+      const step=job.next()
+      if(step.done){maps=step.value;break}
+      if(performance.now()-start>4){
+        await frame()
+        signal.throwIfAborted()
+        start=performance.now()
+      }
     }
   }
-  await resume()
-  for(let y=0;y<size;y++){
-    if(y%32===0&&performance.now()-start>4)await resume()
-    for(let x=0,i=y*size;x<size;x++,i++){
-      const radius=Math.min(x,y,size-1-x,size-1-y)
-      const a=Math.min(radius,4),b=Math.min(radius,22)
-      const local=heights[i-a]+heights[i+a]+heights[i-size*a]+heights[i+size*a]
-      const wide=heights[i-b]+heights[i+b]+heights[i-size*b]+heights[i+size*b]
-      rgba[i*4+3]=255*(.45+.0028*(heights[i]-.25*local)+.001*(heights[i]-.25*wide))
-    }
+  const terrain=new T.DataTexture(maps.relief,size,size)
+  const horizon=new T.DataTexture(maps.skyline,size,size,T.RGFormat)
+  for(const map of [terrain,horizon]){
+    map.magFilter=map.minFilter=T.LinearFilter
+    map.needsUpdate=true
   }
-  const map=new T.DataTexture(new Uint8Array(rgba.buffer),size,size)
-  map.magFilter=map.minFilter=T.LinearFilter
-  map.needsUpdate=true
-  return map
+  return {terrain,horizon}
 }
 
 function repeatMap(pixels,n){
@@ -136,73 +139,96 @@ function pines(){
   return repeatMap(pixels,n)
 }
 
-// A 56 km strip aligned to the aircraft, with most of the triangles near
-// Chamonix. Its three copies cover the visible horizon even at the join.
-// Both the relief and the villages use the very same ground coordinates.
+// Align the mesh with the flight path. A common set of X and Y edges
+// places extra vertices over the massif without T-junctions or changes
+// in tessellation as the camera moves. Three copies cover the horizon.
 function grid(touch){
-  const count=touch?22:34
+  const count=touch?11:17
   const patch=new T.PlaneGeometry(1,1,count,count)
   const geometry=new T.InstancedBufferGeometry()
   geometry.setIndex(patch.index)
   geometry.setAttribute('position',patch.attributes.position)
-  const origins=new T.InstancedBufferAttribute(new Float32Array(60*16*2),2)
-  geometry.setAttribute('origin',origins)
+  const span=new T.InstancedBufferAttribute(new Float32Array(3*36*44*4),4).setUsage(T.DynamicDrawUsage)
+  geometry.setAttribute('span',span)
+  let chart
   const patches=[]
-  const along=u=>14*u+14*u**5
-  const across=u=>14*u+40.8*u**7
-  for(let strip=-1;strip<=1;strip++)for(let y=-8;y<8;y++)for(let x=-10;x<10;x++){
-    const box=new T.Box3(
-      new T.Vector3(along(x/10)+56*strip,across(y/8),0),
-      new T.Vector3(along((x+1)/10)+56*strip,across((y+1)/8),5))
-    patches.push({x:x+20*strip,y,box})
+  let angle
+  function layout(bearing){
+    angle=bearing
+    patches.length=0
+    chart=gridLayout(bearing,count)
+    const {xs,ys}=chart
+    for(let strip=-1;strip<=1;strip++)for(let j=1;j<ys.length;j++)for(let i=1;i<xs.length;i++){
+      patches.push(new T.Box3(
+        new T.Vector3(xs[i-1]+56*strip,ys[j-1],0),
+        new T.Vector3(xs[i]+56*strip,ys[j],5)))
+    }
   }
 
   // Test in track coordinates against the same infinite projection as the shader.
   const view=new T.Frustum(),matrix=new T.Matrix4(),local=new T.Matrix4()
   function cull(camera,eye){
+    if(eye.w!==angle)layout(eye.w)
     local.set(1,0,0,-eye.x, 0,1,0,0, 0,0,1,-eye.z, 0,0,0,.001)
     matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(local)
     view.setFromProjectionMatrix(matrix)
     view.planes[4].constant=Infinity
     let n=0
-    for(const {box,x,y} of patches){
+    for(const box of patches){
       if(box.max.x<eye.x-52||box.min.x>eye.x+52)continue
-      if(view.intersectsBox(box))origins.setXY(n++,x,y)
+      if(box.distanceToPoint(eye)<52&&view.intersectsBox(box))span.setXYZW(n++,box.min.x,box.min.y,box.max.x,box.max.y)
     }
     geometry.instanceCount=n
-    origins.needsUpdate=true
+    span.clearUpdateRanges()
+    if(n){span.addUpdateRange(0,n*4);span.needsUpdate=true}
     return view
   }
-  return {geometry,cull}
+  return {geometry,cull,get chart(){return chart}}
 }
 
-export async function loadAlps({base,signal,renderer,link,redraw,touch,scene,camera,vapor,coverMap,detailMap}){
-  const terrain=await relief(base,signal),rockMap=crags()
+function powder(uniforms){
+  const vertices=[],slices=15
+  for(let i=0;i<slices;i++){
+    const z=1-(2*i+1)/slices,r=Math.sqrt(1-z*z)
+    vertices.push(-r,-r,z, r,-r,z, r,r,z, -r,-r,z, r,r,z, -r,r,z)
+  }
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  const material=new T.ShaderMaterial({uniforms,vertexShader:'#define SLICE\n'+common+spindrift,
+    fragmentShader:common+spindrift,depthWrite:false,side:T.DoubleSide,
+    ...landBlend})
+  const drift=new T.Mesh(geometry,material)
+  drift.name='Mont Blanc · spindrift'
+  drift.frustumCulled=drift.visible=false
+  drift.renderOrder=10002
+  return drift
+}
+
+export async function loadAlps({base,signal,renderer,link,redraw,touch,scene,camera,vapor,coverMap,detailMap,surveyMap}){
+  const {terrain,horizon}=await relief(base,signal),rockMap=crags()
   await frame()
-  if(signal.aborted){terrain.dispose();rockMap.dispose();signal.throwIfAborted()}
+  if(signal.aborted){terrain.dispose();horizon.dispose();rockMap.dispose();signal.throwIfAborted()}
   const eye=new T.Vector4(),crownMap=pines()
-  const uniforms={coverMap,detailMap,crownMap:{value:crownMap},mapped:{value:0},fine:{value:0},rockMap:{value:rockMap},
+  const uniforms={coverMap,detailMap,surveyMap,surveyed:{value:0},crownMap:{value:crownMap},mapped:{value:0},fine:{value:0},rockMap:{value:rockMap},
     villages:{value:0},villageMap:{value:terrain},flightKm:{value:0},
-    terrain:{value:terrain},eyeGeo:{value:eye},vapor:{value:vapor},
+    horizon:{value:horizon},incidence:{value:new T.Vector3()},terrain:{value:terrain},eyeGeo:{value:eye},vapor:{value:vapor},
     day:{value:0},night:{value:0},sweep:{value:0},amount:{value:0},nearPlane:{value:0},snowTime:{value:0}}
-  const {geometry,cull}=grid(touch)
+  const mesh=grid(touch),{geometry,cull}=mesh
   const vertexShader=common+`
     // The colour pass tests for exact equality with the depth pass.
     // Keep clip positions identical across the two linked programs.
     invariant gl_Position;
-    attribute vec2 origin;
+    attribute vec4 span;
     void main(){
-      float strip=floor((origin.x+10.)/20.);
-      vec2 u=(origin-vec2(strip*20.,0.)+(position.xy+.5))/vec2(10.,8.);
-      vec2 q=u*u;
-      vec2 track=14.*u+vec2(14.,40.8*q.y)*u*q*q;
+      vec2 track=mix(span.xy,span.zw,position.xy+.5);
+      vec2 local=vec2(mod(track.x+28.,56.)-28.,track.y);
+      // Keep the positive edge in its own chart for interpolation.
+      if(local.x==-28.&&position.x>0.)local.x=28.;
       mat2 course=orientation();
-      vec2 xy=valley+course*track;
-      // Use exactly the same sample on either copy's shared edge.
-      vec4 dem=samplePeak(track.x==28.?valley+course*vec2(-28.,track.y):xy);
-      float z=altitude(dem);
-      geo=vec3(xy,z+.129*(dem.a-.45));
-      ray=vec3(track.x+56.*strip-eyeGeo.x,track.y,geo.z-eyeGeo.z)-cameraPosition*.001;
+      vec2 xy=valley+course*local;
+      vec4 dem=samplePeak(local.x==28.?valley+course*vec2(-28.,local.y):xy);
+      geo=vec3(xy,surfaceLevel(dem));
+      ray=vec3(track.x-eyeGeo.x,track.y,geo.z-eyeGeo.z)-cameraPosition*.001;
       gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);
       // Infinite far plane for kilometre-scale relief, same near plane as the aircraft.
       gl_Position.z=gl_Position.w-.002*nearPlane;
@@ -213,33 +239,38 @@ export async function loadAlps({base,signal,renderer,link,redraw,touch,scene,cam
     colorWrite:false,fragmentShader:'void main(){gl_FragColor=vec4(0.);}'}))
   const ridge=new T.Mesh(geometry,new T.ShaderMaterial({uniforms,vertexShader,
     fragmentShader:common+paint,depthFunc:T.EqualDepth,depthWrite:false,
-    blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor}))
+    ...landBlend}))
   depth.frustumCulled=ridge.frustumCulled=false
   depth.renderOrder=10000
   ridge.renderOrder=10001
   depth.visible=ridge.visible=false
+  const drift=powder(uniforms)
   let town,exterior,disposed=false
   function dispose(){
     disposed=true
     town?.dispose()
-    scene.remove(depth,ridge)
+    scene.remove(depth,ridge,drift)
+    drift.geometry.dispose()
+    drift.material.dispose()
     geometry.dispose()
     depth.material.dispose()
     ridge.material.dispose()
     rockMap.dispose()
     crownMap.dispose()
     terrain.dispose()
+    horizon.dispose()
   }
   try{
     signal.throwIfAborted()
     renderer.initTexture(terrain)
+    renderer.initTexture(horizon)
     renderer.initTexture(rockMap)
     renderer.initTexture(crownMap)
     const scratch=new T.Scene()
-    scratch.children=[depth,ridge]
+    scratch.children=[depth,ridge,drift]
     await link(scratch)
     signal.throwIfAborted()
-    scene.add(depth,ridge)
+    scene.add(depth,ridge,drift)
   }catch(error){dispose();throw error}
   // The roof layer is optional. Its transfer never delays the first view.
   chalets({base,signal,uniforms,link,scene}).then(layer=>{
@@ -249,8 +280,8 @@ export async function loadAlps({base,signal,renderer,link,redraw,touch,scene,cam
   }).catch(error=>{
     if(!disposed&&!signal.aborted)console.warn('Chamonix:',error)
   })
-  function update({amount,phase,day=0,night=0,seconds,heading=2.41,windowSide,station=26},mapped=0,fine=0){
-    depth.visible=ridge.visible=amount>0
+  function update({amount,phase,minute=1093,day=0,night=0,seconds,heading=2.41,windowSide,station=26},mapped=0,fine=0,surveyed=0){
+    drift.visible=depth.visible=ridge.visible=amount>0
     if(!ridge.visible){
       exterior=undefined
       town?.update()
@@ -258,9 +289,15 @@ export async function loadAlps({base,signal,renderer,link,redraw,touch,scene,cam
     }
     uniforms.mapped.value=mapped
     uniforms.fine.value=fine
+    uniforms.surveyed.value=surveyed
     uniforms.snowTime.value=seconds
     uniforms.day.value=day
     uniforms.night.value=night
+    // East at dawn, south at noon and west in the evening. Extend
+    // the last sliver of light while the terminator crosses the peaks.
+    const hour=T.MathUtils.clamp((minute-720)*Math.PI/720,-Math.PI/2,Math.PI/2)
+    const noon=Math.cos(hour)
+    uniforms.incidence.value.set(-Math.sin(hour),-.481*noon,.031+.864*noon).normalize()
     uniforms.sweep.value=phase
     uniforms.amount.value=amount
     uniforms.nearPlane.value=camera.near
@@ -279,7 +316,7 @@ export async function loadAlps({base,signal,renderer,link,redraw,touch,scene,cam
     uniforms.flightKm.value=travel
     eye.set(28-(28+travel)%56,0,5.25,angle)
     const view=cull(camera,eye)
-    town?.update(view,eye)
+    town?.update(view,eye,mesh.chart)
   }
   return {update,dispose}
 }

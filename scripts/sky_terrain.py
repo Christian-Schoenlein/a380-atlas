@@ -1,4 +1,4 @@
-"""Rebuild the Alpenglow relief from four Mapzen Terrain Tiles (see SOURCES.md)."""
+"""Rebuild the Alpenglow relief from Mapzen Terrain Tiles and IGN LiDAR (see SOURCES.md)."""
 import gzip
 import hashlib
 from pathlib import Path
@@ -6,6 +6,8 @@ from urllib.request import urlopen
 
 import cv2
 import numpy as np
+
+from skyway.bossons import refine
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / 'build' / 'skadi'
@@ -45,12 +47,13 @@ def main():
     chart = cv2.remap(heights, x, y, cv2.INTER_CUBIC)
     if chart.min() < 0 or chart.max() > 5000:
         raise ValueError('Missing or invalid elevations')
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    refine(chart, ROOT / 'build' / 'lidar-hd', OUTPUT.with_name('bossons.webp'))
     # Mixed differences of whole metres, byte planes separated for deflate.
     q = np.rint(chart).astype('<i2')
     q[:, 1:] -= q[:, :-1]
     q[1:] -= q[:-1]
     planes = q.view('uint8').reshape(-1, 2).T
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_bytes(gzip.compress(planes.tobytes(), compresslevel=9, mtime=0))
 
 

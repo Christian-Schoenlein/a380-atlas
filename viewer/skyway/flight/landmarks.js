@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {landBlend} from './land-blend.js'
 import ground from './coast-common.glsl'
 
 // A single, low-cost mesh for the long spans and the Liberty Island
@@ -200,7 +201,7 @@ export function landmarks(uniforms){
   `
   const geometry=structures()
   const material=new T.ShaderMaterial({
-    uniforms,blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
+    uniforms,...landBlend,
     vertexShader:varyings+`
       attribute vec4 paint;
       attribute vec2 lane;

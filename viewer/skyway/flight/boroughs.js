@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {landBlend} from './land-blend.js'
 import ground from './coast-common.glsl'
 import buildings from './boroughs.glsl'
 
@@ -54,7 +55,7 @@ export async function boroughs({base,signal,uniforms,link,scene,camera,touch}){
   `+ground+buildings
   const material=new T.ShaderMaterial({uniforms:{...uniforms,houses:distance},
     vertexShader:'#define BUILDINGS\n'+common,fragmentShader:common,
-    blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor})
+    ...landBlend})
   const town=new T.Mesh(geometry,material)
   town.frustumCulled=town.visible=false
   town.renderOrder=10004

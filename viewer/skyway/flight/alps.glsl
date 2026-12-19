@@ -1,4 +1,5 @@
-uniform highp sampler2D terrain;
+uniform highp sampler2D terrain,horizon;
+uniform vec3 incidence;
 uniform highp sampler3D vapor;
 uniform vec4 eyeGeo;
 uniform float day,night,sweep,amount,nearPlane,snowTime,flightKm;
@@ -9,10 +10,23 @@ mat2 orientation(){
   float c=cos(eyeGeo.w),s=sin(eyeGeo.w);
   return mat2(c,s,-s,c);
 }
-vec4 readPeak(vec2 xy){
+vec2 chartIndex(vec2 xy){
   vec2 p=vec2(xy.x+7.,10.-xy.y);
-  vec2 texel=sign(p)*(min(abs(p),14.)/.025+max(abs(p)-14.,0.)/.15);
-  return textureLod(terrain,(texel+832.5)/1664.,0.);
+  return sign(p)*(min(abs(p),14.)/.025+max(abs(p)-14.,0.)/.15);
+}
+vec4 readPeak(vec2 xy){
+  // Filtering packed heights in hardware can quantize intermediate
+  // values by metres. Interpolate the four texels at shader precision
+  // before calculating normals and curvature on the finer 5 m grid.
+  vec2 texel=chartIndex(xy);
+  vec2 st=clamp(texel+832.,vec2(0.),vec2(1662.999));
+  ivec2 ij=ivec2(floor(st));
+  vec2 w=fract(st);
+  vec4 a=texelFetch(terrain,ij,0);
+  vec4 b=texelFetch(terrain,ij+ivec2(1,0),0);
+  vec4 c=texelFetch(terrain,ij+ivec2(0,1),0);
+  vec4 d=texelFetch(terrain,ij+ivec2(1,1),0);
+  return mix(mix(a,b,w.x),mix(c,d,w.x),w.y);
 }
 // Cross the distant ends of the survey without turning or teleporting.
 // Blend heights only after decoding the chart's axis, never its position.
@@ -29,8 +43,28 @@ vec4 samplePeak(vec2 xy){
 float altitude(vec4 dem){
   return dot(dem.rg,vec2(32.,.125))*.255;
 }
-float level(vec2 xy){
-  return altitude(samplePeak(xy));
+
+// The new survey already contains the crest. Keep the lowland
+// footings of the chalets exactly on their terrain surface.
+float surfaceLevel(vec4 dem){
+  return altitude(dem)+.027*(dem.a-.45);
+}
+// The skyline stores the apparent horizon, not the colour of a baked
+// shadow. Blend the bracketing bearings as the sun moves across the pass.
+vec2 eastSouth(vec2 xy){
+  return textureLod(horizon,(chartIndex(xy)+832.5)/1664.,0.).rg;
+}
+float sunshine(vec2 xy,vec4 dem){
+  vec2 limits=eastSouth(xy);
+  vec2 axis=orientation()[0];
+  float travel=dot(xy-valley,axis);
+  if(abs(travel)>24.)limits=mix(limits,eastSouth(xy-sign(travel)*56.*axis),smoothstep(24.,32.,abs(travel)));
+  float side=incidence.x>0.?limits.x:dem.b;
+  float south=incidence.y*incidence.y/dot(incidence.xy,incidence.xy);
+  float limit=mix(side,limits.y,south);
+  float slope=incidence.z/(incidence.z+length(incidence.xy));
+  float penumbra=.024+.046*slope;
+  return smoothstep(-penumbra,penumbra,slope-limit+.011);
 }
 
 // The surveyed terrain repeats, but firs, rock strata and cloud must be
@@ -61,7 +95,7 @@ vec3 airLayer(vec3 col,vec3 p,vec3 line){
   // Back-project the sun onto the deck. A detached cloud must also
   // darken the slope beneath it, on the side opposite the afternoon sun.
   vec2 scale=vec2(.012,.017);
-  vec2 upwind=ground+vec2(-1.75,0.)*(2.45-p.z);
+  vec2 upwind=ground+incidence.xy/max(.25,incidence.z)*(2.45-p.z);
   float blocked=smoothstep(.503,.762,fbm(vec3(upwind*scale,.527)));
   col*=1.-.271*day*blocked*(1.-smoothstep(2.24,2.52,p.z));
 

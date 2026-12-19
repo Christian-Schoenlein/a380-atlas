@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {landBlend} from './land-blend.js'
 import ground from './coast-common.glsl'
 import carriageway from './carriageway.glsl'
 import vehicles from './traffic.glsl'
@@ -77,7 +78,7 @@ export async function traffic({base,signal,uniforms,link,scene,renderer}){
   const maps={...uniforms,routeMap:{value:routeMap},screenSize:{value:screenSize}}
   const road=new T.Mesh(strips,new T.ShaderMaterial({
     uniforms:maps,
-    depthWrite:false,blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,
+    depthWrite:false,...landBlend,
     vertexShader:'#define ROAD_VERTEX\n'+common+carriageway,
     fragmentShader:common+carriageway
   }))

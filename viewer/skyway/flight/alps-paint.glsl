@@ -1,14 +1,38 @@
 uniform highp sampler2D rockMap,coverMap,detailMap,crownMap,villageMap;
-uniform float mapped,fine,villages;
+uniform highp sampler2D surveyMap;
+uniform float mapped,fine,villages,surveyed;
+
+// Differences from the *same* rounded chart used by the depth pass.
+// Step outwards as the pixel footprint grows, avoiding sparkles on
+// distant rock faces without softening nearby fingers of ice.
+float lift(vec2 uv,float lod){
+  return .051*textureLod(surveyMap,uv,lod).r-.0256;
+}
+float level(vec2 xy,vec2 uv,vec2 shift,float lod,float strength){
+  float base=altitude(samplePeak(xy+shift));
+  if(strength>.001)base+=strength*lift(uv+shift*vec2(.0625,-.0625),lod);
+  return base;
+}
 
 void main(){
   vec3 detail=groundPoint(ray);
   vec4 dem=samplePeak(geo.xy);
   vec3 d=normalize(ray);
   float range=length(ray);
-  vec2 du=vec2(.022,0.);
-  vec3 n=normalize(vec3(level(geo.xy-du.xy)-level(geo.xy+du.xy),level(geo.xy-du.yx)-level(geo.xy+du.yx),.044));
-  float z=altitude(dem);
+  vec2 uvIce=(vec2(geo.x,-geo.y)+vec2(14.,15.)+.0025)/16.;
+  vec2 margin=min(uvIce,1.-uvIce);
+  float nearIce=surveyed*smoothstep(.002,.021,min(margin.x,margin.y));
+  float footprint=max(length(dFdx(geo.xy)),length(dFdy(geo.xy)));
+  float lod=clamp(log2(max(.005,footprint*.76)*200.),0.,3.);
+  float exact=nearIce*(1.-smoothstep(.013,.036,footprint));
+  vec2 du=vec2(mix(.022,min(.022,.0052+.36*footprint),exact),0.);
+  float west=level(geo.xy,uvIce,-du.xy,lod,exact);
+  float east=level(geo.xy,uvIce,du.xy,lod,exact);
+  float south=level(geo.xy,uvIce,-du.yx,lod,exact);
+  float north=level(geo.xy,uvIce,du.yx,lod,exact);
+  vec3 n=normalize(vec3(west-east,south-north,du.x*2.));
+  float z=altitude(dem)+exact*lift(uvIce,lod);
+  float hollow=clamp((west+east+south+north-4.*z)/du.x,-1.,1.)*exact;
 
   // Expose the vertical fractures through thin snow. Tilt a second
   // set across the contours for shelves along the cliff faces.
@@ -25,7 +49,7 @@ void main(){
   vec4 ribs=texture2D(rockMap,uv+vec2(.036*seam.b,.031*fault.g),-.33)-.5;
   float glacier=smoothstep(.72,.93,n.z)*(1.-smoothstep(.0,.28,crest));
   vec3 chips=vec3((fault.rg*vec2(1.,.45))*r,0.)+vec3(.6*bed.r+.23*bed.g-.34*seam.r,-.52*bed.r+.47*seam.r,bed.g+.69*seam.g);
-  vec3 N=normalize(n+chips*(.229+.82*steep)+steep*vec3(ribs.r,-.64*ribs.g,ribs.g)*.514);
+  vec3 N=normalize(n+(chips*(.229+.82*steep)+steep*vec3(ribs.r,-.64*ribs.g,ribs.g)*.514)*(1.-.56*exact));
   float drift=.57*n.z+.43*N.z+.071*(z-3.22)+.032*crest-.29*edge-.126*(1.-smoothstep(1.48,2.77,z));
   float aa=.042+.49*fwidth(drift);
   float snow=smoothstep(.624-aa,.624+aa,drift);
@@ -63,10 +87,12 @@ void main(){
   float natural=mix(.43*snow+.35*glacier,.74+.26*snow,mantle);
   snow=mix(snow,clamp(natural,0.,1.),upper*.48);
   float serac=clamp(tone-.458-.19*mantle,-.34,.31);
-  float relief=.891+.451*crest+.122*edge+(.16+.174*steep)*(fault.a+bed.a+seam.a);
+  float relief=.891+.451*crest+.122*edge+(.16+.174*steep)*(fault.a+bed.a+seam.a)*(1.-.52*exact);
   float ambient=.49+.49*N.z+.39*crest+.14*max(0.,-.83*n.y+.54*n.x);
-  float shade=1.-smoothstep(.01,.24,dem.b-.099*edge);
-  float sunlit=max(0.,-.988*N.x+.04*N.z);
+  ambient-=.26*hollow;
+  relief-=.165*hollow;
+  float shade=sunshine(geo.xy,dem);
+  float sunlit=max(0.,dot(N,incidence));
   float alpenglow=smoothstep(2.438+sweep*1.13,3.356+sweep*1.12,z);
   vec3 ice=vec3(.349,.529,.774)*ambient;
   // Crevasses collect blue skylight in the icefalls. Most of the
@@ -74,6 +100,7 @@ void main(){
   float icefall=mantle*upper*glacier*smoothstep(.017,.187,1.-n.z);
   float seamLine=1.-smoothstep(-.28,-.107,ribs.b+.16*fault.b+.22*seam.b);
   float gouge=glacier*(1.-smoothstep(-.42,-.19,bed.b+.14*fault.b))+.7*seamLine*icefall;
+  gouge+=max(hollow,0.)*mantle*1.1;
   ice-=gouge*vec3(.15,.093,.076);
   vec3 stone=vec3(.085,.096,.167)*(.57+.82*ambient);
   vec3 col=mix(stone,ice,snow);
@@ -82,27 +109,33 @@ void main(){
   vec3 direct=gold*(.45+.89*sqrt(sunlit))*mix(.34,1.,snow)+vec3(.13,.14,.21)*snow;
   col=mix(col,direct,alpenglow*shade*smoothstep(.0,.32,sunlit));
 
-  float noon=max(0.,dot(N,vec3(-.869,0.,.495)))*(1.-smoothstep(.51,.78,dem.b));
-  vec3 snowfield=vec3(.236,.392,.626)*ambient+vec3(.951,.8,.586)*noon;
-  vec3 cliff=vec3(.056,.09,.143)*ambient+vec3(.336,.277,.198)*noon;
+  float noon=sunlit*shade;
+  float moon=max(0.,dot(N,vec3(-.869,0.,.495)))*(1.-smoothstep(.31,.43,dem.b));
+  // Snow reflects adjacent slopes even below the direct shadow line.
+  float skyBounce=smoothstep(.03,.61,incidence.z);
+  vec3 snowfield=mix(vec3(.303,.412,.616),vec3(.371,.477,.67),skyBounce)*ambient+
+    mix(vec3(1.11,.708,.413),vec3(.872,.791,.651),skyBounce)*noon;
+  vec3 cliff=vec3(.084,.106,.161)*ambient+vec3(.336,.277,.198)*noon;
   vec3 neutral=mix(cliff,snowfield,snow);
   col=mix(col,neutral,day);
-  col=mix(col,neutral*vec3(.169,.268,.406),night);
+  vec3 moonlight=mix(vec3(.056,.09,.143),vec3(.236,.392,.626),snow)*ambient+
+    mix(vec3(.336,.277,.198),vec3(.951,.8,.586),snow)*moon;
+  col=mix(col,moonlight*vec3(.169,.268,.406),night);
 
   // Distinguish the sunlit meadows, dark fir stands, scree and alluvial
   // beds. Break up each stand at its actual aerial reflectance boundary.
   float treeLine=1.-smoothstep(1.83,2.24,slopeHeight-.09*grove.b+.08*grove.r);
   float stand=mix(clamp(.78-.42*grove.b,0.,1.),1.-smoothstep(.242,.493,tone+.63*local+.064*grove.b),inner);
   float wood=treeLine*forest*stand;
-  float light=1.-smoothstep(.506,.732,dem.b);
+  float light=mix(shade,1.-smoothstep(.31,.43,dem.b),night);
   vec2 groundUV=(detail.xy-.013*(orientation()*d.xy)/max(-d.z,.68))*1.953125;
   vec4 tree=texture2D(crownMap,groundUV,-.24);
   float cedar=clamp(.19+.89*tree.g+.066*grove.r+.15*grove.b,0.,1.);
   vec3 fir=mix(vec3(.073,.131,.128),vec3(.223,.255,.132),tree.b);
-  fir*=(.15+.34*ambient+.5*noon+.77*tree.r*tree.a*light)*(.31+1.11*cedar);
+  fir*=(.15+.34*ambient+.5*mix(noon,moon,night)+.77*tree.r*tree.a*light)*(.31+1.11*cedar);
   vec3 grass=mix(vec3(.328,.326,.208),vec3(.199,.27,.184),clamp(.49+.82*grove.b+.34*bed.b,0.,1.));
   vec3 scree=vec3(.352,.324,.279)*(.83+.27*grove.g+.16*seam.r+.18*fault.r);
-  vec3 lowland=mix(scree,grass,forest)*(.36*ambient+.91*noon+.13);
+  vec3 lowland=mix(scree,grass,forest)*(.36*ambient+.91*mix(noon,moon,night)+.13);
   lowland=mix(lowland,fir,wood);
   lowland*=1.+grove.r*.28+grove.a*.55+grove.g*.26;
   lowland=mix(lowland*vec3(.447,.53,.824)+vec3(.021,.027,.063),lowland,day);
@@ -113,6 +146,8 @@ void main(){
   col+=rim*vec3(.133,.169,.259)*(1.-night);
   col*=relief-.14*gouge+steep*(.196*ribs.a+.211*ribs.g+.2*ribs.b)*(1.-.86*wood);
   col+=icefall*vec3(.004,.043,.059)*(.22+.78*day);
+  col+=mantle*upper*nearIce*vec3(.033,.087,.121)*(.38+.62*day)*(1.-night)*
+    smoothstep(.5,.91,n.z)*(1.-.86*noon);
   col*=1.+upper*(.77*serac+.122*seam.g+.069*bed.r);
   // Preserve the sun-facing snow fields without clipping to flat white.
   vec3 shoulder=max(col-.814,vec3(0.));
