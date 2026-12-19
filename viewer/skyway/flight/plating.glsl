@@ -14,6 +14,23 @@ vec4 tile(vec2 at, vec4 rect){
 }
 vec4 panelChart(vec3 p,int code,vec3 n){
   sheet=vec4(0.);
+  if(chart==9){
+    vec3 local=(pod*vec4(p,1.)).xyz;
+    if(code==67)return vec4(local,-1.);
+    mat3 basis=mat3(modelMatrix)*transpose(mat3(pod));
+    if(code==57)return vec4(basis[0],-.25);
+    if(code==65||code==66){
+      // Leading-edge sweep and chord as in src/machinery.py.
+      float span=clamp((length(local.yz)-.403)/1.072,0.,1.);
+      float bend=sin(3.14159265*span);
+      float lead=1.433+.085*bend-.047*sin(6.2831853*span)+.024*span;
+      float chord=(local.x-lead)/(.495*(1.-.39*span+.097*bend));
+      vec3 mouth=vec3(.21,0.,0.)-local;
+      sheet.xyz=basis[0];
+      return vec4(basis*mouth,-2.-max(.0,chord));
+    }
+    return vec4(0.);
+  }
   float port=p.y<0.?1.:0.;
   float x=p.x,y=abs(p.y),z=p.z;
   if((chart==1||chart==8)&&(code==28||code==29||code==31)){

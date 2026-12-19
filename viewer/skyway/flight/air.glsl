@@ -14,10 +14,10 @@ uniform float byWindow;
 // CLOUD FIELD
 uniform vec3 strike,skyGain,groundGain;
 uniform mat4 sunView;
-uniform float edge,opened,part,side,pressure,dispersion,diagram,shadows,hull,detail,replaceEngine;
+uniform float edge,opened,part,side,rotorExposure,dispersion,diagram,shadows,hull,detail,replaceEngine;
 uniform vec3 sh[9];
-varying vec3 worldPos,ourNormal,assembled;
-varying vec4 light;
+centroid varying vec3 worldPos,ourNormal,assembled;
+centroid varying vec4 light;
 centroid varying vec3 printUV;
 uniform sampler2D labels,seams,washMap;
 uniform int chart;
@@ -36,16 +36,21 @@ vec3 sky(vec3 n){
 vec3 environment(vec3 d,float r){
   vec2 uv=vec2(.5-atan(d.y,d.x)*(.5/PI),acos(clamp(d.z,-1.,1.))/PI);
   float level=clamp(7.9+2.*log2(r+.006),0.,6.);
-  float a=floor(level);
-  float b=min(6.,a+1.);
-  float p=exp2(-a),q=exp2(-b);
-  vec2 offsetA=a<.5?vec2(0.):vec2(1.-2.*p,2./3.);
-  vec2 offsetB=b<.5?vec2(0.):vec2(1.-2.*q,2./3.);
-  vec2 ratio=vec2(1.,2./3.);
-  vec2 ab=vec2(.5/1024.,.5/768.);
-  vec3 low=texture2D(hdr,offsetA+mix(ab,ratio*p-ab,uv)).rgb;
-  vec3 high=texture2D(hdr,offsetB+mix(ab,ratio*q-ab,uv)).rgb;
-  vec3 original=(exp2(12.*mix(low,high,fract(level)))-1.)*(1.035/128.);
+  // A settled live sky fully replaces the studio HDR. Skip its two
+  // atlas reads for both the base finish and the clear coat.
+  vec3 original=vec3(.0);
+  if(climate.x<1.){
+    float a=floor(level);
+    float b=min(6.,a+1.);
+    float p=exp2(-a),q=exp2(-b);
+    vec2 offsetA=a<.5?vec2(0.):vec2(1.-2.*p,2./3.);
+    vec2 offsetB=b<.5?vec2(0.):vec2(1.-2.*q,2./3.);
+    vec2 ratio=vec2(1.,2./3.);
+    vec2 ab=vec2(.5/1024.,.5/768.);
+    vec3 low=textureLod(hdr,offsetA+mix(ab,ratio*p-ab,uv),0.).rgb;
+    vec3 high=textureLod(hdr,offsetB+mix(ab,ratio*q-ab,uv),0.).rgb;
+    original=(exp2(12.*mix(low,high,fract(level)))-1.)*(1.035/128.);
+  }
   if(climate.x<.00001)return original;
   // The moving sky is captured into a small reflection probe. Expand
   // its soft shoulder back to radiance before applying the metal BRDF.
@@ -199,6 +204,7 @@ float inlay(vec3 at,vec3 halfRay,float facing,inout vec3 paint,inout vec4 brdf){
   vec2 bands=min(vec2(1.),.02/ow)*exp(-4.2*outer*outer/(.000081+ow*ow));
   return (dot(intensity,amount)*field+dot(bands,vec2(.58,.095)))*facing;
 }
+// FINE MARKS
 void main() {
   if(replaceEngine>0.&&hash(gl_FragCoord.xy)<replaceEngine)discard;
   float section=assembled.x-edge;
@@ -219,7 +225,7 @@ void main() {
   vec3 h=normalize(eye+sunDirection);
   float nh=clamp(dot(n,h),.0,1.), vh=clamp(dot(eye,h),.0,1.);
   float nl=dot(n,sunDirection);
-  float occ=mix(light.w,1.,dispersion*.45);
+  float occ=mix(clamp(light.w,0.,1.),1.,dispersion*.45);
   float transfer=sheet.w*washStrength*(1.-dispersion);
   float covered=0.;
   vec3 measured=vec3(0.);
@@ -247,6 +253,12 @@ void main() {
   vec3 base=color.rgb;
   vec4 finish=coating;
   float highlight=0.;
+  if(chart==9&&abs(frame.w+1.)<.5){
+    float white=spinnerPaint(frame.xyz);
+    base=mix(base,texelFetch(finishData,ivec2(0,68),0).rgb,white);
+    finish=mix(finish,texelFetch(finishData,ivec2(1,68),0),white);
+    ambient=mix(ambient,1.,white);
+  }
   if(printUV.z==0.&&frame.w>1.5&&ourNormal.z>.45)highlight=inlay(assembled,h,facing,base,finish);
   if(printUV.z>.5){
     vec4 printColor=texture2D(labels,printUV.xy);
@@ -261,7 +273,11 @@ void main() {
   }
   vec3 f0=mix(vec3(.04),base,finish.g);
   vec3 tint=base*(1.-finish.g);
-  float r=max(.06,finish.r);
+  // A single pixel can span a bevel or several degrees of curvature.
+  // Convolve that cone with GGX before evaluating the narrow sun glint.
+  vec3 dx=dFdx(ourNormal),dy=dFdy(ourNormal);
+  float slope=min(.21,.13*(dot(dx,dx)+dot(dy,dy)));
+  float r=sqrt(sqrt(min(1.,sq(sq(max(.06,finish.r)))+slope)));
   vec3 direct=sunlight*max(.0,nl)*facing;
   vec3 e=light.rgb*light.rgb;
   vec3 skylight=sky(n);
@@ -272,10 +288,16 @@ void main() {
   vec3 gain=mix(groundGain,skyGain,smoothstep(-.71,.56,n.z));
   hit.rgb*=gain;
   vec3 skySpec=specularSky(n,eye,f0,r,nv,hit);
+  if(chart==9&&frame.w< -1.5)skySpec+=fanReturn(frame.xyz,n,eye);
+  if(chart==9&&frame.w<-.15&&frame.w>-.4){
+    float facing=max(0.,dot(-frame.xyz,n));
+    skySpec+=gain*vec3(.141,.147,.162)*facing;
+  }
   // Match the cast of the high-contrast twilight profile in open shade.
   vec3 fill=mix(e,skylight,dispersion*.84)*ambient;
   fill*=mix(vec3(1.),vec3(.864,.954,1.016),smoothstep(.0,.45,n.z+.35));
   if(transfer>0.)fill=mix(fill,max(.085*skylight,measured),transfer);
+  if(chart==9&&abs(frame.w+1.)<.5)fill+=vec3(.148,.157,.165)*ambient*(1.-.85*rotorExposure);
   fill*=gain;
   if(climate.w>.001){
     float incidence=max(dot(n,strike),0.);
@@ -306,6 +328,7 @@ void main() {
   vec3 surface=diffuse+spec+emissive;
   float lamps=climate.x*max(max(climate.z,.4*climate.y),.16*(1.-smoothstep(-.03,.12,sunDirection.z)));
   if(lamps>.001){
+    if(pulse.z>.001&&dispersion<.024)surface+=lampReturn(n)*lamps*(1.-smoothstep(.001,.024,dispersion));
     // Two tail-logo floodlights, each aimed at the vertical stabiliser.
     // The light pool follows the physical surface through an orbit.
     float dz=assembled.z-16.35;
@@ -319,10 +342,14 @@ void main() {
     vec3 coat=specularSky(n,eye,clear,a,nv,hit)*specAO+direct*ggx(clear,a,max(0.,nl),nv,nh,vh)*sqrt(sunAO);
     surface+=finish.b*(coat-surface*(.04+.96*s5(1.-nv)));
   }
-  if(printUV.z==0.&&frame.z>.5){
+  if(chart==9&&frame.w< -1.5&&rotorExposure>.0)
+    surface=exposeFan(surface,frame.xyz,sheet.xyz);
+  if(chart!=9&&printUV.z==0.&&frame.z>.5){
     vec2 mark=frame.xy;
     if(frame.w>.5&&ourNormal.z<0.)mark.y+=640./3072.;
     float coverage=texture2D(seams,mark).r;
+    if((chart==4||chart==7)&&assembled.x<1.38)
+      coverage=noseStrips(assembled);
     if(chart==2)coverage=.69*(1.-exp(-6.*coverage));
     else if(chart==1||chart==8)coverage=.34*(1.-exp(-9.1*coverage));
     surface*=1.-coverage;
@@ -331,15 +358,21 @@ void main() {
   float opacity=1.;
   if(printUV.z<-.5){
     float through=.75*pow(nv,.64);
-    vec3 cabin=windowLight(-eye,sign(assembled.y))*vec3(.85,.94,.98);
+    vec3 ray;
+    vec3 cabin=windowLight(-eye,sign(assembled.y),ray)*vec3(.85,.94,.98);
     if(lamps>.001){
       // The pane field already contains the individual window shades,
       // trim and seat backs. Expose that detail as cabin light takes over.
       float radiance=dot(cabin,vec3(.31,.58,.11));
-      float shade=smoothstep(.001,.043,radiance);
-      float row=.44+.56*hash(vec2(floor(-printUV.z),sign(assembled.y)));
-      vec3 warm=vec3(1.,.676,.384)*(.52+shade*1.42)*row;
-      cabin+=lamps*((1.+2.7*skies.z+1.45*skies.x)*warm+cabin*vec3(1.92,1.5,.85));
+      float level=coating.w;
+      float shade=radiance/(radiance+.058);
+      float wash=.64+.46*smoothstep(.02,.74,printUV.y);
+      vec3 tone=mix(vec3(.58,.609,.77),vec3(1.,.661,.327),smoothstep(.17,.79,level));
+      vec3 warm=tone*wash*(.21+shade*2.35)*level;
+      float pane=hash(vec2(floor(.5-printUV.z),91.));
+      float opening=reveal(ray,level+.16*(pane-.5));
+      vec3 lit=(1.+2.7*skies.z+1.45*skies.x)*warm+cabin*vec3(2.92,2.5,1.85);
+      cabin=mix(cabin,lit*opening,lamps);
     }
     surface=mix(surface,cabin,through*(1.-dispersion));
     opacity=1.-through*dispersion*(1.-diagram);
@@ -354,7 +387,7 @@ void main() {
     // Faint blue-green transmission, a second sky reflection and a growing
     // Fresnel return across the side panes of the flight deck.
     outColor=outColor*.84+(reflection*coatingTint)*(.205+.56*rim);
-    outColor+=lamps*vec3(.024,.135,.17)*(1.-rim);
+    outColor=deckGlass(outColor,reflection,eye,rim,lamps);
     opacity=(1.-.26*windscreen*(1.-rim)*(1.-diagram))*(1.-observer);
   }
   if(diagram>.001&&part>.5)outColor=exposed(outColor,nv,section);

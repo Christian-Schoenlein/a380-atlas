@@ -157,6 +157,8 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
   const fixedCamera=new T.PerspectiveCamera()
   function draw(state,time,{preview=false,held=false,stamp}={}){
     if(disposed||lost)return
+    // The tour supplies its own slow-motion fan and shutter.
+    air.surface.rotorExposure.value=held||state.still||state.rotorAngle!==undefined?0:1
     if(!state.into&&!state.seat)resources.window?.clearRain()
     const grading=stamp!==undefined
     const scan=state.detail==='section'&&!!section
@@ -219,14 +221,14 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     const closeUp=detail&&resources[detail]
     clock.vantage(state.seat,state.lens)
     if(state.seat&&closeUp)closeUp.look(camera,state.seat,clock.light)
-    else if(closeUp)closeUp.update(camera,progress,time,offset,rotorAngle,switchover||1,
+    else if(closeUp)closeUp.update(camera,progress,state.shaftTime??time,offset,rotorAngle,switchover||1,
       pass?detail==='cockpit'?step(pass.t,22.72,23.88):1-step(pass.t,18.05,18.75):1,pass)
     else if(pass)localCamera(camera,pass)
     else if(view)pose(camera,view)
     else return
     if(boarding&&resources.engine){
       fixedCamera.aspect=camera.aspect
-      resources.engine.update(fixedCamera,0,time,undefined,rotorAngle,switchover,step(lock,.599,.968))
+      resources.engine.update(fixedCamera,0,state.shaftTime??time,undefined,rotorAngle,switchover,step(lock,.599,.968))
     }
     for(const [name,r] of Object.entries(resources)){
       r.group.visible=name===detail||boarding&&name==='engine'
@@ -307,13 +309,13 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
       for(const mesh of core)mesh.visible=spread>.025||(exposing&&mesh.name==='rad')
     }
     if(detail==='cockpit'&&!pass&&resources.cockpit)resources.cockpit.group.position.setScalar(0)
-    // The lamps and trails are world-anchored. Fade them before the
-    // first rotating joint leaves its socket in the alternate openings.
+    // The lamp halos follow the moving parts. Fade them along with
+    // the world-space trails during separation.
     const glow=pass||closeUp?0:state.take&&state.release!==undefined?1-step(state.release,5.74,6.1):1-step(spread,0,.26)
     const atmosphere=air.surface.climate.value
     const night=clock.custom*Math.max(atmosphere.z,atmosphere.y*.61)
     wind.update(time,glow*clock.views.trail*(1-.49*night),clock.haze,clock.custom)
-    bulbs.update(time,glow*(1+night*1.12),canvas.height)
+    bulbs.update(time,glow*(1+night*1.12),canvas.height,air)
     sky.uniforms.density.value=pass?.23+.77*step(pass.t,16.91,18.85)*(1-step(pass.t,20.72,23.41)):
       closeUp&&!atGlass?.23:1-.77*step(lock,.827,1)
     sky.update(camera,time,dusk*(1-.56*clock.custom))

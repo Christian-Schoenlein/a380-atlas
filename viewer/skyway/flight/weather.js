@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {haloGeometry,haloVertex} from './airframe-lights.js'
 import plume from './trail.glsl'
 
 const V=T.Vector3
@@ -90,53 +91,66 @@ export function wake(fans){
 }
 
 export function lamps(){
+  // Stations on the flexed wings, beacon lenses and APU fairing.
   const stars=[
-    [24.558,-.242,10.884,0],[25.107,.204,10.884,0],[23.52,0,1.8,0],
-    [49.26,-39.51,10.024,1],[49.26,39.51,10.024,2],
-    [51.11,-39.52,10.04,3],[51.11,39.52,10.04,3],
-    [70.35,0,8.39,4]]
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(stars.flatMap(a=>a.slice(0,3)),3))
-  geometry.setAttribute('type',new T.Float32BufferAttribute(stars.map(a=>a[3]),1))
-  const uniforms={time:{value:0},power:{value:1},pixels:{value:1}}
+    [24.558,-.242,10.863,0],[25.107,.204,10.863,0],[23.553,0,1.859,0],
+    [49.259,-39.51,10.014,1],[49.259,39.51,10.014,2],
+    [51.109,-39.52,10.039,3],[51.109,39.52,10.039,3],
+    [70.499,0,8.847,4]]
+  const geometry=haloGeometry(new Float32Array(stars.flatMap(a=>a.slice(0,3))))
+  geometry.setAttribute('type',new T.InstancedBufferAttribute(new Float32Array(stars.map(a=>a[3])),1))
+  const uniforms={pulse:{value:new V()},power:{value:1},pixels:{value:1}}
+  const mounts=['aerial','wingL','wingR','exh']
+  for(const name of mounts)uniforms[name]={value:new T.Matrix4()}
   const shader=new T.ShaderMaterial({
     uniforms,transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,
     vertexShader:`
+      ${haloVertex}
       attribute float type;
-      uniform float time,power,pixels;
+      uniform float power;
+      uniform vec3 pulse;
+      uniform mat4 aerial,wingL,wingR,exh;
       varying vec3 radiance;
-      float burst(float t,float width){
-        return exp(-t*t/(width*width));
-      }
+      varying float footprint;
       void main(){
-        vec4 p=modelViewMatrix*vec4(position,1.);
-        p.z+=.092;
-        gl_Position=projectionMatrix*p;
-        float clock=mod(time+.5,1.20)-.5;
-        float port=burst(clock,.064);
-        float strobe=burst(clock-.235,.027)+burst(clock-.385,.027);
-        vec3 light=vec3(1.,.976,.84);
-        if(type<.5)light=vec3(1.,.045,.076)*(.09+port*1.35);
-        else if(type<1.5)light=vec3(.86,.06,.025)*.71;
-        else if(type<2.5)light=vec3(.034,.65,.49)*.84;
-        else if(type<3.5)light*=strobe*1.75;
-        else light*=.17+.77*strobe;
+        mat4 mount=type<.5?aerial:type>3.5?exh:fixture.y<0.?wingL:wingR;
+        vec4 p=viewMatrix*mount*vec4(fixture,1.);
+        vec3 light=vec3(.923,.955,1.);
+        if(type<.5)light=vec3(1.,.026,.018)*(.031+pulse.x*1.04);
+        else if(type<1.5)light=vec3(.94,.038,.016)*.543;
+        else if(type<2.5)light=vec3(.014,.835,.485)*.591;
+        else if(type<3.5)light*=pulse.y*1.35;
+        else light*=.25+.51*pulse.y;
         radiance=light*power;
-        float angle=pixels*min(abs(projectionMatrix[1].y),4.)/max(-p.z,3.);
-        gl_PointSize=clamp(angle*1.22,5.,74.);
+        float diameter=clamp(2.12*pxPerMetre(p),13.,244.);
+        // A 0.75-pixel Gaussian resolves the core at overview scale.
+        footprint=.57/(diameter*diameter);
+        float bias=type>.5&&type<2.5?.22:.106;
+        halo(p,bias,diameter);
       }`,
     fragmentShader:`
       varying vec3 radiance;
+      varying vec2 offset;
+      varying float footprint;
       void main(){
-        vec2 v=gl_PointCoord-.5;
-        float r=dot(v,v);
-        float value=1.34*exp(-r*1698.)+.22*exp(-r*146.)+.073*exp(-r*29.);
+        float r=dot(offset,offset);
+        // Keep the unresolved core's energy steady across pixel centres.
+        float variance=.00045+footprint;
+        float core=(.00045/variance)*exp(-.5*r/variance);
+        float value=1.28*core+.179*exp(-r*164.)+.067*exp(-r*34.);
         gl_FragColor=vec4(radiance*value,1.);
       }`})
-  const root=new T.Points(geometry,shader)
+  const root=new T.Mesh(geometry,shader)
+  root.frustumCulled=false
   root.renderOrder=10
-  function update(seconds,strength,height) {
-    uniforms.time.value=seconds
+  const burst=(t,width)=>Math.exp(-t*t/(width*width))
+  function update(seconds,strength,height,air){
+    const t=(seconds+.5)%1.2-.5
+    const pulse=uniforms.pulse.value
+    pulse.set(burst(t,.064),burst(t-.235,.027)+burst(t-.385,.027),
+      air.surface.climate.value.x*Math.min(1,strength))
+    air.surface.pulse.value.copy(pulse)
+    for(const name of mounts)uniforms[name].value=air.groups[name].matrixWorld
     uniforms.power.value=strength
     uniforms.pixels.value=height
     root.visible=strength>.001

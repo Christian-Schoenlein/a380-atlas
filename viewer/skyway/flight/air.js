@@ -5,12 +5,16 @@ import {reflections} from './field.js'
 import field from './field.glsl'
 import glassLight from './panes.glsl'
 import charts from './plating.glsl'
+import precisionMarks from './airframe-marks.glsl'
+import windshields from './airframe-glazing.glsl'
+import lamps from './airframe-lamps.glsl'
 import scattering from './scattering.glsl'
 import polar from './aurora-paint.glsl'
 import seat from './window-paint.glsl'
 import scenes from './weather-paint.glsl'
 import {panesPerSide,paneCount} from './views.js'
 const fragment=main.replace('// LIGHT FIELD',field+glassLight)
+  .replace('// FINE MARKS',precisionMarks+windshields+lamps)
   .replace('// CLOUD FIELD',scattering)
   .replace('// SKY LIGHT',polar+seat+scenes)
 
@@ -18,11 +22,12 @@ const V=T.Vector3, M=T.Matrix4
 const Z=new V(0,0,1)
 const vertex=`
   uniform highp sampler2D finishData;
+  uniform vec3 pulse;
   attribute vec2 oct;
   attribute float finish;
   attribute vec4 energy;
-  varying vec3 worldPos,ourNormal,assembled;
-  varying vec4 light;
+  centroid varying vec3 worldPos,ourNormal,assembled;
+  centroid varying vec4 light;
   centroid varying vec3 printUV;
   centroid varying vec4 frame;
   varying vec4 color,coating;
@@ -30,6 +35,7 @@ const vertex=`
   ${charts}
   void main(){
     int code=int(finish+.5);
+    float level=0.;
     printUV=vec3(0.);
     vec2 axis=oct/8191.;
     vec3 n=vec3(axis,1.-abs(axis.x)-abs(axis.y));
@@ -42,16 +48,31 @@ const vertex=`
     }else if(code>=1024){
       vec4 site=texelFetch(finishData,ivec2(0,code),0);
       frame=texelFetch(finishData,ivec2(1,code),0);
+      level=texelFetch(finishData,ivec2(2,code),0).x;
       printUV=vec3(.5+(position.xz-site.xy)*site.zw,-float(code-1023));
       code=12;
     }
     color=texelFetch(finishData,ivec2(0,code),0);
     coating=texelFetch(finishData,ivec2(1,code),0);
+    coating.w=level;
     emissive=texelFetch(finishData,ivec2(2,code),0).rgb;
     light=energy;
     ourNormal=mat3(modelMatrix)*n;
     assembled=position;
     worldPos=(modelMatrix*vec4(position,1.)).xyz;
+    if(pulse.z>.001&&(code==121||code==30||code==49||code==27)){
+      // The glass stays visible between flashes. Modulate just the
+      // emitter and soften the light at the edge of each curved lens.
+      float hot=-1.;
+      if(code==121)hot=.012+1.37*pulse.x;
+      else if(code!=27)hot=.82;
+      else if(abs(position.y)>39.)hot=.021+1.37*pulse.y;
+      else if(position.x>70.)hot=.58+.29*pulse.y;
+      if(hot>.0){
+        float facing=dot(ourNormal,normalize(cameraPosition-worldPos));
+        emissive*=mix(1.,hot*(.19+.81*facing*facing),pulse.z);
+      }
+    }
     gl_Position=projectionMatrix*viewMatrix*vec4(worldPos,1.);
   }`
 
@@ -127,6 +148,21 @@ async function glass(base,signal){
   return {texture,rows}
 }
 
+// Outboard reading lights left on in the overnight model. These are
+// the actual lens stations in the catalogue, grouped by deck and side.
+const readingLights=[
+  [8.341,12.083,24.057,29.043,39.749,48.270],[15.023,22.397,26.593,30.420,38.110,42.254,52.017],
+  [14.04,15.747,25.241,34.778,47.942,51.755],[31.479,43.031,50.117]
+]
+
+function cabinLevel(x,z,index){
+  const lamps=readingLights[(z>7.5?2:0)+(index>=panesPerSide?1:0)]
+  const variation=(Math.imul(index*index+index*5+471,0x9e3779b9)>>>0)/4294967296
+  let reading=0
+  for(const light of lamps)reading+=1/(1+((x-light)/.475)**2)
+  return .172+.576*variation+.79*reading
+}
+
 function tagPanes(finish,position,rows,panes){
   let i=0
   for(let k=0;k<finish.length;k++){
@@ -136,7 +172,9 @@ function tagPanes(finish,position,rows,panes){
       if((i>=panesPerSide)===right&&Math.abs(rows[8*i]-x)<.17&&Math.abs(rows[8*i+1]-z)<.20){
         finish[k]=1024+i
         const centers=panes.positions,offset=i*3
-        const y=position[3*k+1]
+        // Project each sample back to the middle of the pane. On the
+        // sloping upper deck the lowest edge lies 85 mm farther out.
+        const y=position[3*k+1]-(x-rows[8*i])*rows[8*i+4]-(z-rows[8*i+1])*rows[8*i+5]
         if(Math.abs(y)>Math.abs(centers[offset+1])){
           centers[offset]=rows[8*i]
           centers[offset+1]=y
@@ -225,6 +263,51 @@ export function shadowMaterial(){
     fragmentShader:'void main(){gl_FragColor=vec4(0.);}',side:T.DoubleSide})
 }
 
+// The white paint on each spinner is a strip 1.6 mm above the original
+// cone. Simplification alone can move the two skins by 3.2 mm each. Keep
+// the cone, and recover the start of its helix from the forwardmost paint
+// vertex. This preserves the different angular phase of each engine.
+function spinner({position,index,finish,oct,light},fan){
+  const origin=new V().fromArray(fan),axis=new V().fromArray(fan,3).normalize()
+  const point=new V(),start=new V()
+  let end=0,first=Infinity
+  for(let i=0;i<index.length;i+=3){
+    if(finish[index[i]]===68){
+      for(let j=i;j<i+3;j++){
+        point.fromArray(position,3*index[j]).sub(origin)
+        const x=point.dot(axis)
+        if(x<first){first=x;start.copy(point)}
+      }
+    }else{
+      index[end++]=index[i]
+      index[end++]=index[i+1]
+      index[end++]=index[i+2]
+    }
+  }
+  if(!Number.isFinite(first))return
+  const radial=start.addScaledVector(axis,-first).normalize()
+  const tangent=new V().crossVectors(axis,radial)
+  const basis=new M().makeBasis(axis,radial,tangent).setPosition(origin)
+  // The actual compressor arrives with the separated core. Until then,
+  // sightlines between rotating fan roots would show bright sky all the
+  // way through the engine. Reuse the paint's vacated slots for the dark
+  // first IP face at its original station, without an extra draw or packet.
+  const blades=end,segments=28,free=[]
+  for(let i=0;i<finish.length&&free.length<=segments;i++)if(finish[i]===68)free.push(i)
+  if(free.length>segments&&index.length-end>=3*segments){
+    for(let i=0;i<=segments;i++){
+      const k=free[i],angle=i*2*Math.PI/segments,radius=i ? .652 : 0
+      point.set(2.30,radius*Math.cos(angle),radius*Math.sin(angle)).applyMatrix4(basis).toArray(position,k*3)
+      oct.set([-8191,0],k*2)
+      light.set([43,47,51,80],k*4)
+      finish[k]=63
+      if(i)index.set([free[0],free[i],free[1+i%segments]],end+3*(i-1))
+    }
+    end+=3*segments
+  }
+  return {index:index.subarray(0,end),basis:basis.invert(),blades}
+}
+
 export async function airframe(base,signal){
   const [aircraft,film,hdr,probes,ink,glazing,plating,wash]=await Promise.all([
     packet(base,'cruise',signal),transform(base,signal),picture(base+'specular.webp',signal),reflections(base,signal),picture(base+'ink.webp',signal),
@@ -241,7 +324,12 @@ export async function airframe(base,signal){
     for(let k=0;k<3;k++)table[(1738+i)*12+k]=wash.profile[i*3+k]/4096
   }
   table.set(meta.finishes.flat())
-  if(glazing)for(let i=0;i<paneCount;i++)table.set(glazing.rows.subarray(i*8,(i+1)*8),(1024+i)*12)
+  const level=new Float32Array(paneCount)
+  if(glazing)for(let i=0;i<paneCount;i++){
+    const row=(1024+i)*12
+    table.set(glazing.rows.subarray(i*8,(i+1)*8),row)
+    level[i]=table[row+8]=cabinLevel(table[row],table[row+1],i)
+  }
   if(plating)for(let i=0;i<512;i++){
     for(let k=0;k<5;k++)table[(1226+i)*12+k]=plating.rails[i*5+k]/1024
   }
@@ -255,31 +343,37 @@ export async function airframe(base,signal){
     bank:{value:new T.Vector4(1,0,0,0)},shadeColor:{value:new V()},fillColor:{value:new V()},beamColor:{value:new V()},
     washMap:{value:wash?.texture||hdr},washStrength:{value:wash?1:0},
     ...probes, seams:{value:plating?.texture||hdr}, paneLight:{value:glazing?.texture||hdr}, labels:{value:ink},finishData:{value:coat}, hdr:{value:hdr}, film:{value:film},
-    sunDirection:{value:sun}, sunlight:{value:sunlight},
+    sunDirection:{value:sun}, sunlight:{value:sunlight},pulse:{value:new V()},
     climate:{value:new T.Vector4(0,0,0,0)},strike:{value:new V(1,0,0)},
     skyGain:{value:new V(1,1,1)},groundGain:{value:new V(1,1,1)},
     sh:{value:new Float32Array(meta.sh.flat())},
     sunView:{value:new M()},shade:{value:null},
     shadows:{value:0},edge:{value:75},opened:{value:0},
-    side:{value:1},dispersion:{value:0},pressure:{value:1},diagram:{value:0},
+    side:{value:1},dispersion:{value:0},rotorExposure:{value:0},diagram:{value:0},
     detail:{value:1},windscreen:{value:0},observer:{value:0},atmosphere:{value:hdr}
   }
   const groups={},rotating=[],materials=new Map(),root=new T.Group()
-  const panes={positions:new Float32Array(paneCount*3),version:0}
+  const panes={positions:new Float32Array(paneCount*3),level,version:0}
   const meshList=[]
-  function material(group,glass=false) {
+  function material(group,glass=false,basis) {
     const half=/^(skin|keel)[RL]$/.test(group)?group.endsWith('R')?1:-1:0
-    const number=group.startsWith('cowl')?+group.slice(-1):0
-    const chart=!plating||glass?0:/^cap[RL]$/.test(group)?8:/^wing[RL]$/.test(group)?1:
+    const number=(basis||group.startsWith('cowl'))?+group.slice(-1):0
+    const chart=basis?9:!plating||glass?0:/^cap[RL]$/.test(group)?8:/^wing[RL]$/.test(group)?1:
       /^tail[RL]$/.test(group)?2:number?3:group==='skinR'?4:group==='skinL'?7:
       /^keel[RL]$/.test(group)?5:group==='fin'?6:0
     const part=glass?half*3:group==='engine2'||group==='cowl2'?2:half
     const key=[part,chart,number].join('/')
     if(!materials.has(key)){
-      const pod=new M()
-      if(plating&&number)pod.fromArray(plating.axes,16*(number-1))
+      const pod=basis||new M()
+      if(!basis&&plating&&number)pod.fromArray(plating.axes,16*(number-1))
       const mat=skinMaterial(glass,{...surface,chart:{value:chart},pod:{value:pod},pylon:{value:number-1},
         part:{value:half>0?1:0},hull:{value:Math.abs(half)},replaceEngine:{value:0}})
+      // Passenger windows and windscreen share one transparent draw.
+      // The closed shell is opaque and must write depth or the far
+      // passenger windows can be drawn over the flight deck glazing.
+      if(glass)mat.onBeforeRender=()=>{
+        mat.depthWrite=!(surface.dispersion.value||surface.windscreen.value||surface.observer.value)
+      }
       mat.userData.section=part
       materials.set(key,mat)
     }
@@ -292,16 +386,18 @@ export async function airframe(base,signal){
         tagPanes(finish,position,glazing.rows,panes)
         panes.version++
       }
+      const cone=spin?spinner({position,index,finish,oct,light},meta.fans[spin]):null
       const shape=new T.BufferGeometry()
-      shape.setIndex(new T.BufferAttribute(index,1))
+      shape.setIndex(new T.BufferAttribute(cone?.index||index,1))
       shape.setAttribute('position',new T.BufferAttribute(position,3))
       shape.setAttribute('oct',new T.BufferAttribute(oct,2))
       shape.setAttribute('finish',new T.BufferAttribute(finish,1))
       shape.setAttribute('energy',new T.BufferAttribute(light,4,true))
       const origin=new V().fromArray(bounds)
       shape.boundingBox=new T.Box3(origin,origin.clone().add(new V().fromArray(bounds,3)))
+      if(cone)shape.computeBoundingBox()
       shape.boundingSphere=shape.boundingBox.getBoundingSphere(new T.Sphere())
-      let paint=material(group)
+      let paint=material(group,false,cone?.basis)
       if(clear){
         shape.addGroup(0,index.length-clear,0)
         shape.addGroup(index.length-clear,clear,1)
@@ -319,7 +415,7 @@ export async function airframe(base,signal){
       mounted.push(piece)
       if(spin){
         const q=meta.fans[spin]
-        rotating.push({mesh:piece,point:new V().fromArray(q),axis:new V().fromArray(q,3).normalize()})
+        rotating.push({mesh:piece,point:new V().fromArray(q),axis:new V().fromArray(q,3).normalize(),blades:cone?.blades})
       }
     }
     return mounted
@@ -396,7 +492,8 @@ export async function airframe(base,signal){
       mat.uniforms.part.value=half===side||half===side*3?1:0
       if(half===2)mat.uniforms.replaceEngine.value=switchover
     }
-    for(const {mesh,point,axis} of rotating){
+    for(const {mesh,point,axis,blades} of rotating){
+      if(blades)mesh.geometry.setDrawRange(0,spread>.025?blades:Infinity)
       mesh.quaternion.setFromAxisAngle(axis,rotorAngle)
       mesh.position.copy(point).applyQuaternion(mesh.quaternion).negate().add(point)
     }

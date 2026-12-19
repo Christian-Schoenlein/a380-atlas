@@ -58,7 +58,7 @@ window.show=async function(id,state={}){
   }
   const quiet=(id==='match'||id==='complete')
   wind.update(time,quiet?0:(1-spread))
-  bulbs.update(time,quiet?0:1-spread,r.domElement.height)
+  bulbs.update(time,quiet?0:1-spread,r.domElement.height,air)
   sky.uniforms.density.value=quiet?0:1
   sky.update(camera,time,cloud)
   r.render(scene,camera)

@@ -109,6 +109,9 @@ export function launch(stage,t,time,x,y,epoch){
       state.view.width*=1-.154*move
       state.view.bank+=.073*move
     }
+    // The LP fan already follows the speed ramp from the flying model.
+    // Keep the IP and HP shafts on score time across seeks and the handoff.
+    if(state.detail==='engine'||state.lock)state.shaftTime=t
     // A hard cut into the moving section replaces the first focus pull.
     delete state.into
     delete state.mix

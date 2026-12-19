@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {haloGeometry,haloVertex} from './airframe-lights.js'
 
 // A periodic volume in world coordinates. Project both ends of each ice
 // streak in the passing storm, then widen to a subpixel in clip space.
@@ -70,39 +71,46 @@ export function crystals(touch){
 // A small forward-scattering halo for each physical window. Reuse the
 // measured frame centres and only add it on the outward side of the glass.
 export function windowGlow(air){
-  const geo=new T.BufferGeometry()
-  const centers=new T.BufferAttribute(air.panes.positions,3)
-  geo.setAttribute('position',centers)
+  const geo=haloGeometry(air.panes.positions)
+  geo.setAttribute('level',new T.InstancedBufferAttribute(air.panes.level,1))
   const uniforms={
     pixels:{value:1},lit:{value:0},
+    skinL:{value:air.groups.skinL.matrixWorld},skinR:{value:air.groups.skinR.matrixWorld},
     edge:air.surface.edge,side:air.surface.side,opened:air.surface.opened
   }
   const mat=new T.ShaderMaterial({transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,
     uniforms,
     vertexShader:`
-      uniform float edge,side,opened,pixels,lit;
+      ${haloVertex}
+      attribute float level;
+      uniform mat4 skinL,skinR;
+      uniform float edge,side,opened,lit;
       varying float intensity;
       void main(){
-        vec4 p=modelViewMatrix*vec4(position,1.);
-        float outward=dot(normalize(cameraPosition-position),vec3(0.,sign(position.y),0.));
+        mat4 mount=fixture.y<0.?skinL:skinR;
+        vec4 world=mount*vec4(fixture,1.);
+        vec4 p=viewMatrix*world;
+        vec3 normal=mat3(mount)*vec3(0.,sign(fixture.y),0.);
+        float outward=dot(normalize(cameraPosition-world.xyz),normal);
         float angle=smoothstep(.02,.84,outward);
-        float covered=position.x>edge&&side*position.y>0.?opened:0.;
-        float shade=.48+.52*fract(17.516*position.x+1.75*position.z);
-        p.z+=.13;
-        gl_Position=projectionMatrix*p;
-        float radius=pixels*abs(projectionMatrix[1].y)/max(1.,-p.z);
-        gl_PointSize=clamp(1.09*radius,3.,98.);
-        intensity=lit*angle*shade*(1.-covered)*smoothstep(0.,7.,radius);
+        float covered=side*fixture.y>0.?opened*smoothstep(-.16,.16,fixture.x-edge):0.;
+        float shade=clamp(level,.13,1.12);
+        float scale=pxPerMetre(p);
+        halo(p,.13,clamp(2.18*scale,3.,98.));
+        // Once the window itself resolves, its light field takes over.
+        float small=1.-smoothstep(24.,117.,scale);
+        intensity=lit*angle*shade*(1.-covered)*smoothstep(0.,3.5,scale)*small;
+        if(intensity<.001)gl_Position=vec4(3.,3.,3.,1.);
       }`,
     fragmentShader:`
       varying float intensity;
+      varying vec2 offset;
       void main(){
-        vec2 p=gl_PointCoord-.5;
-        float rr=dot(p,p);
+        float rr=dot(offset,offset);
         float glow=.052*exp(-rr*21.)+.29*exp(-rr*140.);
         gl_FragColor=vec4(vec3(1.,.693,.37)*intensity*glow,1.);
       }`})
-  const mesh=new T.Points(geo,mat)
+  const mesh=new T.Mesh(geo,mat)
   mesh.visible=mesh.frustumCulled=false
   mesh.renderOrder=11
   let version=-1
@@ -110,7 +118,7 @@ export function windowGlow(air){
     mesh.visible=value>.002&&air.panes.version>0
     if(!mesh.visible)return
     if(version!==air.panes.version){
-      centers.needsUpdate=true
+      geo.attributes.fixture.needsUpdate=true
       version=air.panes.version
     }
     uniforms.lit.value=value

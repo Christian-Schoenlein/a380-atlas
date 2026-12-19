@@ -1,5 +1,34 @@
   // Match the aircraft response to the visible sky. All weights reach
   // zero outside the flight views, including in the opening sequence.
+  // Backlit lacquer catches a much wider part of the coloured sky
+  // than the direct sun. Resolve that low horizon analytically so the
+  // reflection stays with the curved surface between probe updates.
+  float dusk=climate.x*(1.-byWindow)*(1.-climate.y)*(1.-climate.z);
+  dusk*=smoothstep(-.071,-.014,sunDirection.z)*(1.-smoothstep(.043,.235,sunDirection.z));
+  dusk*=1.-max(max(skies.x,skies.y),skies.z);
+  dusk*=1.-.74*bank.z;
+  if(dusk>.001&&chart!=9){
+    vec3 sunTint=vec3(1.,.044,.044)+vec3(0.,sunlight.yz/max(.44,sunlight.x));
+    vec3 ray=reflect(-eye,n);
+    float aim=max(0.,dot(ray,sunDirection));
+    float low=pow(aim,21.);
+    float crown=pow(1.-nv,3.)*smoothstep(.26,.94,-dot(eye,sunDirection));
+    float horizon=exp(-79.*sq(ray.z+.065));
+    // Average the sun lobe over the same normal cone as the BRDF.
+    float lobe=1./(1.+455.*slope);
+    float halo=.282*low+2.64*lobe*pow(aim,177.*lobe)+.31*crown;
+    halo+=horizon*(.064+.306*aim*aim)*(.38+.64*finish.g);
+    float cover=.55+.45*smoothstep(-.33,.67,n.z);
+    // The thin film is on the continuous panels and lacquered decals.
+    // Avoid bright single-pixel glints on recessed screws and seals.
+    float enamel=(printUV.z>.5||frame.z>.5)?1.:smoothstep(.0,.205,finish.b);
+    halo*=.018+.982*enamel*smoothstep(.32,.82,ambient);
+    skySpec+=sunTint*dusk*halo*cover*(1.-.78*hit.w);
+    vec3 clouds=mix(sunTint,vec3(1.,.55,.63),.39);
+    float bounce=.008+.076*max(.0,-n.z)+.027*sq(1.-abs(n.z));
+    clouds+=vec3(.0,.129,.306);
+    fill+=clouds*dusk*bounce*ambient;
+  }
   if(skies.x>.001){
     vec3 glaze=vec3(1.,.287,.138);
     float bright=pow(max(0.,dot(n,normalize(vec3(-.2,.72*sign(sunDirection.y),.69)))),18.);
