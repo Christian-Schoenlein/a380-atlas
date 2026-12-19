@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {artwork} from './print.js'
 import {skyMaterial} from './sky.js'
-import {leaders,stormCell} from './lightning.js'
+import {leaders,starChart,stormCell} from './lightning.js'
 import {crystals,windowGlow} from './precipitation.js'
 import {cloudBank} from './cloud-bank.js'
 import {traffic} from './traffic.js'
@@ -63,6 +63,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     solar:{value:new T.Vector4()},cloudFill:{value:new V()},cloudBeam:{value:new V()},
     veilColor:{value:new V()},sidereal:{value:0},morning:{value:0},probe:{value:false},leader:{value:0},discharge:{value:new V()},
     scattered:{value:earth},transport:{value:earth},midnight:{value:earth},anvil:{value:earth},
+    equator:{value:new T.Matrix3()},chartMix:{value:0},
     leaders:{value:null},passage:{value:0},chart:{value:new T.Vector4()},survey:{value:new V()},structures:{value:new V()},
     alpine:{value:earth},chamonix:{value:earth},harbour:{value:earth},streets:{value:earth},overcast:{value:earth},
     quays:{value:earth},quayMix:{value:0},
@@ -104,10 +105,12 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     cache.add(field)
   }
   const requests=new Map()
-  const fade={harbour:0,quays:0,streets:0,suburbs:0,lamps:0,alpine:0,chamonix:0,skyline:0,boroughs:0,traffic:0}
+  const fade={stars:0,harbour:0,quays:0,streets:0,suburbs:0,lamps:0,alpine:0,chamonix:0,skyline:0,boroughs:0,traffic:0}
   const layers=Object.keys(fade)
   let blocks,town,cars
+  let mappedStars=false
   function available(layer){
+    if(layer==='stars')return mappedStars
     if(layer==='harbour')return cache.has('harbour')&&cache.has('overcast')
     if(layer==='skyline')return blocks
     if(layer==='boroughs')return town
@@ -156,11 +159,26 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     if(cycle||noon<360)need('suburbs',()=>load('canopy','suburbs',true))
     need('quays',()=>load('quays','quays',true))
   }
+  async function mapStars(){
+    const limit=AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(24000)]):signal
+    const res=await fetch(base+'stars.webp',{signal:limit})
+    if(!res.ok)throw Error('Missing star chart')
+    const blob=await res.blob()
+    if(disposed||signal.aborted)return
+    uniforms.leaders.value??=leaders()
+    const texture=await starChart(blob,uniforms.leaders.value,limit)
+    if(disposed||signal.aborted){texture.dispose();return}
+    try{renderer.initTexture(texture)}
+    catch(e){texture.dispose();throw e}
+    uniforms.leaders.value.dispose()
+    uniforms.leaders.value=texture
+    mappedStars=true
+  }
   async function compile(){
     await nextFrame()
     signal.throwIfAborted()
     if(!material){
-      uniforms.leaders.value=leaders()
+      uniforms.leaders.value??=leaders()
       material=skyMaterial(uniforms,true)
       const dome=new T.Mesh(sky.sky.geometry,material)
       dome.frustumCulled=false
@@ -240,6 +258,9 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     const essential=[],optional=[]
     if(state.active){
       if(!ready)essential.push(prepare())
+      if(!mappedStars&&(state.cycle||state.effect==='eclipse'||state.effect==='alpenglow'||
+        (state.effect!=='storm'&&Math.abs(state.minute-720)>370)))
+        optional.push(request('stars',mapStars))
       if(state.effect==='alpenglow'){
         if(!alps)essential.push(relief())
         optional.push(request('alpine',()=>load('alpine','alpine',true)),
@@ -463,6 +484,18 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     const distance=uniforms.passage.value*.086
     const east=Math.cos(a),north=Math.sin(a)
     uniforms.chart.value.set(-23.3-distance*east,-1.6-distance*north,east,north)
+    uniforms.chartMix.value=ease(fade.stars,0,1)
+    if(uniforms.chartMix.value){
+      // Equatorial frame over the virtual flight at latitude 40.72°.
+      // Choose a summer sky. Rotate it with the simulated 24 h clock.
+      const hour=uniforms.sidereal.value+4.035
+      const c=Math.cos(hour),s=Math.sin(hour)
+      const p=Math.sin(.7107),q=Math.cos(.7107)
+      uniforms.equator.value.set(
+        -c*p*north-s*east,-c*p*east+s*north,c*q,
+        -s*p*north+c*east,-s*p*east-c*north,s*q,
+        q*north,q*east,p)
+    }
     const land=1-ease(Math.abs(distance),7.72,8.56)
     const lights=ease(fade.streets,0,1)
     // The daylight aerial survey and the individual night lamps share a

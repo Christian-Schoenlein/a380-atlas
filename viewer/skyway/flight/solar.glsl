@@ -8,7 +8,8 @@ uniform vec3 skies,ages,bowSun,eclipseSun;
 uniform float sunRadius;
 uniform sampler2D bankView;
 uniform vec3 discharge; // angular scale, seconds from peak, landing offset
-uniform float sidereal,leader,morning;
+uniform float sidereal,leader,morning,chartMix;
+uniform mat3 equator;
 uniform bool probe;
 const float tau=6.28318530718;
 
@@ -36,7 +37,7 @@ float skyHash(vec2 p){
   c+=dot(c,c.yzx+33.33);
   return fract((c.x+c.y)*c.z);
 }
-vec3 stars(vec3 d){
+vec3 faintStars(vec3 d){
   // Stereographic projection from the south pole. Preserve the angular
   // diameter of each source while integrating sub-pixel stars at wide FOV.
   float cs=cos(sidereal),sn=sin(sidereal);
@@ -50,6 +51,48 @@ vec3 stars(vec3 d){
   float a=dot(delta,delta)/(.00055+.0032*mag+footprint*footprint);
   float power=(.38*exp(-a*1.6)+.042*exp(-a*.16))*(.085+mag);
   return power*mix(vec3(.8,.88,1.),vec3(1.,.86,.68),center.y)*min(1.7,.109/footprint);
+}
+// Resolve the brightest sources individually even in a long lens.
+// Smaller points spread into a soft pixel at wide field of view. Smooth
+// the diffuse background separately, keeping both tied to the same sky.
+vec3 stars(vec3 d){
+  if(d.z<-.09)return vec3(0.);
+  vec3 faint=faintStars(d);
+  if(chartMix<=.0001)return faint;
+  vec3 e=equator*d;
+  // Match the stereographic pair and equator overlap in sky_stars.py.
+  float radius=251./(1.+abs(e.z));
+  vec2 cell=vec2(e.z>=0.?256.:768.,256.)+radius*e.xy;
+  ivec2 address=ivec2(floor(cell))+ivec2(0,1024);
+  vec3 record=floor(texelFetch(leaders,address,0).rgb*255.+.5);
+  vec2 delta=(record.xy-96.)/64.-fract(cell);
+  delta*=162.975/radius;
+  float power=floor(record.z*.25)/63.;
+  float hue=mod(record.z,4.)/3.;
+  float width=max(length(dFdx(d)),length(dFdy(d)))*162.975;
+  float blur=clamp(.6*width,.024,.395);
+  float peak=.031+.018*power+.039*power*power;
+  float scale=peak*peak+blur*blur;
+  float r=dot(delta,delta)/scale;
+  vec3 tone=mix(vec3(.563,.756,1.),vec3(1.,.693,.439),hue);
+  tone+=vec3(.118,.133,.141)*(1.-abs(hue*2.-1.));
+  float magnitude=pow(power,1.3)*min(3.,.299/sqrt(scale));
+  float core=.98*exp(-r*.96)+.064*exp(-r*.128);
+  vec3 mapped=tone*magnitude*core;
+  // The Milky Way is a narrow band. Keep the two wrap pixels and fade
+  // its low surface brightness into the surrounding sky well off-axis.
+  float latitude=dot(e,vec3(-.872209,-.225777,.433909));
+  float band=1.-smoothstep(.357,.606,abs(latitude));
+  if(band>.0001){
+    float x=dot(e,vec3(-.122385,-.758146,-.640497));
+    float y=dot(e,vec3(.473576,-.611751,.633630));
+    vec2 at=vec2(384.+766.*atan(y,x)/tau,1664.+asin(latitude)*(256./1.316));
+    vec3 dust=textureLod(leaders,at/vec2(1024.,1792.),0.).rgb;
+    float noise=textureLod(vapor,4.1*e+3.01,0.).x-.5;
+    float glow=band*(.946+noise*.424);
+    mapped+=dust*glow*vec3(.151,.145,.164)+faint*(.56*glow*dust.b);
+  }
+  return mix(faint,mapped+faint*.255,chartMix);
 }
 vec3 nocturne(vec3 d,vec3 color){
   float air=smoothstep(-.006,.145,d.z);
@@ -65,6 +108,17 @@ vec3 nocturne(vec3 d,vec3 color){
     float fall=sqrt(max(0.,1.-dot(n,n)));
     float rim=1.-smoothstep(.0067-blur,.0067+blur,r);
     vec3 disk=vec3(1.,.991,.93)*(.61+mare*.45+fall*.17);
+    if(chartMix>.0001){
+      vec3 right=normalize(vec3(moon.y,-moon.x,0.));
+      vec3 top=cross(right,moon);
+      vec2 p=vec2(dot(n,right),-dot(n,top));
+      vec2 uv=vec2(896.,1664.)+127.*clamp(p,vec2(-1.),vec2(1.));
+      float stepPx=max(length(dFdx(p)),length(dFdy(p)))*128.;
+      float level=clamp(log2(max(1.,stepPx))-.39,0.,4.);
+      float map=textureLod(leaders,uv/vec2(1024.,1792.),level).r;
+      vec3 reflectance=vec3(1.,.974,.906)*(.484+.537*map+.098*fall);
+      disk=mix(disk,reflectance,chartMix);
+    }
     color=mix(color,disk,rim);
   }
   return color;
@@ -80,8 +134,59 @@ vec3 sampleLayer(sampler2D source,vec2 at){
   dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
   return textureGrad(source,at,dx,dy).rgb;
 }
-vec3 clearAir(vec3 ray,vec2 st,vec3 air,float facing){
+// Project wisps of shadow back to the setting sun. The direction is
+// continuous all the way around the disc, including at the azimuth seam.
+// The same humidity field moves across the light in the reflection probe.
+float sunFan(vec3 ray,float distance){
+  vec3 lateral=normalize(vec3(-sun.y,sun.x,0.));
+  vec3 vertical=cross(sun,lateral);
+  vec2 slope=vec2(dot(ray,lateral),dot(ray,vertical));
+  vec2 unit=slope/max(.0001,length(slope));
+  // Look up cloud transmission on a shell between the sun and the eye.
+  // Extend it into the air, attenuating where a nearby cloud is opaque.
+  vec3 sampleRay=normalize(sun+.097*(unit.x*lateral+unit.y*vertical));
+  vec2 projection=coordsFor(sampleRay);
+  if(solar.w<0.)projection.x=1.-projection.x;
+  vec3 paths=textureLod(transport,projection,0.).rgb;
+  vec3 p=vec3(.39+.083*unit,.15+.0037*time);
+  float thick=.52*textureLod(vapor,p,0.).r+.3*textureLod(vapor,p*3.39+.32,0.).r+
+    .18*textureLod(vapor,p*7.61+.82,0.).r;
+  float shaft=smoothstep(.259,.731,thick+.132*(paths.r-paths.g));
+  float spread=smoothstep(.009,.083,distance)*(1.-smoothstep(.19,.698,distance));
+  float column=smoothstep(-.034,.137,-slope.y);
+  return spread*column*(shaft-.22);
+}
+
+// Preserve cloud ridges at small viewing angles. The three octaves
+// describe folds of the same volume at successively smaller scales.
+// Attach the folds to the moving deck, never to the lens or the Sun.
+vec3 cloudPath(vec3 d,vec2 st){
   vec3 paths=sampleLayer(transport,st);
+  float near=smoothstep(.031,.163,-d.z);
+  float angle=max(length(dFdx(d)),length(dFdy(d)));
+  if(near>.001){
+    vec3 p=d*vec3(3.683,3.588,8.48)+.175;
+    float low=textureLod(vapor,p,0.).x-.5;
+    float mid=textureLod(vapor,p*2.611+.5,0.).x-.5;
+    float high=textureLod(vapor,p*6.831+.835,0.).x-.5;
+    float v=.58*low+.31*mid*(1.-smoothstep(.00073,.00287,angle))
+      +.151*high*(1.-smoothstep(.00039,.00113,angle));
+    vec2 px=1./vec2(textureSize(transport,0));
+    vec2 bend=vec2(1.52*mid+2.99*low,v*7.9);
+    vec3 centre=textureLod(transport,st+px*bend,0.).rgb;
+    // Recover local contrast without drawing hard dark borders around
+    // the brighter cloud tops. Bound the slope at isolated city gaps.
+    vec3 sides=textureLod(transport,st+px*vec2(.71,1.42),0.).rgb+
+      textureLod(transport,st-px*vec2(.71,1.42),0.).rgb;
+    vec3 slope=clamp(2.*paths-sides,vec3(-.25),vec3(.25));
+    vec3 contrast=.38*slope+(centre-paths)*.54;
+    float gain=(1.-smoothstep(.00052,.00341,angle))*near;
+    paths+=gain*(contrast+v*(.029+abs(slope)*.387));
+  }
+  return clamp(paths,vec3(0.),vec3(1.));
+}
+vec3 clearAir(vec3 ray,vec3 d,vec2 st,vec3 air,float facing){
+  vec3 paths=cloudPath(d,st);
   paths*=paths;
   float day=solar.x;
   float warm=solar.z;
@@ -101,12 +206,16 @@ vec3 clearAir(vec3 ray,vec2 st,vec3 air,float facing){
   vec3 early=vec3(.62,.95,1.51)+vec3(.44,-.09,-.26)*band;
   vec3 late=vec3(.96,.54,.74)+vec3(.45,-.04,-.20)*band;
   sky*=mix(vec3(1.),mix(late,early,morning),warm);
-  if(down<.03){
-    sky+=paths.g*(cloudFill*.52+cloudBeam*(.29+forward*.47));
-  }
+  float cirrus=paths.g*(1.-smoothstep(.013,.031,down));
+  sky+=cirrus*(cloudFill*.52+cloudBeam*(.29+forward*.47));
   if(layer>0.){
     float direct=mix(paths.r,paths.b,day);
-    vec3 billows=cloudFill*(paths.g+.05)+cloudBeam*direct*(1.+forward*.65);
+    float scatter=pow(max(0.,facing),3.)*warm;
+    float cusp=smoothstep(.119,.638,direct)*(1.-smoothstep(.32,.748,paths.g));
+    vec3 shade=mix(vec3(1.),vec3(.733,.743,.984),warm*(1.-morning*.68));
+    vec3 billows=cloudFill*(paths.g+.05)*shade+cloudBeam*direct*(1.+forward*.65);
+    billows+=cusp*scatter*vec3(.59,.329,.064);
+    billows*=.946+.093*direct;
     vec3 hazeColor=cloudFill*(.54-.48*haze)+cloudBeam*(.029+.05*forward)*(1.-haze);
     float limb=exp(-max(.0,down-.038)*21.);
     vec3 distant=mix(hazeColor,sky,limb);
@@ -119,10 +228,19 @@ vec3 clearAir(vec3 ray,vec2 st,vec3 air,float facing){
   vec3 beam=mix(vec3(1.,.978,.941),vec3(1.,.298+.22*morning,.084+.151*morning),twilight);
   sky+=beam*(halo*halo*(.42+.69*warm)+2.32/(1.+r*r*870.))*visible;
   vec3 tone=filmSky(sky);
+  // Amber light fans through breaks in the distant bank. Suppress the
+  // extra path when the nearer, volumetric bank already supplies it.
+  float show=warm*smoothstep(-.079,-.027,sun.z)*(1.-.84*bank.z);
+  if(r<.70&&show>.001){
+    float softness=1.-smoothstep(.32,.74,paths.g);
+    float intensity=show*sunFan(ray,r)*(.18+.82*softness);
+    tone+=vec3(.232,.173,.091)*intensity;
+  }
   // The disc is smaller than the bloom and stays stationary above the
   // translating mist, right down to its disappearance at the curved limb.
   float core=(1.-smoothstep(.0058-w,.0058+w,r));
-  tone+=vec3(1.,.83,.64)*visible*(core+(.29+.15*warm)/(1.+r*r*6100.));
+  float soft=1./(1.+r*r*6100.);
+  tone+=vec3(1.,.83,.64)*visible*(core+(.29+.15*warm)*soft);
   return min(tone,vec3(1.));
 }
 vec3 stormLight(vec3 ray,vec3 front){
@@ -151,7 +269,7 @@ vec3 stormLight(vec3 ray,vec3 front){
     float arc=0.;
     if(facing>.65&&all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.)))){
       vec2 cell=vec2(mod(leader,2.),floor(leader*.5));
-      vec2 st=(cell+uv)*.5;
+      vec2 st=(cell+uv)*512./vec2(textureSize(leaders,0));
       vec3 bolt=textureLod(leaders,st,0.).rgb;
       float scatter=textureLod(leaders,st,4.).b;
       float bloom=textureLod(leaders,st,5.75).b;
@@ -182,7 +300,7 @@ vec3 sunlit(vec3 ray,float travel,vec3 air){
   if(climate.y<.9999){
     if(climate.z<.9999){
       vec2 mapped=vec2(solar.w<0.?1.-st.x:st.x,st.y);
-      base=clearAir(ray,mapped,air,dot(ray,sun));
+      base=clearAir(ray,d,mapped,air,dot(ray,sun));
     }
     if(climate.z>.0001){
       vec3 city=sampleLayer(midnight,st);

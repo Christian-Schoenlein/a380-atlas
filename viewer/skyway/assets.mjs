@@ -14,7 +14,7 @@ export const parts={
    .map(dir=>[dir,path.join(offline,dir)]))
 }
 export const terrain=['mont-blanc.dem','alpine.webp','chamonix.webp','chalets.bin','harbour.webp','cloud-deck.webp',
-  'skyline.bin','boroughs.bin','traffic.bin','quays.webp','streets.webp','canopy.webp','porches.webp']
+  'skyline.bin','boroughs.bin','traffic.bin','quays.webp','stars.webp','streets.webp','canopy.webp','porches.webp']
 export const generated=['air','dawn','decks','details','entertainment','covers','plate','sections','cinema','line','share.jpg','touch.png','takes','story']
 export async function connect(){
   for(const [dir,src] of Object.entries(parts)){

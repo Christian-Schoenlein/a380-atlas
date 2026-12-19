@@ -62,6 +62,26 @@ export function leaders(){
   return texture
 }
 
+// Both the lightning atlas and the star chart use raw RGB, with mip
+// levels for the scattered light. Put them on one texture because the
+// clock shader already uses all 16 guaranteed fragment texture units.
+export async function starChart(blob,map,signal){
+  const image=await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})
+  try{
+    signal.throwIfAborted()
+    if(image.width!==1024||image.height!==768)throw Error('Invalid sky chart')
+    const page=document.createElement('canvas')
+    page.width=1024
+    page.height=1792
+    const pen=page.getContext('2d')
+    pen.drawImage(map.image,0,0)
+    pen.drawImage(image,0,1024)
+    const texture=new T.CanvasTexture(page)
+    texture.flipY=false
+    return texture
+  }finally{image.close()}
+}
+
 export function stormCell(report){
   const target=new T.Vector3(),bearing=new T.Vector3()
   const panel=document.getElementById('skyPanel')

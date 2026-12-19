@@ -92,5 +92,25 @@ Footprints, NYC Office of Technology and Innovation.
 https://data.cityofnewyork.us/City-Government/Building-Footprints/5zhs-2jue
 The viewer uses oriented, simplified volumes. Setbacks, roof shapes,
 window lighting, traffic corridors and the weather are illustrative.
+The night sky
+
+NASA Scientific Visualization Studio, visualizations by Ernie Wright.
+Deep Star Maps 2020, 4K equatorial HDR map
+https://svs.gsfc.nasa.gov/4851/
+The source map includes ESA Hipparcos, Tycho-2 and Gaia DR2 catalogue
+data. We extract point sources, estimate their brightness and colour,
+and reproject the Milky Way separately. Faint procedural stars fill the
+gaps. The virtual flight clock turns a summer sky over the aircraft.
+
+CGI Moon Kit, 2K LROC colour map
+https://svs.gsfc.nasa.gov/4720/
+Lunar Reconnaissance Orbiter Camera, NASA/GSFC/Arizona State University.
+We convert the near side of the global mosaic to an enhanced greyscale
+disc. The Moon's position, size, phase and glow are artistic choices.
+
+Source hashes and transformations are in scripts/skyway/sky_stars.py.
+The viewer uses a local copy. No connection to NASA or a location service
+is needed. No affiliation or endorsement by any data provider is implied.
+
 The data were accessed on 19 December 2026. No provider endorses this
 adaptation. The scenes depict a simulated flight, not current conditions.
