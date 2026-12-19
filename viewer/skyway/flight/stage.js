@@ -3,6 +3,7 @@ import {firstFrame} from '../../first-frame.js'
 import {airframe,packet,skinMaterial,shadowMaterial} from './air.js'
 import {atmosphere,skyMaterial,previewSky} from './sky.js'
 import {climate} from './climate.js'
+import {gust} from './gust.js'
 import {wake,lamps,trailMaterial} from './weather.js'
 import {loadDecks,deckLayouts} from '../decks/index.js'
 import {loadDetail,detailLayouts} from '../details/index.js'
@@ -74,6 +75,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
   const layouts=new T.Scene()
   const shell=new T.BufferGeometry()
   const bulbs=lamps()
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const studies=[...deckLayouts(),...detailLayouts(),previewSky()]
   // Start compiling the first shot while the aircraft and cloud layers stream.
   layouts.add(new T.Mesh(shell,skyMaterial()),new T.Mesh(shell,skinMaterial(false)),
@@ -315,7 +317,10 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     const atmosphere=air.surface.climate.value
     const night=clock.custom*Math.max(atmosphere.z,atmosphere.y*.61)
     wind.update(time,glow*clock.views.trail*(1-.49*night),clock.haze,clock.custom)
-    bulbs.update(time,glow*(1+night*1.12),canvas.height,air)
+    const wing=state.seat&&!reduced.matches?Math.sign(state.seat.y):0
+    gust(air.surface.gust.value,time,wing,atmosphere.y,air.surface.bank.value.z,clock.shower)
+    const wingLight=wing?clock.custom*(.26+.73*night):0
+    bulbs.update(time,wingLight+glow*(1+night*1.12),canvas.height,air)
     sky.uniforms.density.value=pass?.23+.77*step(pass.t,16.91,18.85)*(1-step(pass.t,20.72,23.41)):
       closeUp&&!atGlass?.23:1-.77*step(lock,.827,1)
     sky.update(camera,time,dusk*(1-.56*clock.custom))

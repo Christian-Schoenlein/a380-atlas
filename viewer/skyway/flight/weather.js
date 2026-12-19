@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {haloGeometry,haloVertex} from './airframe-lights.js'
 import plume from './trail.glsl'
+import gustShader from './gust.glsl'
 
 const V=T.Vector3
 // Deterministic periodic 3D noise, with hardware interpolation and no download.
@@ -102,13 +103,14 @@ export function lamps(){
     [70.499,0,8.847,4]]
   const geometry=haloGeometry(new Float32Array(stars.flatMap(a=>a.slice(0,3))))
   geometry.setAttribute('type',new T.InstancedBufferAttribute(new Float32Array(stars.map(a=>a[3])),1))
-  const uniforms={pulse:{value:new V()},power:{value:1},pixels:{value:1}}
+  const uniforms={pulse:{value:new V()},gust:{value:new V()},power:{value:1},pixels:{value:1}}
   const mounts=['aerial','wingL','wingR','exh']
   for(const name of mounts)uniforms[name]={value:new T.Matrix4()}
   const shader=new T.ShaderMaterial({
     uniforms,transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false,
     vertexShader:`
       ${haloVertex}
+      ${gustShader}
       attribute float type;
       uniform float power;
       uniform vec3 pulse;
@@ -117,7 +119,18 @@ export function lamps(){
       varying float footprint;
       void main(){
         mat4 mount=type<.5?aerial:type>3.5?exh:fixture.y<0.?wingL:wingR;
-        vec4 p=viewMatrix*mount*vec4(fixture,1.);
+        vec3 emitter=fixture;
+        if(gust.z!=0.){
+          // A passenger only sees the near wing. The cabin hides the
+          // beacons, tail and opposite strobes even on a wide display.
+          if(type<.5||type>3.5||fixture.y*gust.z<0.){
+            gl_Position=vec4(2.,2.,2.,1.);
+            return;
+          }
+          vec3 n=vec3(0.);
+          bendWing(emitter,n,0.);
+        }
+        vec4 p=viewMatrix*mount*vec4(emitter,1.);
         vec3 light=vec3(.923,.955,1.);
         if(type<.5)light=vec3(1.,.026,.018)*(.031+pulse.x*1.04);
         else if(type<1.5)light=vec3(.94,.038,.016)*.543;
@@ -153,6 +166,7 @@ export function lamps(){
     pulse.set(burst(t,.064),burst(t-.235,.027)+burst(t-.385,.027),
       air.surface.climate.value.x*Math.min(1,strength))
     air.surface.pulse.value.copy(pulse)
+    uniforms.gust.value.copy(air.surface.gust.value)
     for(const name of mounts)uniforms[name].value=air.groups[name].matrixWorld
     uniforms.power.value=strength
     uniforms.pixels.value=height

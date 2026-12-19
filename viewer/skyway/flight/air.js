@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {unzlibSync} from 'fflate'
 import main from './air.glsl'
+import gustShader from './gust.glsl'
 import {upperCover} from './upper-cover.js'
 import fasteners from './upper-cover.glsl'
 import {reflections} from './field.js'
@@ -35,6 +36,8 @@ const vertex=`
   varying vec4 color,coating;
   varying vec3 emissive;
   ${charts}
+  ${gustShader}
+  uniform float mountSpan;
   void main(){
     int code=int(finish+.5);
     float level=0.;
@@ -62,6 +65,7 @@ const vertex=`
     ourNormal=mat3(modelMatrix)*n;
     assembled=position;
     worldPos=(modelMatrix*vec4(position,1.)).xyz;
+    if(gust.z!=0.)bendWing(worldPos,ourNormal,mountSpan);
     if(pulse.z>.001&&(code==121||code==30||code==49||code==27)){
       // The glass stays visible between flashes. Modulate just the
       // emitter and soften the light at the edge of each curved lens.
@@ -339,7 +343,7 @@ export async function airframe(base,signal){
   const sun=new V().fromArray(meta.sun.z).normalize()
   const surface={
     skies:{value:new V()},ages:{value:new V()},bowSun:{value:new V()},eclipseSun:{value:new V()},
-    phenomena:{value:new T.Vector4()},byWindow:{value:0},moisture:{value:null},
+    gust:{value:new V()},phenomena:{value:new T.Vector4()},byWindow:{value:0},moisture:{value:null},
     bank:{value:new T.Vector4(1,0,0,0)},shadeColor:{value:new V()},fillColor:{value:new V()},beamColor:{value:new V()},
     washMap:{value:wash?.texture||hdr},washStrength:{value:wash?1:0},
     ...probes, seams:{value:plating?.texture||hdr}, paneLight:{value:glazing?.texture||hdr}, labels:{value:ink},finishData:{value:coat}, hdr:{value:hdr}, film:{value:film},
@@ -362,11 +366,13 @@ export async function airframe(base,signal){
       /^tail[RL]$/.test(group)?2:number?3:group==='skinR'?4:group==='skinL'?7:
       /^keel[RL]$/.test(group)?5:group==='fin'?6:0
     const part=glass?half*3:group==='engine2'||group==='cowl2'?2:half
-    const key=[part,chart,number].join('/')
+    const engine=/^(engine|cowl|pylon)([1-4])$/.exec(group)
+    const station=engine?Math.abs(meta.fans[engine[2]][1]):0
+    const key=[part,chart,number,station].join('/')
     if(!materials.has(key)){
       const pod=basis||new M()
       if(!basis&&plating&&number)pod.fromArray(plating.axes,16*(number-1))
-      const mat=skinMaterial(glass,{...surface,chart:{value:chart},pod:{value:pod},pylon:{value:number-1},
+      const mat=skinMaterial(glass,{...surface,mountSpan:{value:station},chart:{value:chart},pod:{value:pod},pylon:{value:number-1},
         part:{value:half>0?1:0},hull:{value:Math.abs(half)},replaceEngine:{value:0}})
       // Passenger windows and windscreen share one transparent draw.
       // The closed shell is opaque and must write depth or the far
