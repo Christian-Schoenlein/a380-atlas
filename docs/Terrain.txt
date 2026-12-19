@@ -38,6 +38,10 @@ Extracted 19 December 2026 via the Géoplateforme WFS and simplified to
 oriented footprints and heights. Roof pitches, finishes, lighting and
 missing heights are illustrative. To repeat the extraction with the
 current survey, run scripts/skyway/sky_chalets.py.
+Road alignments and permitted directions use the same source and date,
+layer Tronçon de route. scripts/skyway/arve.py excludes tunnels and
+unsurfaced paths and samples the main traffic corridors every 7 m.
+Lamp positions, colours, car speeds and schedules are illustrative.
 Licence Ouverte / Open Licence 2.0
 https://www.data.gouv.fr/datasets/bd-topo-r
 https://www.etalab.gouv.fr/wp-content/uploads/2018/11/open-licence.pdf

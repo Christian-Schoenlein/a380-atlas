@@ -2,6 +2,7 @@ import * as T from 'three'
 import {landBlend} from './land-blend.js'
 import common from './alps.glsl'
 import paint from './alps-paint.glsl'
+import {arve} from './arve.js'
 import {chalets} from './alps-chalets.js'
 import spindrift from './spindrift.glsl'
 import {gridLayout} from './alpine-grid.js'
@@ -209,7 +210,7 @@ export async function loadAlps({base,signal,renderer,link,redraw,touch,scene,cam
   await frame()
   if(signal.aborted){terrain.dispose();horizon.dispose();rockMap.dispose();signal.throwIfAborted()}
   const eye=new T.Vector4(),crownMap=pines()
-  const uniforms={coverMap,detailMap,surveyMap,surveyed:{value:0},crownMap:{value:crownMap},mapped:{value:0},fine:{value:0},rockMap:{value:rockMap},
+  const uniforms={coverMap,detailMap,surveyMap,illuminated:{value:0},surveyed:{value:0},crownMap:{value:crownMap},mapped:{value:0},fine:{value:0},rockMap:{value:rockMap},
     villages:{value:0},villageMap:{value:terrain},flightKm:{value:0},
     horizon:{value:horizon},incidence:{value:new T.Vector3()},terrain:{value:terrain},eyeGeo:{value:eye},vapor:{value:vapor},
     day:{value:0},night:{value:0},sweep:{value:0},amount:{value:0},nearPlane:{value:0},snowTime:{value:0}}
@@ -245,10 +246,17 @@ export async function loadAlps({base,signal,renderer,link,redraw,touch,scene,cam
   ridge.renderOrder=10001
   depth.visible=ridge.visible=false
   const drift=powder(uniforms)
-  let town,exterior,disposed=false
+  let town,roads,exterior,disposed=false
+  async function streets(){
+    if(roads||disposed)return
+    const lights=await arve({base,signal,uniforms,link,scene,renderer})
+    if(disposed||signal.aborted){lights.dispose();return}
+    roads=lights
+  }
   function dispose(){
     disposed=true
     town?.dispose()
+    roads?.dispose()
     scene.remove(depth,ridge,drift)
     drift.geometry.dispose()
     drift.material.dispose()
@@ -280,16 +288,18 @@ export async function loadAlps({base,signal,renderer,link,redraw,touch,scene,cam
   }).catch(error=>{
     if(!disposed&&!signal.aborted)console.warn('Chamonix:',error)
   })
-  function update({amount,phase,minute=1093,day=0,night=0,seconds,heading=2.41,windowSide,station=26},mapped=0,fine=0,surveyed=0){
+  function update({amount,phase,minute=1093,day=0,night=0,seconds,heading=2.41,windowSide,station=26},mapped=0,fine=0,surveyed=0,illuminated=0){
     drift.visible=depth.visible=ridge.visible=amount>0
     if(!ridge.visible){
       exterior=undefined
       town?.update()
+      roads?.update()
       return
     }
     uniforms.mapped.value=mapped
     uniforms.fine.value=fine
     uniforms.surveyed.value=surveyed
+    uniforms.illuminated.value=illuminated
     uniforms.snowTime.value=seconds
     uniforms.day.value=day
     uniforms.night.value=night
@@ -317,6 +327,7 @@ export async function loadAlps({base,signal,renderer,link,redraw,touch,scene,cam
     eye.set(28-(28+travel)%56,0,5.25,angle)
     const view=cull(camera,eye)
     town?.update(view,eye,mesh.chart)
+    roads?.update(mesh.chart)
   }
-  return {update,dispose}
+  return {update,dispose,streets,get lit(){return !!roads}}
 }

@@ -13,7 +13,7 @@ export const parts={
      'A380 - Assembly.mp4','A380 - Cabin walk.mp4','A380 - Departure.mp4','A380 - In motion.mp4']
    .map(dir=>[dir,path.join(offline,dir)]))
 }
-export const terrain=['mont-blanc.dem','alpine.webp','chamonix.webp','bossons.webp','chalets.bin','harbour.webp','cloud-deck.webp',
+export const terrain=['mont-blanc.dem','alpine.webp','chamonix.webp','bossons.webp','arve.bin','chalets.bin','harbour.webp','cloud-deck.webp',
   'skyline.bin','boroughs.bin','traffic.bin','quays.webp','stars.webp','cells.webp','streets.webp','canopy.webp','porches.webp']
 export const generated=['air','dawn','decks','details','entertainment','covers','plate','sections','cinema','line','share.jpg','touch.png','takes','story']
 export async function connect(){

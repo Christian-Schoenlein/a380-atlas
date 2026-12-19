@@ -35,6 +35,54 @@ await test(async({page,device})=>{
     o=>o.visible&&o.renderOrder===10001&&o.material.uniforms.villages.value===0&&o.material.uniforms.surveyed.value===0)))
   await device()
 
+  // A truncated route file must fail independently of the terrain,
+  // then recover when the flight comes back to the valley at night.
+  let attempts=0
+  await page.route('**/air/arve.bin*',request=>++attempts===1?
+    request.fulfill({contentType:'application/octet-stream',body:'truncated map'}):request.fallback())
+  await take('flight','flight/day/alpenglow','noon')
+  assert.equal(attempts,0)
+  const switchTo=async hash=>{
+    await page.evaluate(hash=>{location.hash=hash},hash)
+    await page.waitForFunction(hash=>{
+      const stage=flightQA.player.stage
+      return !stage.clock.waiting&&!document.body.hasAttribute('aria-busy')&&
+        (hash.includes('day')?stage.clock.views.ridge.day:stage.clock.views.ridge.night)===1
+    },hash)
+  }
+  await switchTo('flight/night/alpenglow')
+  assert.equal(attempts,1)
+  await switchTo('flight/day/alpenglow')
+  await switchTo('flight/night/alpenglow')
+  await page.waitForFunction(()=>flightQA.player.stage.subject.parent.children.some(
+    o=>o.name==='Arve valley roads'&&o.visible))
+  assert.equal(attempts,2)
+  const {lamps,traffic}=await page.evaluate(()=>{
+    const {clock,subject}=flightQA.player.stage,ridge=clock.views.ridge
+    const lights=subject.parent.children.find(o=>o.name==='Arve valley roads')
+    const {position,beam}=lights.geometry.attributes
+    function at(t){
+      ridge.seconds=t
+      clock.capture(t,1,0,ridge.heading,{x:ridge.station})
+      if(!position.array.every(Number.isFinite))throw Error('Missing floor height')
+      return position.array.slice()
+    }
+    const a=at(17),b=at(17.5),again=at(17)
+    if(!a.every((x,j)=>again[j]===x))throw Error('Non-reproducible position')
+    let lamps=0,traffic=0
+    for(let i=0;i<position.count;i++){
+      const changed=a[3*i]!==b[3*i]||a[3*i+1]!==b[3*i+1]
+      if(beam.getY(i)<0){
+        if(changed)traffic++
+      }else if(changed)throw Error('Street lamp moved')
+      else lamps++
+    }
+    return {lamps,traffic}
+  })
+  assert.equal(lamps,5524)
+  assert.ok(traffic>200)
+  console.log(lamps,'stationary lamps and',traffic,'moving cars. Daylight, retry and seeking passed.')
+
   const routes=['flight/alpenglow','window/alpenglow/w91','window/alpenglow/w167']
   for(const [i,route] of routes.entries()){
     await take(route.split('/')[0],route,i)

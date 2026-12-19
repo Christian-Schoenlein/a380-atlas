@@ -60,16 +60,26 @@ void main(){
   c*=1.-roof*hatch*.391;
   c=mix(c*vec3(.423,.493,.702)+vec3(.043,.047,.085),c,day);
   c*=mix(vec3(1.),vec3(.193,.24,.355),night);
-  float warm=step(.28,finish.y)*(1.-day)*(.39+.61*night);
+  float warm=smoothstep(.204,.73,finish.y)*(1.-day)*(.39+.61*night);
   // Random dark apartments interrupt the illuminated rows. When a
   // window is smaller than a sample, preserve its mean radiance.
   vec2 room=vec2((surface.x+surface.y)*.305,site.z*.314);
   vec2 delta=abs(fract(room)-.5);
-  float width=clamp(length(fwidth(room))*.39,.051,1.);
+  vec2 width=clamp(fwidth(room),.023,1.8);
+  vec2 a=delta-.5*width,b=delta+.5*width;
+  vec2 coverage=(min(b,vec2(.237))-min(a,vec2(.237))-
+    min(b,vec2(-.237))+min(a,vec2(-.237)))/width;
   float lamp=fract(dot(floor(room),vec2(.418,.831))+finish.y);
-  float litRoom=(1.-smoothstep(.236-width,.236+width,max(delta.x,delta.y)))*step(.36,lamp);
-  litRoom=mix(litRoom,.172,smoothstep(.35,1.,width));
-  c+=mix(vec3(1.,.415,.115),vec3(1.,.801,.604),finish.x)*warm*(1.-roof)*(.088+1.82*litRoom);
+  float mask=coverage.x*coverage.y*smoothstep(.22,.47,lamp);
+  float unresolved=smoothstep(.46,1.11,max(width.x,width.y));
+  float row=mix(mask,.152,unresolved);
+  float light=1.84*row;
+  light=light/(1.+.45*light);
+  float wash=mix(.085+1.12*light,.235,.73*unresolved);
+  float facing=abs(dot(vec3(orientation()*ray.xy,ray.z),n))/r;
+  wash*=.45+.73*facing;
+  c+=mix(vec3(1.,.452,.155),vec3(1.,.79,.537),finish.x)*warm*(1.-roof)*wash;
+  c+=mix(vec3(.024,.014,.006),vec3(.048,.029,.018),finish.x)*night*(.66+.48*warm);
   float haze=.081+.31*smoothstep(5.,17.,r);
   vec3 fog=mix(vec3(.346,.395,.557),vec3(.617,.754,.893),day);
   c=mix(c,mix(fog,vec3(.063,.106,.205),night),haze);

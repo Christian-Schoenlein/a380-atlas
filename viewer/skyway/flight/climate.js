@@ -105,11 +105,12 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     cache.add(field)
   }
   const requests=new Map()
-  const fade={cells:0,stars:0,harbour:0,quays:0,streets:0,suburbs:0,lamps:0,alpine:0,chamonix:0,bossons:0,skyline:0,boroughs:0,traffic:0}
+  const fade={cells:0,stars:0,harbour:0,quays:0,streets:0,suburbs:0,lamps:0,alpine:0,chamonix:0,bossons:0,arve:0,skyline:0,boroughs:0,traffic:0}
   const layers=Object.keys(fade)
   let blocks,town,cars
   let mappedStars=false
   function available(layer){
+    if(layer==='arve')return alps?.lit
     if(layer==='stars')return mappedStars
     if(layer==='harbour')return cache.has('harbour')&&cache.has('overcast')
     if(layer==='skyline')return blocks
@@ -267,6 +268,12 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
         optional.push(request('alpine',()=>load('alpine','alpine',true)),
           request('chamonix',()=>load('chamonix','chamonix',true)),
           request('bossons',()=>load('bossons','bossons',true)))
+        if(!alps?.lit&&(state.cycle||Math.abs(state.minute-720)>310)){
+          optional.push(request('arve',async()=>{
+            if(!alps)await relief()
+            await alps?.streets()
+          }))
+        }
       }else if(!['storm','eclipse'].includes(state.effect)){
         landscape(state.minute,state.cycle,optional)
       }
@@ -470,7 +477,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
       const ridge=views.ridge
       ridge.heading=heading
       ridge.station=seat?.x
-      alps.update(ridge,ease(fade.alpine,0,1),ease(fade.chamonix,0,1),ease(fade.bossons,0,1))
+      alps.update(ridge,ease(fade.alpine,0,1),ease(fade.chamonix,0,1),ease(fade.bossons,0,1),ease(fade.arve,0,1))
     }
     const courseAngle=windowSide?-(1.14-(seat?.bearing||0))*windowSide:.615*side
     const a=courseAngle+.086

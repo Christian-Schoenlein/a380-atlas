@@ -1,6 +1,6 @@
 uniform highp sampler2D rockMap,coverMap,detailMap,crownMap,villageMap;
 uniform highp sampler2D surveyMap;
-uniform float mapped,fine,villages,surveyed;
+uniform float mapped,fine,villages,surveyed,illuminated;
 
 // Differences from the *same* rounded chart used by the depth pass.
 // Step outwards as the pixel footprint grows, avoiding sparkles on
@@ -176,9 +176,27 @@ void main(){
     float lamp=exp(-r2/(filterWidth*filterWidth))*(.135/filterWidth);
     vec3 bulbs=mix(vec3(1.,.49,.18),vec3(1.,.79,.55),.5+offset.x);
     float power=(lamp*3.6+.58*exp(-r2*28.))*smoothstep(.41,.9,parcel.b);
-    col+=bulbs*settlement*(.13+power)*(night+.48*(1.-day-night));
+    float lamps=night+.48*(1.-day-night);
+    // The survey supplies actual lamp positions. Keep the procedural
+    // towns beyond its boundary, tapering their light at cell edges.
+    float falloff=smoothstep(.0,.166,.5-max(abs(fract(block).x-.5),abs(fract(block).y-.5)));
+    float distant=(1.-known*illuminated);
+    float resolved=power*falloff*falloff;
+    col+=bulbs*settlement*(.13+distant*resolved/(1.+.87*resolved))*lamps;
     col+=day*settlement*vec3(.24,.215,.185)*mix(smoothstep(.18,.67,parcel.a)-.27,local,sharp);
-    col+=night*settlement*smoothstep(.17,.46,local)*vec3(.645,.315,.099);
+    col+=night*settlement*smoothstep(.17,.46,local)*vec3(.477,.245,.092);
+  }
+
+  // Light from the valley floor scatters through low mist. Spread the
+  // neighbourhood glow about actual occupancy, not all pale surfaces.
+  vec2 homes=(geo.xy-vec2(-6.,7.6))/22.;
+  float settlementLight=villages*(1.-day)*(.36+.64*night)*
+    (1.-smoothstep(.405,.473,max(abs(homes.x),abs(homes.y))))*(1.-smoothstep(1.48,1.94,z));
+  if(settlementLight>.001){
+    float inner=textureLod(villageMap,homes+.5,1.3).r;
+    float outer=textureLod(villageMap,homes+.5,3.8).r;
+    float scatter=inner*(.046+.087*road+.116*max(local,.0))+.077*outer;
+    col+=settlementLight*vec3(1.,.532,.224)*scatter;
   }
 
   // Keep the near cliffs crisp while successive ridges fade into haze.
