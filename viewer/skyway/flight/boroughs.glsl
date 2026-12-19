@@ -4,6 +4,7 @@ varying vec4 style;
 varying vec3 facade;
 varying vec2 tile,extents;
 varying vec3 screen;
+varying float floors;
 
 #ifdef BUILDINGS
 attribute vec4 parcel;
@@ -14,6 +15,7 @@ void main(){
   vec2 span=vec2(mod(parcel.z,256.),floor(parcel.z/256.));
   float height=mod(floor(parcel.w/256.),128.);
   float residential=step(32768.,parcel.w);
+  floors=smoothstep(14.,42.,height);
   float heading=mod(parcel.w,256.)*(3.14159265/256.);
   mat2 rotate=mat2(cos(heading),sin(heading),-sin(heading),cos(heading));
   mat2 compass=mat2(chart.z,-chart.w,chart.w,chart.z);
@@ -114,9 +116,24 @@ void main(){
   roofColor+=vec3(.14,.164,.171)*rim;
   roofColor+=(max(0.,localMaps.y)*localMap)*(.24+.27*home)*(detail.g-.5);
   alpha*=1.-max(0.,localMaps.y)*smoothstep(.235,.78,detail.r)*.81;
-  float pane=fixture((facade.x+facade.y)*.318,.469)*fixture(facade.z*.315,.485);
+  float canvas=facade.x-facade.y;
+  float pane=fixture(canvas*.318,.469+.287*floors)*fixture(facade.z*.315,.485+.194*floors);
+  vec2 stack=vec2(canvas*.098+tag*17.,facade.z*.132+index*11.);
+  vec2 w=fwidth(stack);
   vec3 face=mix(siding,vec3(.126,.18,.245),pane*.88);
   vec3 color=mix(face,roofColor,roof)*(.456+.763*lit)*(.83+.299*tag);
+  float suite=.5;
+  float sky=.5+.5*reflect(d,normal).y;
+  // Apartment towers and office blocks facing the Hudson share the
+  // industrial layer. Resolve stacks of rooms above the service roofs.
+  if(floors>.001){
+    vec2 noise=sin(stack*3.+vec2(4.31,18.05));
+    suite+=.39*noise.x*noise.y*(1.-smoothstep(.19,1.14,max(w.x,w.y)));
+    suite+=.13*noise.y*(1.-smoothstep(.21,.93,w.y));
+    vec3 mirror=mix(vec3(.107,.142,.197),vec3(.363,.489,.607),.23+.46*tag+.34*sky);
+    mirror*=.79+.41*pane+.31*lit+.141*suite;
+    color=mix(color,mirror,floors*(1.-roof));
+  }
   color*=mix(vec3(1.),vec3(1.46,.78,.62),solar.z)*(.58+.42*daylight);
   color*=1.-.47*shadow;
   color=mix(color,groundHaze(),fog);
@@ -135,6 +152,14 @@ void main(){
   dim+=roof*variation*(.005+.039*index);
   dim+=vec3(.069,.048,.024)*index*(1.-roof)+lamps;
   dim+=street*tint*light*(.74+.225*rim-.113*roof);
+  if(floors>.001){
+    vec3 air=vec3(.053,.081,.132)+vec3(.084,.052,.017)*sky;
+    vec3 level=mix(vec3(.995,.563,.219),vec3(.629,.804,1.),smoothstep(.49,.879,tag));
+    float glow=(.046+.69*pane)*(.36+.82*tag)*(.33+1.97*suite*suite);
+    air+=level*glow*(.71+.45*abs(dot(normal,d)));
+    dim=mix(dim,air,floors*(1.-roof));
+    color+=level*glow*floors*(1.-roof)*(1.-daylight)*.55;
+  }
   color+=lamps*(1.-daylight)*.44;
   dim+=fog*vec3(.118,.068,.036);
   gl_FragColor=vec4(mix(color,dim,night),alpha);

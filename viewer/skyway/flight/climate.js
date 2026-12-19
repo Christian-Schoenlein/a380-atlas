@@ -63,8 +63,9 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     solar:{value:new T.Vector4()},cloudFill:{value:new V()},cloudBeam:{value:new V()},
     veilColor:{value:new V()},sidereal:{value:0},morning:{value:0},probe:{value:false},leader:{value:0},discharge:{value:new V()},
     scattered:{value:earth},transport:{value:earth},midnight:{value:earth},anvil:{value:earth},
-    leaders:{value:null},chart:{value:new T.Vector4()},survey:{value:new V()},structures:{value:new V()},
+    leaders:{value:null},passage:{value:0},chart:{value:new T.Vector4()},survey:{value:new V()},structures:{value:new V()},
     alpine:{value:earth},chamonix:{value:earth},harbour:{value:earth},streets:{value:earth},overcast:{value:earth},
+    quays:{value:earth},quayMix:{value:0},
     suburbs:{value:earth},lamps:{value:earth},approach:{value:earth},localMaps:{value:new T.Vector2()}
   }
   let material,probe,ice,windows,loading,ready=false,disposed=false,requested
@@ -77,13 +78,13 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
   let upload=Promise.resolve(),decode=Promise.resolve()
   async function load(name,field,ground=false){
     if(cache.has(field))return
-    const width=touch&&name!=='sky'?({alpine:1792,chamonix:2304,harbour:1792,streets:3072,suburbs:2304,lamps:2048}[field]||2560):0
+    const width=touch&&name!=='sky'?({alpine:1792,chamonix:2304,harbour:1792,streets:3072,suburbs:2304,lamps:2048,quays:1024}[field]||2560):0
     const limit=AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(24000)]):signal
     const res=await fetch(base+name+'.webp',{signal:limit})
     if(!res.ok)throw Error('Missing sky '+name)
     const blob=await res.blob()
     // Keep at most one full 4K bitmap and its conversion canvas in flight.
-    const channel=field==='suburbs'||field==='lamps'?-2:field==='streets'||field==='chamonix'?0:-1
+    const channel=field==='suburbs'||field==='lamps'||field==='quays'?-2:field==='streets'||field==='chamonix'?0:-1
     const job=decode.then(()=>artwork(blob,limit,channel,true,width))
     decode=job.then(()=>{},()=>{})
     const img=await job
@@ -103,7 +104,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     cache.add(field)
   }
   const requests=new Map()
-  const fade={harbour:0,streets:0,suburbs:0,lamps:0,alpine:0,chamonix:0,skyline:0,boroughs:0,traffic:0}
+  const fade={harbour:0,quays:0,streets:0,suburbs:0,lamps:0,alpine:0,chamonix:0,skyline:0,boroughs:0,traffic:0}
   const layers=Object.keys(fade)
   let blocks,town,cars
   function available(layer){
@@ -131,7 +132,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     need('overcast',()=>load('cloud-deck','overcast'))
     need('harbour',()=>load('harbour','harbour',true))
     if(!blocks)need('skyline',async()=>{
-      const city=await skyline({base,signal,uniforms,link,scene})
+      const city=await skyline({base,signal,uniforms,link,scene,renderer,camera,touch})
       if(disposed||signal.aborted){city.dispose();return}
       blocks=city
     })
@@ -153,6 +154,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
       need('lamps',()=>load('porches','lamps',true))
     }
     if(cycle||noon<360)need('suburbs',()=>load('canopy','suburbs',true))
+    need('quays',()=>load('quays','quays',true))
   }
   async function compile(){
     await nextFrame()
@@ -455,7 +457,10 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     const falloff=(1.-views.alpine)*(1.-storm)*(1.-views.eclipse)
     if(!falloff)departure=undefined
     const age=falloff?time-(departure??=time):0
-    const distance=((age+100)%200-100)*.086
+    // The vessels stay in their shipping lanes for one flyover. Return
+    // them to the start only when the chart itself is fully behind cloud.
+    uniforms.passage.value=(age+100)%200-100
+    const distance=uniforms.passage.value*.086
     const east=Math.cos(a),north=Math.sin(a)
     uniforms.chart.value.set(-23.3-distance*east,-1.6-distance*north,east,north)
     const land=1-ease(Math.abs(distance),7.72,8.56)
@@ -466,6 +471,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     const detail=step(z,.034,.125)*ease(fade.suburbs,0,1)-step(-z,-.034,.036)*ease(fade.lamps,0,1)
     uniforms.approach.value=(detail<0?uniforms.lamps:uniforms.suburbs).value
     uniforms.localMaps.value.set(lights,detail)
+    uniforms.quayMix.value=ease(fade.quays,0,1)
     const weight=ease(fade.harbour,0,1)*mix(1,lights,weather.z)
     uniforms.survey.value.set(6.32,weight*falloff*land,camera.near)
     uniforms.structures.value.set(ease(fade.skyline,0,1),ease(fade.boroughs,0,1),ease(fade.traffic,0,1))
@@ -555,7 +561,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
       illuminate()
     },
     leave(duration){change({active:false,minute},duration)},
-    restore(){lastSide=null;bank?.restore()},
+    restore(){lastSide=null;bank?.restore();blocks?.restore()},
     get moving(){return moving},
     get waiting(){return !!requested},
     get changing(){return moving||(running||windowSide)&&elapsed>0},

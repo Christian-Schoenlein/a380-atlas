@@ -59,8 +59,8 @@ Tap the glass of a seat monitor, even a dark one, to use the entertainment syste
 
 | Append to the address | Destination |
 |---|---|
-| `#flight/day` | Cross New York Harbor in daylight |
-| `#flight/night` | See the Manhattan skyline after dark |
+| `#flight/day` | Watch ferries pass under the East River bridges |
+| `#flight/night` | See the Manhattan skyline reflected in the Hudson |
 | `#flight/sunset` | Fly at sunset |
 | `#flight/sunset/clouds` | Emerge from clouds in the evening light |
 | `#window/sunset` | Look across the port wing from the upper deck |

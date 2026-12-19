@@ -8,7 +8,7 @@ Run the commands below from the repository root. The web edition ships as static
 
 [Sky](skylight.js) loads four base panoramas when first opened or when following a sky link. The homepage and intro keep their original lighting. The [clock](flight/climate.js) drives the [sky shader](flight/solar.glsl), aircraft lighting, moving shadows, reflections and cabin lighting. [Storm cells](flight/lightning.js) anchor strikes in the scene. The optional [sound](flight/thunder.js) is synthesized in the browser.
 
-The [coast](flight/coast.glsl) combines a regional chart and an independent cloud layer with [instanced buildings](flight/skyline.js) over New York Harbor. [New Jersey buildings](flight/boroughs.js) use 400 m cells to keep small roofs outside the camera out of the draw. The local aerial detail and street lights share a texture slot at opposite ends of twilight. [Traffic](flight/traffic.js) follows 222 mapped roads, with another 853 access ramps in the [pavement mesh](flight/carriageway.glsl). [Alpenglow](flight/alps.js) uses a separate elevation mesh, satellite cover and a higher-resolution aerial layer under [Chamonix buildings](flight/alps-chalets.js). The viewer loads only the layers it needs. It presents them together on arrival, with a panoramic fallback when maps are unavailable or slow. See [terrain sources and credits](../../docs/Terrain.txt).
+The [coast](flight/coast.glsl) combines a regional chart and an independent cloud layer with [instanced buildings](flight/skyline.js) over New York Harbor. The [waterfront](flight/river.js) projects those same buildings along the sun direction and below the waterline for shadows and reflections. [Ferries](flight/ferries.js) sample the same paths for the hull and the trailing wake. Their schedules are fictional. [New Jersey buildings](flight/boroughs.js) use 400 m cells to keep small roofs outside the camera out of the draw. The local aerial detail and street lights share a texture slot at opposite ends of twilight. [Traffic](flight/traffic.js) follows 222 mapped roads, with another 853 access ramps in the [pavement mesh](flight/carriageway.glsl). [Alpenglow](flight/alps.js) uses a separate elevation mesh, satellite cover and a higher-resolution aerial layer under [Chamonix buildings](flight/alps-chalets.js). The viewer loads only the layers it needs. It presents them together on arrival, with a panoramic fallback when maps are unavailable or slow. See [terrain sources and credits](../../docs/Terrain.txt).
 
 The [public installer](../../README.md#run-the-web-viewer) restores the released panoramas. The remaining terrain assets are in [flight/terrain](flight/terrain). To regenerate the panoramas under `build/flight7/air/`, use a C++17 compiler and Python with NumPy, Pillow and OpenCV.
 
@@ -27,6 +27,7 @@ python3 scripts/sky_alpine.py
 python3 scripts/sky_valley.py
 python3 scripts/skyway/sky_chalets.py
 python3 scripts/skyway/coast.py
+python3 scripts/skyway/coast_quays.py
 python3 scripts/skyway/coast_traffic.py
 ```
 
@@ -40,6 +41,8 @@ node viewer/skyway/flight/course-test.mjs
 node viewer/skyway/flight/terrain-test.mjs
 node viewer/skyway/flight/alps-test.mjs
 node viewer/skyway/flight/traffic-test.mjs
+node viewer/skyway/flight/harbour-test.mjs
+WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3 node viewer/skyway/flight/harbour-test.mjs
 node viewer/skyway/cockpit/airfield-test.mjs
 node viewer/skyway/inspector/landing/contact-test.mjs
 node viewer/skyway/inspector/aft-stair-test.mjs

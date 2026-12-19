@@ -50,9 +50,22 @@ https://www.usgs.gov/3d-elevation-program
 Aerial detail from USDA-FPAC-BC Aerial Photography Field Office, National
 Agriculture Imagery Program (NAIP), New Jersey and New York, 2019.
 Accessed via Microsoft Planetary Computer. The viewer uses local contrast
-from 35 aerial image overviews to resolve smaller features beneath the plane.
+from 35 overviews beneath the plane and 16 around the waterfront.
 Red and near-infrared bands distinguish trees from roofs and pavement.
+The harbour layer uses green and infrared contrast along the shoreline.
+The renderer restores water under the modelled bridge decks.
 https://planetarycomputer.microsoft.com/dataset/naip
+
+Bridges, deck traffic, harbour vessels and navigation lights are
+illustrative. No live position data are used. The island and bridge
+silhouettes draw on these references:
+https://www.nps.gov/stli/learn/statue-of-liberty-facts.htm
+https://www.nyc.gov/html/dot/html/infrastructure/brooklyn-bridge.shtml
+https://www.nyc.gov/html/dot/html/infrastructure/manhattan-bridge.shtml
+https://www.nyc.gov/html/dot/html/infrastructure/williamsburg-bridge.shtml
+https://portfolio.panynj.gov/2015/05/07/throwback-thursday-on-the-hudson-river-the-making-of-the-george-washington-bridge/
+One World Trade Center profile, Skidmore, Owings & Merrill:
+https://www.som.com/projects/one-world-trade-center/
 
 Road geometry from U.S. Census Bureau, 2025 TIGER/Line Shapefiles,
 All Roads, 28 county and county-equivalent files. A380 Atlas classified
