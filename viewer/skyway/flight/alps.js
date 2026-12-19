@@ -26,14 +26,19 @@ async function relief(base,signal){
   signal.throwIfAborted()
   for(let y=0;y<size;y++){
     if(y%32===0&&performance.now()-start>4)await resume()
-    let sum=0,horizon=0
+    let sum=0,horizon=0,midday=0
     for(let x=0,i=y*size;x<size;x++,i++){
       sum+=(data[i]|data[i+n]<<8)<<16>>16
       const h=heights[i]=sum+(y?heights[i-size]:0)
-      horizon=Math.max(h,horizon-.022*(x>272&&x<=1392?25:150))
-      rgba[i*4]=h>>8
-      rgba[i*4+1]=h&255
-      rgba[i*4+2]=255*Math.sqrt((horizon-h)/490)
+      // Trace both suns west along a row. A midday shadow always
+      // falls inside the dusk shadow, so one channel can store both.
+      const step=x>272&&x<=1392?25:150
+      horizon=Math.max(h,horizon-.022*step)
+      midday=Math.max(h,midday-.57*step)
+      // Reduce interpolation noise at high-byte crossings on mobile.
+      rgba[i*4]=h>>5
+      rgba[i*4+1]=(h&31)<<3
+      rgba[i*4+2]=Math.min(127,3*(horizon-h))+Math.min(128,4*(midday-h))
     }
   }
   await resume()
@@ -49,6 +54,46 @@ async function relief(base,signal){
   }
   const map=new T.DataTexture(new Uint8Array(rgba.buffer),size,size)
   map.magFilter=map.minFilter=T.LinearFilter
+  map.needsUpdate=true
+  return map
+}
+
+// A periodic, folded heightfield for ledges below the DEM resolution.
+// Store gradients and curvature with the height so hardware mip filtering
+// smooths the exposed rock and the snow line together in the distance.
+function crags(){
+  const n=512,field=new Float32Array(n*n),pixels=new Uint8ClampedArray(n*n*4)
+  const at=(x,y)=>field[(x&511)+n*(y&511)]
+  let seed=341509
+  function jitter(){
+    seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5
+    return seed/2147483648
+  }
+  for(let y=0;y<n;y+=32)for(let x=0;x<n;x+=32)field[y*n+x]=jitter()
+  let amplitude=.6
+  for(let d=16;d>=1;d/=2){
+    for(let y=d;y<n;y+=2*d)for(let x=d;x<n;x+=2*d){
+      field[y*n+x]=.25*(at(x-d,y-d)+at(x+d,y-d)+at(x-d,y+d)+at(x+d,y+d))+amplitude*jitter()
+    }
+    for(let y=0;y<n;y+=d)for(let x=(y+d)%(2*d);x<n;x+=2*d){
+      field[y*n+x]=.25*(at(x-d,y)+at(x+d,y)+at(x,y-d)+at(x,y+d))+amplitude*.72*jitter()
+    }
+    amplitude*=.57
+  }
+  for(let i=0;i<field.length;i++)field[i]=-Math.abs(field[i])
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const i=4*(y*n+x),l=at(x-1,y),r=at(x+1,y),t=at(x,y-1),b=at(x,y+1)
+    pixels[i]=128+690*(l-r)
+    pixels[i+1]=128+690*(t-b)
+    pixels[i+2]=240+210*at(x,y)
+    pixels[i+3]=128+520*(4*at(x,y)-l-r-t-b)
+  }
+  const map=new T.DataTexture(new Uint8Array(pixels.buffer),n,n)
+  map.wrapS=map.wrapT=T.RepeatWrapping
+  map.generateMipmaps=true
+  map.minFilter=T.LinearMipmapLinearFilter
+  map.anisotropy=4
+  map.magFilter=T.LinearFilter
   map.needsUpdate=true
   return map
 }
@@ -88,11 +133,12 @@ function grid(touch){
   return {geometry,cull}
 }
 
-export async function loadAlps({base,signal,renderer,link,touch,scene,camera,vapor}){
-  const terrain=await relief(base,signal)
+export async function loadAlps({base,signal,renderer,link,touch,scene,camera,vapor,coverMap,detailMap}){
+  const terrain=await relief(base,signal),rockMap=crags()
   const eye=new T.Vector4()
-  const uniforms={terrain:{value:terrain},eyeGeo:{value:eye},vapor:{value:vapor},
-    day:{value:0},night:{value:0},sweep:{value:0},amount:{value:0},nearPlane:{value:0}}
+  const uniforms={coverMap,detailMap,mapped:{value:0},fine:{value:0},rockMap:{value:rockMap},
+    terrain:{value:terrain},eyeGeo:{value:eye},vapor:{value:vapor},
+    day:{value:0},night:{value:0},sweep:{value:0},amount:{value:0},nearPlane:{value:0},snowTime:{value:0}}
   const {geometry,cull}=grid(touch)
   const vertexShader=common+`
     // The colour pass tests for exact equality with the depth pass.
@@ -103,7 +149,9 @@ export async function loadAlps({base,signal,renderer,link,touch,scene,camera,vap
       vec2 u=(origin+(position.xy+.5))*.125;
       vec2 q=u*u;
       vec2 xy=vec2(-7.,10.)+14.*u+40.8*u*q*q*q;
-      geo=vec3(xy,level(xy));
+      vec4 dem=samplePeak(xy);
+      float z=altitude(dem);
+      geo=vec3(xy,z+.129*(dem.a-.45));
       vec2 offset=geo.xy-eyeGeo.xy;
       float c=cos(eyeGeo.w),s=sin(eyeGeo.w);
       ray=vec3(mat2(c,-s,s,c)*offset,geo.z-eyeGeo.z)-cameraPosition*.001;
@@ -127,20 +175,25 @@ export async function loadAlps({base,signal,renderer,link,touch,scene,camera,vap
     geometry.dispose()
     depth.material.dispose()
     ridge.material.dispose()
+    rockMap.dispose()
     terrain.dispose()
   }
   try{
     signal.throwIfAborted()
     renderer.initTexture(terrain)
+    renderer.initTexture(rockMap)
     const scratch=new T.Scene()
     scratch.children=[depth,ridge]
     await link(scratch)
     signal.throwIfAborted()
     scene.add(depth,ridge)
   }catch(error){dispose();throw error}
-  function update({amount,phase,day=0,night=0,seconds,heading=2.41,windowSide,station=26}){
+  function update({amount,phase,day=0,night=0,seconds,heading=2.41,windowSide,station=26},mapped=0,fine=0){
     depth.visible=ridge.visible=amount>0
     if(!ridge.visible)return
+    uniforms.mapped.value=mapped
+    uniforms.fine.value=fine
+    uniforms.snowTime.value=seconds
     uniforms.day.value=day
     uniforms.night.value=night
     uniforms.sweep.value=phase

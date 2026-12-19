@@ -1,5 +1,7 @@
 import skyShader from './sky.glsl'
 import solar from './solar.glsl'
+import ground from './coast-common.glsl'
+import coast from './coast.glsl'
 import aurora from './aurora.glsl'
 import alpenglow from './alpenglow.glsl'
 import sunshower from './sunshower.glsl'
@@ -14,7 +16,7 @@ export function skyMaterial(uniforms={},clock=false){
     vertexShader:`
       varying vec2 corner;
       void main(){corner=position.xy;gl_Position=vec4(corner,1.,1.);}`,
-    fragmentShader:clock?'#define SKY_CLOCK\n'+skyShader.replace('// SOLAR',solar.replace('// SCENES',aurora+alpenglow+sunshower+eclipse)):skyShader})
+    fragmentShader:clock?'#define SKY_CLOCK\n'+skyShader.replace('// SOLAR',solar.replace('// COAST',ground+coast).replace('// SCENES',aurora+alpenglow+sunshower+eclipse)):skyShader})
 }
 
 export async function atmosphere(base,signal){

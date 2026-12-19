@@ -33,6 +33,8 @@ In **Flight**, tap a cabin window to look out from that spot. The 202 positions 
 
 **Sky** stays available across all four flight views. Choose a preset or drag the time slider. **Now** follows your device clock to the minute. The sky and weather are simulated, with sunrise at 06:00 and sunset at 18:00. No location access is needed. The play button beside the clock runs a full day in 72 seconds. The curved arrow inside Sky restores the original lighting.
 
+At **Night**, look for Manhattan between the Hudson and East rivers. Drag down in **Day** to see the roads and houses beneath the aircraft. The viewer loads this scenery as you fly. It keeps the distant clouds and the aircraft visible while the detail arrives.
+
 **Cloud break** takes the aircraft through a moving bank of clouds. **Polar night** brings out the northern lights and switches to night if needed. **Thunderstorm** works at any hour. Tap the speaker beside the clock to hear the wind and delayed thunder. Select a weather scene again to turn it off.
 
 **Alpenglow** starts at 18:13 above Mont Blanc. Drag the clock to see the mountains at another hour. **Sunshower** brings out a rainbow in daylight. Choose **Window** to watch the water run across the glass. Selecting sunrise or sunset keeps the rain. Choosing night clears it.
@@ -55,6 +57,8 @@ Tap the glass of a seat monitor, even a dark one, to use the entertainment syste
 
 | Append to the address | Destination |
 |---|---|
+| `#flight/day` | Cross New York Harbor in daylight |
+| `#flight/night` | See the Manhattan skyline after dark |
 | `#flight/sunset` | Fly at sunset |
 | `#flight/sunset/clouds` | Emerge from clouds in the evening light |
 | `#window/sunset` | Look across the port wing from the upper deck |

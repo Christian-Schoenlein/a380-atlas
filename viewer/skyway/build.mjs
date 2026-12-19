@@ -36,7 +36,7 @@ if(process.env.RUSHES){
 }
 
 if(!(process.env.RUSHES||process.env.PROOF)){
-  const {connect,licenses,work}=await import('./assets.mjs')
+  const {connect,licenses,terrain,work}=await import('./assets.mjs')
   const {makeFinder}=await import('./search-build.mjs')
   const {icon}=await import('./symbols.js')
   if(target===work)await connect()
@@ -59,7 +59,8 @@ if(!(process.env.RUSHES||process.env.PROOF)){
     story(target,head,notices,esbuild,options),
     fs.copyFile(path.join(here,'icon.svg'),path.join(target,'icon.svg')),
     fs.copyFile(path.join(here,'inflight/feeds/tail.bin'),path.join(target,'air/tail.bin')),
-    fs.copyFile(path.join(here,'flight/terrain/mont-blanc.dem'),path.join(target,'air/mont-blanc.dem')),
+    ...terrain.map(file=>fs.copyFile(
+      path.join(here,'flight/terrain',file),path.join(target,'air',file))),
     ...['clouds','polar','storm','alpenglow','sunshower','eclipse'].map(name=>fs.copyFile(
       path.join(here,'flight/cards',name+'.webp'),path.join(target,'air',name+'-card.webp'))),
     licenses(target),

@@ -7,6 +7,7 @@ uniform vec4 phenomena,bank;
 uniform vec3 skies,ages,bowSun,eclipseSun;
 uniform float sunRadius;
 uniform sampler2D bankView;
+uniform vec3 discharge; // angular scale, seconds from peak, landing offset
 uniform float sidereal,leader,morning;
 uniform bool probe;
 const float tau=6.28318530718;
@@ -134,23 +135,42 @@ vec3 stormLight(vec3 ray,vec3 front){
   cloud*=vec3(1.,1.-.20*warm,1.-.36*warm);
   cloud+=vec3(.45,.16,.08)*warm*hot*(.46+.76*sunward);
   if(climate.w>.001){
-    // A leader grows down from the cloud base. Keep its axis vertical
-    // in the world even when banking the camera through a quarter turn.
+    // Project the discharge onto a vertical plane at the storm's bearing.
     vec3 right=normalize(vec3(strike.y,-strike.x,0.));
     vec3 up=cross(right,strike);
-    vec2 gap=vec2(dot(ray,right),dot(ray,up));
-    float lobe=dot(ray,strike);
-    float field=smoothstep(.89,1.,lobe);
-    float h=dot(gap*vec2(1.,.89),gap);
-    float lightening=(.13*field+.43*exp(-78.*h)+.37*exp(-250.*h))*field;
-    lightening*=.50+light*1.35;
-    vec2 uv=gap/vec2(.148,-.197)+vec2(.5,.31);
-    if(lobe>.95&&all(greaterThan(uv,vec2(.0)))&&all(lessThan(uv,vec2(1.)))){
+    float facing=dot(ray,strike);
+    vec2 p=vec2(dot(ray,right),-dot(ray,up))/(max(.25,facing)*discharge.x);
+    vec2 uv=p+vec2(.5,.19);
+    float t=discharge.y;
+    float base=exp(-dot(p,p*vec2(9.,19.)));
+    vec2 gap=p-vec2(.02,.31);
+    float veil=exp(-dot(gap,gap*vec2(23.,5.)));
+    vec2 foot=p-vec2(discharge.z,.69);
+    float pool=exp(-dot(foot,foot*vec2(19.,59.)));
+    float haze=0.;
+    float arc=0.;
+    if(facing>.65&&all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.)))){
       vec2 cell=vec2(mod(leader,2.),floor(leader*.5));
-      vec3 bolt=textureLod(leaders,(cell+uv)*.5,0.).rgb;
-      lightening+=bolt.r*(1.65-.78*hot);
+      vec2 st=(cell+uv)*.5;
+      vec3 bolt=textureLod(leaders,st,0.).rgb;
+      float scatter=textureLod(leaders,st,4.).b;
+      float bloom=textureLod(leaders,st,5.75).b;
+      float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+      float mist=1.-smoothstep(.42,.50,edge);
+      float reach=smoothstep(uv.y-.17,uv.y+.03,(t+.155)*7.5);
+      float forks=exp(-max(0.,t)*3.2);
+      float core=.15+.85*smoothstep(-.075,.01,t);
+      float transmission=1.-.52*hot;
+      transmission*=1.-.74*smoothstep(.78,.97,uv.y);
+      arc=(bolt.r*2.7*core+bolt.g*1.76*forks)*reach*transmission*mist;
+      haze=(bolt.b*.66+scatter*1.1+bloom*(.64+2.7*light))*reach*transmission*mist;
     }
-    cloud+=vec3(.76,.79,1.)*climate.w*lightening*(1.21-.7*light);
+    // Light leaks through thinner veils and catches the denser cloud edges.
+    float pulse=climate.w*smoothstep(.55,.88,facing);
+    float rim=smoothstep(.08,.47,light)*(1.-smoothstep(.49,.85,light));
+    float sheet=(.13+1.16*rim)*(.47*base+.46*pool+.17*veil);
+    sheet+=night*(.13*base+.24*pool+.17*veil)*(.5+light);
+    cloud+=pulse*(vec3(.65,.71,1.)*sheet+vec3(.51,.61,1.)*haze+vec3(.94,.97,1.)*arc);
   }
   return min(vec3(1.),cloud);
 }
@@ -177,6 +197,7 @@ vec3 sunlit(vec3 ray,float travel,vec3 air){
   }
   return base;
 }
+// COAST
 // SCENES
 
 // Fan the scattered light out from the actual solar disc. Rays are fixed
@@ -204,6 +225,7 @@ vec3 solarSphere(vec3 ray,float s,float phase,float pan){
   vec3 air=skyLight(ray,horizontal);
   vec3 color=sunlit(ray,s,air);
   if(pan>.0001)color=mix(color,sunlit(ray,s-sign(phase)*.705,air),pan);
+  color=metropolis(ray,color);
   color=polar(ray,color);
   if(skies.x>.0001)color=mix(color,twilightRidge(ray,color),skies.x);
   if(skies.y>.0001)color=mix(color,sunshower(ray,color),skies.y);

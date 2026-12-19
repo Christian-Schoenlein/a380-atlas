@@ -280,9 +280,14 @@ void main() {
   if(climate.w>.001){
     float incidence=max(dot(n,strike),0.);
     vec3 sheetLight=vec3(.46,.56,1.)*climate.w*climate.x;
-    fill+=sheetLight*(.068+.59*incidence)*ambient;
-    float spot=pow(max(0.,dot(reflect(-eye,n),strike)),19.);
-    skySpec+=sheetLight*(.13+.92*finish.g)*spot;
+    fill+=sheetLight*(.029+.43*incidence+.074*max(0.,n.z))*ambient;
+    // The bright channel gives a tight glint inside the broad reflection
+    // of the glowing cloud. Preserve the edge highlight on lacquer and glass.
+    float aim=max(0.,dot(reflect(-eye,n),strike));
+    float glint=pow(aim,mix(280.,46.,r));
+    float rim=pow(1.-nv,3.)*smoothstep(.59,.98,aim);
+    float glass=printUV.z<-.5?1.:finish.g;
+    skySpec+=sheetLight*((.11+.71*glass)*pow(aim,21.)+(.64+1.76*glass)*glint+.42*rim);
   }
   // SKY LIGHT
   // A soft penumbra precedes the sunlit edge as the bank passes over

@@ -2,7 +2,7 @@
 // files, APIs, URL rewrites or source assets outside of the published root.
 import {cleanJPEG,publishPrints,compressedFiles} from './press.mjs'
 import {omittedPaths} from './transfer/plugin.mjs'
-import {parts,generated,work} from './assets.mjs'
+import {parts,generated,terrain,work} from './assets.mjs'
 import {floorIndex,cellMasks} from './stream/floor-index.mjs'
 import {takes} from './flight/choices.js'
 import {flightDeckAudio} from './cockpit/sounds.js'
@@ -62,7 +62,7 @@ for(const key of ['PROOF','RUSHES','DEBUG','TEST'])delete process.env[key]
 await import('./build.mjs')
 const required=new Set(['index.html','app.js','ui.css','model.html','model.js','model.css','air/air-worker.js','air/print-worker.js',
   flightDeckAudio,'air/world.webp','air/horizon.webp','air/sky-1.webp','air/sky-2.webp','air/sky-3.webp','air/tail.bin',
-  'air/sky.webp','air/clouds.webp','air/midnight.webp','air/storm.webp','air/mont-blanc.dem',
+  'air/sky.webp','air/clouds.webp','air/midnight.webp','air/storm.webp',...terrain.map(name=>'air/'+name),
   ...['clouds','polar','storm','alpenglow','sunshower','eclipse'].map(name=>'air/'+name+'-card.webp'),
   'air/panes.bin','air/panels.bin','air/wash.bin','air/cruise.jet','air/bank.jet','air/far.jet','air/ribs.jet','decks/decks-worker.js','details/decoder.js','find.bin','share.jpg',
   'line/through/walk-0.webp','line/through/sit-71A.webp','line/through/bed-1A.webp','sections/silhouettes.bin',

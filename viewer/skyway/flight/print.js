@@ -34,7 +34,7 @@ export async function artwork(blob,signal,channel=-1,large=true,resizeWidth=0){
     return map
   }
   const image=await createImageBitmap(blob,{colorSpaceConversion:'none',premultiplyAlpha:'none',
-    ...(resizeWidth?{resizeWidth,resizeHeight:resizeWidth/2,resizeQuality:'high'}:{})})
+    ...(resizeWidth?{resizeWidth,resizeQuality:'high'}:{})})
   if(signal?.aborted){image.close();signal.throwIfAborted()}
   const map=new T.Texture(image)
   map.addEventListener('dispose',()=>image.close())

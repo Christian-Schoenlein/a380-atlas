@@ -9,6 +9,53 @@ information funded by the European Union. Global SRTM and GMTED2010
 data courtesy of the U.S. Geological Survey.
 
 A380 Atlas combined four Skadi tiles and resampled them on a local grid.
-Heights are rounded to the nearest metre. The viewer simulates the snow,
-clouds, light and flight path. The data providers have not endorsed this
-adaptation.
+Heights are rounded to the nearest metre. The renderer adds small-scale
+relief, snow, rock, light and mist.
+
+Contains modified Copernicus Sentinel data (2026).
+Sentinel-2A, 24 July 2026, tile 32TLR, Level-2A. Green, red, near-infrared
+and shortwave infrared measurements inform the forest edge, exposed ice,
+rock and valley settlements. Distributed through Earth Search on AWS.
+https://registry.opendata.aws/sentinel-2-l2a-cogs/
+https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice
+
+Valley and glacier texture derived from IGN, BD ORTHO®, Haute-Savoie,
+2025 aerial imagery. Extracted 19 December 2026 via the Géoplateforme.
+Reprojected with variable spacing, converted to local luminance contrast.
+Licence Ouverte / Open Licence 2.0
+https://www.data.gouv.fr/datasets/bd-ortho-r
+https://www.etalab.gouv.fr/wp-content/uploads/2018/11/open-licence.pdf
+
+New York Harbor and northern New Jersey
+
+Contains modified Copernicus Sentinel data (2024).
+Sentinel-2A, 3 September 2024, tiles 18TWK, 18TWL, 18TXK and 18TXL,
+Level-2A. A380 Atlas combined true colour and scene classification to
+separate land cover and water, then added relief, lights and reflections.
+https://registry.opendata.aws/sentinel-2-l2a-cogs/
+
+Elevation and hill shading derived from U.S. Geological Survey 3D Elevation
+Program (3DEP), 1 arc-second, tiles n41w075, n41w074, n42w075, n42w074.
+https://www.usgs.gov/3d-elevation-program
+
+Aerial detail from USDA-FPAC-BC Aerial Photography Field Office, National
+Agriculture Imagery Program (NAIP), New Jersey and New York, 2019.
+Accessed via Microsoft Planetary Computer. The viewer uses local contrast
+from 35 aerial image overviews to resolve smaller features beneath the plane.
+https://planetarycomputer.microsoft.com/dataset/naip
+
+Road geometry from U.S. Census Bureau, 2025 TIGER/Line Shapefiles,
+All Roads, 28 county and county-equivalent files. A380 Atlas classified
+roads and simulated lamps along the projected paths.
+https://www.census.gov/geographies/mapping-files/2025/geo/tiger-line-file.html
+
+Airport runway endpoints from OurAirports (public domain).
+https://ourairports.com/data/
+
+Building footprints and roof heights from NYC Open Data, Building
+Footprints, NYC Office of Technology and Innovation.
+https://data.cityofnewyork.us/City-Government/Building-Footprints/5zhs-2jue
+The viewer uses oriented, simplified volumes. Setbacks, roof shapes,
+window lighting, traffic corridors and the weather are illustrative.
+The data were accessed on 19 December 2026. No provider endorses this
+adaptation. The scenes depict a simulated flight, not current conditions.
