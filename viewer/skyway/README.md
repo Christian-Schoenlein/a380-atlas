@@ -32,6 +32,8 @@ python3 scripts/skyway/arve.py
 python3 scripts/skyway/coast.py
 python3 scripts/skyway/coast_quays.py
 python3 scripts/skyway/coast_traffic.py
+python3 scripts/skyway/coast_streets.py
+python3 scripts/skyway/coast_yards.py
 python3 scripts/skyway/sky_stars.py
 python3 scripts/skyway/storm.py --cells
 ```
@@ -53,6 +55,8 @@ node viewer/skyway/flight/course-test.mjs
 node viewer/skyway/flight/terrain-test.mjs
 node viewer/skyway/flight/alps-test.mjs
 node viewer/skyway/flight/traffic-test.mjs
+node viewer/skyway/flight/streets-test.mjs
+WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3 node viewer/skyway/flight/streets-test.mjs
 node viewer/skyway/flight/harbour-test.mjs
 WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3 node viewer/skyway/flight/harbour-test.mjs
 node viewer/skyway/cockpit/airfield-test.mjs

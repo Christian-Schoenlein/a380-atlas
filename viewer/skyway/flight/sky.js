@@ -25,7 +25,7 @@ export function skyMaterial(uniforms={},clock=false){
 export function previewSky(){
   const blank={value:null}
   const keys=['earth','closer','sky1','sky2','sky3','vapor','scattered','transport','midnight',
-    'anvil','leaders','bankView','harbour','streets','approach','overcast']
+    'anvil','leaders','bankView','harbour','streetChart','approach','overcast']
   const params=Object.fromEntries(keys.map(name=>[name,blank]))
   params.probe={value:true}
   params.climate={value:new T.Vector4(1,1,1,0)}

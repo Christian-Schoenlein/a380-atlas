@@ -1,4 +1,5 @@
-uniform sampler2D harbour,streets,approach;
+uniform sampler2D harbour,streetChart,approach;
+uniform float yardLight;
 uniform vec2 localMaps; // night and close-up readiness
 vec3 metropolis(vec3 ray,vec3 sky){
   float down=-ray.z;
@@ -55,6 +56,16 @@ vec3 metropolis(vec3 ray,vec3 sky){
     float t=.19+top.g*.82+.204*foliage;
     vec3 crown=mix(vec3(.169,.268,.123),vec3(.292,.364,.194),foliage);
     crown*=t*(1.46-.49*shade);
+    // The daylight close-up and the night chart never contribute at
+    // the same elevation. Share their texture unit on 16-sampler GPUs.
+    vec2 high=.5+atan((nj-vec2(1.35,0.))/3.1)*vec2(.495049505,-.495049505);
+    vec2 rim=min(high,1.-high);
+    float crisp=yardLight*nearWeight*smoothstep(.011,.096,min(rim.x,rim.y));
+    float yard=textureGrad(streetChart,high,dFdx(high)*.81,dFdy(high)*.81).r;
+    float grit=crisp*(yard-.502);
+    aerial+=grit*(1.07-.38*leaf);
+    aerial*=1.+.046*(soil.g-.5);
+    crown+=.416*grit;
     albedo=mix(albedo,mix(aerial,crown,coverTop*.94),nearWeight*(1.-water));
   }
   vec3 land=max(albedo,.04)*vec3(.934,.992,.943);
@@ -81,10 +92,10 @@ vec3 metropolis(vec3 ray,vec3 sky){
   vec3 city=vec3(0.);
   float pool=0.;
   if(localMaps.x>.0001&&(glow>.0001||night>.0001)){
-    float point=textureGrad(streets,uv,.62*dx,.62*dy).r;
-    float block=textureLod(streets,uv,2.38).r;
-    float glow1=textureLod(streets,uv,4.14).r;
-    pool=textureLod(streets,uv,6.6).r;
+    float point=textureGrad(streetChart,uv,.62*dx,.62*dy).r;
+    float block=textureLod(streetChart,uv,2.38).r;
+    float glow1=textureLod(streetChart,uv,4.14).r;
+    pool=textureLod(streetChart,uv,6.6).r;
     float blue=smoothstep(.345,.702,district.r)*(.245+.622*smoothstep(.34,.74,raw.r));
     vec3 lamps=mix(vec3(1.,.49,.157),vec3(.646,.809,1.),blue);
     if(nearWeight<-.001){
@@ -113,8 +124,8 @@ vec3 metropolis(vec3 ray,vec3 sky){
       // broadly away from the quays, along the projected line of sight.
       vec2 away=bearing*ray.xy;
       float slip=.74*chop+.26*ripples;
-      float near=textureLod(streets,harbourUV(xy+away*(.016+.31*slip)),2.).r;
-      float far=textureLod(streets,harbourUV(xy+away*(.22+slip*1.1)),3.1).r;
+      float near=textureLod(streetChart,harbourUV(xy+away*(.016+.31*slip)),2.).r;
+      float far=textureLod(streetChart,harbourUV(xy+away*(.22+slip*1.1)),3.1).r;
       sea+=vec3(.98,.665,.387)*(.49*near+.289*far)*glimmer*(.26+chop);
     }
     vec3 dim=mix(vec3(.029,.05,.083)+raw*vec3(.044,.094,.129),sea,water);

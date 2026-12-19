@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {test,home} from '../qa.mjs'
 
-const maps=/\/air\/(?:harbour|cloud-deck|canopy|quays|streets|porches|traffic|boroughs|skyline|alpine|chamonix|bossons|arve)\./
+const maps=/\/air\/(?:harbour|cloud-deck|canopy|yards|quays|streets|porches|traffic|blocks|boroughs|skyline|alpine|chamonix|bossons|arve)\./
 await test(async({page})=>{
   const files=[]
   page.on('request',req=>{
@@ -29,7 +29,7 @@ await test(async({page})=>{
     const {sky,towers}=landscape()
     return towers?.visible&&sky.survey.value.y===1&&sky.localMaps.value.y===1
   })
-  assert.deepEqual(files.slice().sort(),['boroughs.bin','canopy.webp','cloud-deck.webp','harbour.webp','quays.webp','skyline.bin','traffic.bin'])
+  assert.deepEqual(files.slice().sort(),['blocks.bin','boroughs.bin','canopy.webp','cloud-deck.webp','harbour.webp','quays.webp','skyline.bin','traffic.bin'])
   const {count,rgba}=await page.evaluate(()=>{
     const {sky,towers}=landscape()
     const {data,width,height}=sky.harbour.value.image
@@ -46,17 +46,17 @@ await test(async({page})=>{
     const {sky,towers}=landscape()
     return towers.visible&&sky.localMaps.value.x===1&&sky.localMaps.value.y===-1
   })
-  assert.deepEqual(files.slice(7).sort(),['porches.webp','streets.webp'])
+  assert.deepEqual(files.slice(8).sort(),['porches.webp','streets.webp'])
   await visit('flight/alpenglow')
   await page.waitForFunction(()=>{
     const {mountain,towers}=landscape()
     const u=mountain?.material.uniforms
     return !towers.visible&&mountain?.visible&&u.mapped.value===1&&u.fine.value===1&&u.surveyed.value===1&&u.illuminated.value===1
   })
-  assert.deepEqual(files.slice(9).sort(),['alpine.webp','arve.bin','bossons.webp','chamonix.webp'])
+  assert.deepEqual(files.slice(10).sort(),['alpine.webp','arve.bin','bossons.webp','chamonix.webp'])
   await visit('flight/day')
   await page.waitForFunction(()=>landscape().towers.visible&&!landscape().mountain.visible)
-  assert.equal(files.length,13,'Layers should be reused')
+  assert.equal(files.length,14,'Layers should be reused')
   assert.equal(await page.evaluate(()=>flightQA.player.stage.renderer.getContext().getError()),0)
   console.log(count,'building sections, day/night, channel integrity and lazy loading passed')
 })

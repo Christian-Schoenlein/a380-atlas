@@ -62,6 +62,8 @@ Aerial detail from USDA-FPAC-BC Aerial Photography Field Office, National
 Agriculture Imagery Program (NAIP), New Jersey and New York, 2019.
 Accessed via Microsoft Planetary Computer. The viewer uses local contrast
 from 35 overviews beneath the plane and 16 around the waterfront.
+Four New Jersey tiles also supply 1.2 m luminance overviews used
+for finer detail when looking down. Tree crowns are illustrative.
 Red and near-infrared bands distinguish trees from roofs and pavement.
 The harbour layer uses green and infrared contrast along the shoreline.
 The renderer restores water under the modelled bridge decks.
@@ -81,7 +83,8 @@ https://www.som.com/projects/one-world-trade-center/
 Road geometry from U.S. Census Bureau, 2025 TIGER/Line Shapefiles,
 All Roads, 28 county and county-equivalent files. A380 Atlas classified
 roads, sampled the paths and simulated pavement, traffic and lamps.
-Road widths, markings and vehicle spacing are illustrative.
+Local streets in New Jersey use the same dataset. Road widths,
+markings, parking and vehicle spacing are illustrative.
 https://www.census.gov/geographies/mapping-files/2025/geo/tiger-line-file.html
 
 New Jersey buildings adapted from USA Structures, Oak Ridge National

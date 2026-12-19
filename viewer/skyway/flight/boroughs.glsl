@@ -54,14 +54,17 @@ void main(){
 uniform float dusk;
 uniform vec3 skies,structures;
 uniform vec4 bank;
-uniform sampler2D bankView,approach;
+uniform sampler2D bankView,approach,streetChart;
+uniform float yardLight;
 uniform vec2 localMaps;
 
 float fixture(float coord,float fill){
-  float w=fwidth(coord);
-  float aa=clamp(w*.54,.008,.42);
-  float band=1.-smoothstep(.5*fill-aa,.5*fill+aa,abs(fract(coord)-.5));
-  return mix(band,fill,smoothstep(.35,1.08,w));
+  // A zinc seam can be much narrower than a pixel. Integrate the
+  // periodic band across its footprint, including across both ends.
+  float w=clamp(fwidth(coord),.047,2.);
+  vec2 p=coord+vec2(-.5,.5)*w+.5*fill-.5;
+  vec2 total=floor(p)*fill+min(fract(p),vec2(fill));
+  return mix((total.y-total.x)/w,fill,smoothstep(.71,1.66,w));
 }
 
 void main(){
@@ -101,19 +104,29 @@ void main(){
   slate=mix(slate,vec3(.529,.291,.187),smoothstep(.868,.987,tag));
   vec3 tin=mix(vec3(.31,.326,.34),vec3(.82,.828,.819),index);
   vec3 roofColor=mix(tin,slate,home);
+  vec2 closeUV=.5+atan((ground-vec2(1.35,0.))/3.1)*vec2(.495049505,-.495049505);
+  vec2 clip=min(closeUV,1.-closeUV);
+  float closeup=yardLight*smoothstep(.011,.096,min(clip.x,clip.y));
+  float localRoof=texture2D(streetChart,closeUV).r-.502;
   float seam=fixture(facade.x*.21,.781);
   float skylight=fixture(facade.y*.094,.272)*fixture(facade.x*.151,.47);
   vec2 inset=extents-abs(facade.xy);
   float edge=min(inset.x,inset.y);
-  float rim=1.-smoothstep(.15,1.57,edge);
+  float px=max(.24,fwidth(edge));
+  float rim=(1.-smoothstep(.24-.41*px,1.12+.4*px,edge))*(1.-smoothstep(1.,4.7,px));
   float plant=fixture((facade.y+index*11.)*.031,.335)*fixture((facade.x+21.*tag)*.045,.256);
   float vent=fixture((facade.y+index*11.+2.)*.031,.358)*fixture((facade.x+21.*tag+2.)*.045,.262);
   float grate=fixture((facade.x+21.*tag)*.28,.6);
   float row=fixture(facade.y*.092,.079);
   float variation=.843+.163*seam+.214*skylight+.116*row-.337*vent+.14*plant*(1.+grate);
   variation=mix(variation,.79+.185*seam+.139*tag,home);
+  // Many industrial roofs are broad sheets of tar or pale membrane.
+  // Read rooftop plant and seams from the close survey when available.
+  float surveyRoof=closeup*(1.-home)*smoothstep(2.,6.,edge);
+  variation=mix(variation,mix(.914,1.,tag),surveyRoof*.53);
   roofColor*=variation;
-  roofColor+=vec3(.14,.164,.171)*rim;
+  roofColor+=surveyRoof*localRoof*.34;
+  roofColor+=vec3(.119,.138,.147)*rim;
   roofColor+=(max(0.,localMaps.y)*localMap)*(.24+.27*home)*(detail.g-.5);
   alpha*=1.-max(0.,localMaps.y)*smoothstep(.235,.78,detail.r)*.81;
   float canvas=facade.x-facade.y;
@@ -136,6 +149,10 @@ void main(){
   }
   color*=mix(vec3(1.),vec3(1.46,.78,.62),solar.z)*(.58+.42*daylight);
   color*=1.-.47*shadow;
+  // A sunlit metal roof can be several times brighter than its wall.
+  // Keep the seams readable and filter the rim over the pixel footprint.
+  vec3 shoulder=max(color-.605,vec3(0.));
+  color-=shoulder*shoulder/(shoulder+.31);
   color=mix(color,groundHaze(),fog);
   // Partially occupied floors and unlit roofs. Integrating a pane across
   // its projected footprint keeps the windows steady during a steep roll.

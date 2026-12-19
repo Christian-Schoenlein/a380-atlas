@@ -5,6 +5,7 @@ import {leaders,starChart,stormCell} from './lightning.js'
 import {crystals,windowGlow} from './precipitation.js'
 import {cloudBank} from './cloud-bank.js'
 import {traffic} from './traffic.js'
+import {streets} from './streets.js'
 import {boroughs} from './boroughs.js'
 import {skyline} from './skyline.js'
 import {scenes} from './sky-scenes.js'
@@ -65,7 +66,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     scattered:{value:earth},transport:{value:earth},midnight:{value:earth},anvil:{value:earth},
     equator:{value:new T.Matrix3()},chartMix:{value:0},
     leaders:{value:null},cells:{value:earth},stormDepth:{value:0},passage:{value:0},chart:{value:new T.Vector4()},survey:{value:new V()},structures:{value:new V()},
-    alpine:{value:earth},chamonix:{value:earth},bossons:{value:earth},harbour:{value:earth},streets:{value:earth},overcast:{value:earth},
+    alpine:{value:earth},chamonix:{value:earth},bossons:{value:earth},harbour:{value:earth},streets:{value:earth},streetChart:{value:earth},yards:{value:earth},yardLight:{value:0},overcast:{value:earth},
     quays:{value:earth},quayMix:{value:0},
     suburbs:{value:earth},lamps:{value:earth},approach:{value:earth},localMaps:{value:new T.Vector2()}
   }
@@ -79,13 +80,13 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
   let upload=Promise.resolve(),decode=Promise.resolve()
   async function load(name,field,ground=false){
     if(cache.has(field))return
-    const width=touch&&name!=='sky'?({alpine:1792,chamonix:2304,bossons:1920,harbour:1792,streets:3072,suburbs:2304,lamps:2048,quays:1024,cells:1536}[field]||2560):0
+    const width=touch&&name!=='sky'?({alpine:1792,chamonix:2304,bossons:1920,harbour:1792,streets:3072,yards:2048,suburbs:2304,lamps:2048,quays:1024,cells:1536}[field]||2560):0
     const limit=AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(24000)]):signal
     const res=await fetch(base+name+'.webp',{signal:limit})
     if(!res.ok)throw Error('Missing sky '+name)
     const blob=await res.blob()
     // Keep at most one full 4K bitmap and its conversion canvas in flight.
-    const channel=field==='suburbs'||field==='lamps'||field==='quays'?-2:field==='streets'||field==='chamonix'||field==='bossons'?0:-1
+    const channel=field==='suburbs'||field==='lamps'||field==='quays'?-2:field==='streets'||field==='yards'||field==='chamonix'||field==='bossons'?0:-1
     const job=decode.then(()=>artwork(blob,limit,channel,true,width))
     decode=job.then(()=>{},()=>{})
     const img=await job
@@ -105,9 +106,9 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     cache.add(field)
   }
   const requests=new Map()
-  const fade={cells:0,stars:0,harbour:0,quays:0,streets:0,suburbs:0,lamps:0,alpine:0,chamonix:0,bossons:0,arve:0,skyline:0,boroughs:0,traffic:0}
+  const fade={cells:0,stars:0,harbour:0,quays:0,streets:0,yards:0,suburbs:0,lamps:0,alpine:0,chamonix:0,bossons:0,arve:0,skyline:0,boroughs:0,gardens:0,traffic:0}
   const layers=Object.keys(fade)
-  let blocks,town,cars
+  let blocks,town,cars,gardens,lookingDown=false,detailTimer
   let mappedStars=false
   function available(layer){
     if(layer==='arve')return alps?.lit
@@ -116,6 +117,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     if(layer==='skyline')return blocks
     if(layer==='boroughs')return town
     if(layer==='traffic')return cars
+    if(layer==='gardens')return gardens
     return cache.has(layer)
   }
   // These are optional refinements. Keep the four independent panoramic
@@ -157,7 +159,14 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
       need('streets',()=>load('streets','streets',true))
       need('lamps',()=>load('porches','lamps',true))
     }
-    if(cycle||noon<360)need('suburbs',()=>load('canopy','suburbs',true))
+    if(cycle||noon<360){
+      need('suburbs',()=>load('canopy','suburbs',true))
+      if(!gardens)need('gardens',async()=>{
+        const local=await streets({base,signal,uniforms,link,scene,renderer,camera,touch})
+        if(disposed||signal.aborted){local.dispose();return}
+        gardens=local
+      })
+    }
     need('quays',()=>load('quays','quays',true))
   }
   async function mapStars(){
@@ -376,11 +385,14 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     skin.atmosphere.value=earth
     if(!alpha){
       departure=undefined
+      clearTimeout(detailTimer)
+      lookingDown=false
       effects.set(0,0,0,0)
       skin.bank.value.z=0
       views.reset()
       blocks?.update()
       town?.update()
+      gardens?.update()
       cars?.update()
       alps?.update(views.ridge)
       light.sun.copy(original)
@@ -511,6 +523,21 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     // texture unit. At the handoff the wider area chart is fully visible.
     const z=uniforms.sun.value.z
     const detail=step(z,.034,.125)*ease(fade.suburbs,0,1)-step(-z,-.034,.036)*ease(fade.lamps,0,1)
+    // The close-up is below the belly. Keep it off the launch path and
+    // out of level Flight and night views. Re-entering the view retries
+    // a failed fetch, never retry once per frame on a weak connection.
+    const overhead=detail>.04&&z>.1&&land*falloff>.01&&camera.matrixWorld.elements[10]>.384
+    // A quick orbit through the nadir should not start a 3 MB decode.
+    // Wait for a sustained look, even if a paused camera stops drawing.
+    if(overhead!==lookingDown){
+      clearTimeout(detailTimer)
+      lookingDown=overhead
+      if(overhead&&!cache.has('yards'))detailTimer=setTimeout(()=>{
+        if(!signal.aborted&&lookingDown)request('yards',()=>load('yards','yards',true))
+      },205)
+    }
+    uniforms.streetChart.value=(z>.10?uniforms.yards:uniforms.streets).value
+    uniforms.yardLight.value=step(z,.105,.23)*ease(fade.yards,0,1)
     uniforms.approach.value=(detail<0?uniforms.lamps:uniforms.suburbs).value
     uniforms.localMaps.value.set(lights,detail)
     uniforms.quayMix.value=ease(fade.quays,0,1)
@@ -519,6 +546,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     uniforms.structures.value.set(ease(fade.skyline,0,1),ease(fade.boroughs,0,1),ease(fade.traffic,0,1))
     blocks?.update()
     town?.update()
+    gardens?.update(ease(fade.gardens,0,1))
     cars?.update()
     cycle(elapsed,storm,!reduced.matches,camera,uniforms,seat&&sightline)
     // Both sides of a focus pull draw at the same instant.
@@ -580,6 +608,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
   function dispose(){
     disposed=true
     clearTimeout(settling)
+    clearTimeout(detailTimer)
     for(const field of cache)uniforms[field].value.dispose()
     uniforms.leaders.value?.dispose()
     ice?.dispose()
@@ -589,6 +618,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     blocks?.dispose()
     town?.dispose()
     cars?.dispose()
+    gardens?.dispose()
     sky.sky.material=ambient
     material?.dispose()
     probe?.dispose()
