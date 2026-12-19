@@ -31,17 +31,33 @@ The initial aircraft uses a compact mesh. The cutaway, assemblies and detail sho
 
 In **Flight**, tap a cabin window to look out from that spot. The 202 positions span both sides and both passenger decks. The **Window** button starts above the wing. Drag to look around and pinch or scroll to lean closer. Double-tap to reset your view. Choose **Flight** to return outside.
 
+## Choose a sky
+
+Select a picture to open that view on the [live aircraft](https://a380.christianschoenlein.de/). Use **Window** to watch the same weather from inside.
+
+| [Cloud break](https://a380.christianschoenlein.de/#flight/sunset/clouds) | [Alpenglow](https://a380.christianschoenlein.de/#flight/alpenglow) |
+| :---: | :---: |
+| [![Sunset as the A380 climbs through a gap in the clouds](images/sky-cloud-break.jpg)](https://a380.christianschoenlein.de/#flight/sunset/clouds) | [![The last sunlight on Mont Blanc underneath the fuselage](images/sky-alpenglow.jpg)](https://a380.christianschoenlein.de/#flight/alpenglow) |
+| **[Sunshower](https://a380.christianschoenlein.de/#window/sunshower/w167)** | **[Thunderstorm](https://a380.christianschoenlein.de/#flight/night/storm)** |
+| [![A rainbow above the starboard wing through rain on the window](images/sky-sunshower.jpg)](https://a380.christianschoenlein.de/#window/sunshower/w167) | [![A lightning bolt behind the wing lights up the storm clouds](images/sky-storm.jpg)](https://a380.christianschoenlein.de/#flight/night/storm) |
+| **[Total eclipse](https://a380.christianschoenlein.de/#flight/eclipse/p500)** | **[Polar night](https://a380.christianschoenlein.de/#flight/night/polar)** |
+| [![The solar corona above the aircraft at totality](images/sky-eclipse.jpg)](https://a380.christianschoenlein.de/#flight/eclipse/p500) | [![Green bands of the aurora over the aircraft](images/sky-aurora.jpg)](https://a380.christianschoenlein.de/#flight/night/polar) |
+
+[Scenery sources and credits](Terrain.txt) · [Aircraft and artwork credits](../NOTICE.md)
+
 **Sky** stays available across all four flight views. Choose a preset or drag the time slider. **Now** follows your device clock to the minute. The sky and weather are simulated, with sunrise at 06:00 and sunset at 18:00. No location access is needed. The play button beside the clock runs a full day in 72 seconds. The curved arrow inside Sky restores the original lighting.
 
-At **Night**, look for Manhattan between the Hudson and East rivers. Drag down in **Day** to see the roads and houses beneath the aircraft. The viewer loads this scenery as you fly. It keeps the distant clouds and the aircraft visible while the detail arrives.
+At **Night**, look for Manhattan reflected in the Hudson. In **Day**, drag down to see the ferries pass under the East River bridges. The boats follow simulated routes. The viewer loads this scenery as you fly. It keeps the distant clouds and the aircraft visible while the detail arrives.
 
 **Cloud break** takes the aircraft through a moving bank of clouds. **Polar night** brings out the northern lights and switches to night if needed. **Thunderstorm** works at any hour. In **Window**, watch the drops on the glass catch the light from each flash. Tap the speaker beside the clock to hear the wind and delayed thunder. Select a weather scene again to turn it off.
 
-**Alpenglow** starts at 18:13 above Mont Blanc. Drag the clock to see the mountains at another hour. **Sunshower** brings out a rainbow in daylight. Choose **Window** to watch the water run across the glass. Selecting sunrise or sunset keeps the rain. Choosing night clears it.
+**Alpenglow** starts at 18:13 above Mont Blanc. Watch the wind lift snow from the summit. Drag the clock past dusk to follow the headlights through Chamonix. **Sunshower** brings out a rainbow in daylight. Choose **Window** to watch the water run across the glass. Selecting sunrise or sunset keeps the rain. Choosing night clears it.
 
 **Total eclipse** replaces the clock with an 18-second timeline. Pause, drag to a particular phase or replay the event. With reduced motion, you start at the first flash of the diamond ring. Select a time of day to leave the eclipse. Pause the eclipse before sharing to send that exact phase.
 
 Pausing the flight freezes the weather. Reduced motion starts the flight paused and disables lightning flashes. **Share view** includes the time and weather. In Window it also includes the pane. Recipients start with sound off and the time held at the shared minute.
+
+## Inside the aircraft
 
 At a walkable cabin viewpoint, look around and press **W** to move forward. On a touch screen choose **Walk** in the menu and use the round pad. The First Class washroom and rear stairs keep the view you chose. A move onto a different deck from the map can take longer. On a slow link the first stride may slow down until the space ahead is ready.
 
@@ -49,13 +65,17 @@ Choose **Inside → Cargo hold**, or pick a cargo bay in **Cutaway**. Press **W*
 
 While walking, double-click a seat cushion to sit down. You can also choose a seat on the **Seat map** and select **Sit here**.
 
-Open **Inside** and tap the **Interactive cockpit** card for a guided start. Once all four engines are running, you can try the controls in free play. Choose **Flight deck** to look around without starting the simulation.
+Open **Inside** and tap the **Interactive cockpit** card for a guided start. Once all four engines are running, try the windscreen washer under **Overhead**. In the **Electronic flight bag**, select **Airport** and follow the arrow to the map. See the [cockpit guide](../viewer/skyway/cockpit/README.md) for more controls.
+
+To look around without starting the simulation, choose **Inside → Flight deck**.
 
 Choose **Inside → Boarding pass** or tap the ticket icon at your seat. Enter a name, choose **Sunset** or **Blueprint** and tap the seat number to browse both decks. You can also type a seat number directly. Use **View seat** to preview the arrival. Share or copy the link, or tap the QR code to enlarge it.
 
 The pass appears briefly while the seat loads. Tap the ticket icon to see it again. Anyone with the link or QR code can read the name. The viewer removes it from the address on arrival, so copying the address bar afterwards shares only the seat.
 
 Tap the glass of a seat monitor, even a dark one, to use the entertainment system. **Back to seat** pauses playback and leaves your last page on that screen. An open settings panel stays on its monitor and reopens where you left it. Two neighbouring monitors can show different pages. Reopening a list restores its language, filters and scroll position within the same model session. Reloading the model resets the screens. **Off** darkens the monitor. From a seat or a bed, **Tools → Seat screen** also works when the monitor is out of sight. The map and three aircraft cameras simulate a flight from Boston to Munich. The menu is an independent recreation based on photographs.
+
+## Direct links
 
 | Append to the address | Destination |
 |---|---|
