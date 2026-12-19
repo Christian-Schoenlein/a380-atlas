@@ -17,7 +17,7 @@ float coronaTexture(vec2 a,float r){
 vec3 movingShade(vec3 d,float distance){
   return sampleLayer(transport,coordsFor(normalize(d-vec3(distance,0.,0.)*max(0.,-d.z))));
 }
-vec3 skyEclipse(vec3 d,vec3 prev){
+vec3 skyEclipse(vec3 d,vec3 prev,vec3 chartLight){
   vec3 axis=normalize(vec3(eclipseSun.y,-eclipseSun.x,0.));
   vec3 top=cross(axis,eclipseSun);
   vec2 p=vec2(dot(d,axis),dot(d,top))/sunRadius;
@@ -48,7 +48,7 @@ vec3 skyEclipse(vec3 d,vec3 prev){
   vec3 slate=vec3(.031,.069,.14)+clouds.r*vec3(.193,.193,.22)+clouds.g*vec3(.066,.142,.241);
   slate+=vec3(.298,.138,.087)*pow(horizon,3.);
   night=mix(night,slate,smoothstep(.031,.058,-d.z));
-  night+=stars(d)*skyward*.92;
+  night+=chartLight*skyward*.92;
   // Distant sunset-lit cirrus survives the shadow as the disc closes.
   night+=vec3(.026,.017,.024)*clouds.r*skyward;
   vec3 lowDir=normalize(vec3(d.xy,2.77*d.z-.008));

@@ -35,7 +35,7 @@ In **Flight**, tap a cabin window to look out from that spot. The 202 positions 
 
 At **Night**, look for Manhattan between the Hudson and East rivers. Drag down in **Day** to see the roads and houses beneath the aircraft. The viewer loads this scenery as you fly. It keeps the distant clouds and the aircraft visible while the detail arrives.
 
-**Cloud break** takes the aircraft through a moving bank of clouds. **Polar night** brings out the northern lights and switches to night if needed. **Thunderstorm** works at any hour. Tap the speaker beside the clock to hear the wind and delayed thunder. Select a weather scene again to turn it off.
+**Cloud break** takes the aircraft through a moving bank of clouds. **Polar night** brings out the northern lights and switches to night if needed. **Thunderstorm** works at any hour. In **Window**, watch the drops on the glass catch the light from each flash. Tap the speaker beside the clock to hear the wind and delayed thunder. Select a weather scene again to turn it off.
 
 **Alpenglow** starts at 18:13 above Mont Blanc. Drag the clock to see the mountains at another hour. **Sunshower** brings out a rainbow in daylight. Choose **Window** to watch the water run across the glass. Selecting sunrise or sunset keeps the rain. Choosing night clears it.
 

@@ -19,6 +19,19 @@ export function skyMaterial(uniforms={},clock=false){
     fragmentShader:clock?'#define SKY_CLOCK\n'+skyShader.replace('// SOLAR',solar.replace('// COAST',ground+coast).replace('// SCENES',aurora+alpenglow+sunshower+eclipse)):skyShader})
 }
 
+// Linking alone leaves Metal's first draw to compile the render pipeline.
+// Prime the multisampled sky alongside the other studies while the aircraft
+// streams. Blank samplers keep the weather images entirely on demand.
+export function previewSky(){
+  const blank={value:null}
+  const keys=['earth','closer','sky1','sky2','sky3','vapor','scattered','transport','midnight',
+    'anvil','leaders','bankView','harbour','streets','approach','overcast']
+  const params=Object.fromEntries(keys.map(name=>[name,blank]))
+  params.probe={value:true}
+  params.climate={value:new T.Vector4(1,1,1,0)}
+  return new T.Mesh(new T.PlaneGeometry(2,2),skyMaterial(params,true))
+}
+
 export async function atmosphere(base,signal){
   const [far,hi] = await Promise.all(['world','horizon'].map(key=>picture(base+key+'.webp',signal,true)))
   far.wrapS=T.RepeatWrapping

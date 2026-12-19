@@ -1,4 +1,4 @@
-vec3 twilightRidge(vec3 d,vec3 prev){
+vec3 twilightRidge(vec3 d,vec3 prev,vec3 chartLight){
   float t=ages.x;
   float zone=d.z+.038;
   float glow=exp(-abs(zone)*12.);
@@ -11,7 +11,7 @@ vec3 twilightRidge(vec3 d,vec3 prev){
   c=mix(c,low,gold);
   c+=gold*vec3(.17,.18,.19);
   c=mix(c,prev,.17*smoothstep(-.037,.047,d.z));
-  c+=stars(d)*height*(.17+.59*t);
+  c+=chartLight*height*(.17+.59*t);
   // A low crescent above the departing light.
   vec3 lunar=normalize(vec3(.6479,-.7617*solar.w,.093));
   vec3 left=normalize(vec3(lunar.y,-lunar.x,0.));

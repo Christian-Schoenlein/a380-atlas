@@ -8,7 +8,7 @@ uniform vec3 skies,ages,bowSun,eclipseSun;
 uniform float sunRadius;
 uniform sampler2D bankView;
 uniform vec3 discharge; // angular scale, seconds from peak, landing offset
-uniform float sidereal,leader,morning,chartMix;
+uniform float sidereal,leader,morning,chartMix,stormDepth;
 uniform mat3 equator;
 uniform bool probe;
 const float tau=6.28318530718;
@@ -94,12 +94,12 @@ vec3 stars(vec3 d){
   }
   return mix(faint,mapped+faint*.255,chartMix);
 }
-vec3 nocturne(vec3 d,vec3 color){
+vec3 nocturne(vec3 d,vec3 color,vec3 chartLight){
   float air=smoothstep(-.006,.145,d.z);
   if(d.z<-.008)return color;
   float r=length(d-moon);
   float blur=clamp(fwidth(r),.000045,.0019);
-  color+=stars(d)*air;
+  color+=chartLight*air;
   color+=vec3(.64,.79,1.)*(.074/(1.+r*r*144.)+.36/(1.+r*r*11200.));
   if(r<.012){
     vec3 n=(d-moon)/.0067;
@@ -243,9 +243,36 @@ vec3 clearAir(vec3 ray,vec3 d,vec2 st,vec3 air,float facing){
   tone+=vec3(1.,.83,.64)*visible*(core+(.29+.15*warm)*soft);
   return min(tone,vec3(1.));
 }
-vec3 stormLight(vec3 ray,vec3 front){
+// The depth chart uses the same rays and volume as the storm panorama.
+// R is eye distance over 26 km. G and B measure local exposure and
+// density, weighted by the share of the light that reaches the viewer.
+vec3 stormLight(vec3 ray,vec3 bearing){
+  vec2 st=coordsFor(bearing);
+  vec3 front=sampleLayer(anvil,st);
   float night=climate.z;
   float warm=solar.z;
+  float angle=max(length(dFdx(ray)),length(dFdy(ray)));
+  vec3 cell=vec3(.39,.5,.5);
+  float structure=0.;
+  if(stormDepth>.0001){
+    cell=textureLod(bankView,st,0.).rgb;
+    // Sharpen lit rims on the lobes. Displace the finest scale of the
+    // panorama only, with the noise field fixed to the moving cloud.
+    vec3 loc=bearing*vec3(3.9,3.8,5.91);
+    float v=.56*(textureLod(vapor,loc+.41,0.).x-.5)
+      +.31*(textureLod(vapor,loc*2.7+.315,0.).x-.5)
+      +.13*(textureLod(vapor,loc*7.7+.19,0.).x-.5);
+    float fine=1.-smoothstep(.0008,.0032,angle);
+    float edge=cell.g-.435*cell.b-.186;
+    vec2 px=1./vec2(textureSize(anvil,0));
+    vec3 centre=textureLod(anvil,st+px*vec2(v*2.965,v*6.86),0.).rgb;
+    vec3 flanks=textureLod(anvil,st-px*vec2(.71,1.52),0.).rgb+
+      textureLod(anvil,st+px*vec2(.71,1.52),0.).rgb;
+    vec3 prec=.467*clamp(2.*front-flanks,vec3(-.16),vec3(.16));
+    structure=stormDepth*fine*(.554*edge+.38*v);
+    front+=stormDepth*fine*(prec+.53*(centre-front));
+    front=max(vec3(.004),front*(1.+.282*structure));
+  }
   float light=dot(front,vec3(.25,.62,.13));
   float hot=smoothstep(.16,.76,light);
   float sunward=pow(max(0.,dot(ray,sun)),4.);
@@ -259,40 +286,73 @@ vec3 stormLight(vec3 ray,vec3 front){
     float facing=dot(ray,strike);
     vec2 p=vec2(dot(ray,right),-dot(ray,up))/(max(.25,facing)*discharge.x);
     vec2 uv=p+vec2(.5,.19);
+    // Let the middle of the leader bend with the cell without moving
+    // either contact point. Vary that bend across successive storms.
+    float bend=sin(leader*9.237)*.116;
+    uv.x-=bend*smoothstep(.04,.46,uv.y)*(1.-smoothstep(.48,.97,uv.y));
     float t=discharge.y;
-    float base=exp(-dot(p,p*vec2(9.,19.)));
+    float base=exp(-dot(p,p*vec2(8.,18.)));
     vec2 gap=p-vec2(.02,.31);
-    float veil=exp(-dot(gap,gap*vec2(23.,5.)));
+    float veil=exp(-dot(gap,gap*vec2(20.,4.)));
     vec2 foot=p-vec2(discharge.z,.69);
-    float pool=exp(-dot(foot,foot*vec2(19.,59.)));
+    float pool=exp(-dot(foot,foot*vec2(16.,47.)));
     float haze=0.;
     float arc=0.;
+    float visibility=1.;
+    float local=1.;
+    float bounce=0.;
+    if(stormDepth>.0001&&facing>.55){
+      // Anchor both ends at the cloud surface. The channel emerges from
+      // behind the upper shelf and descends back into the lower deck.
+      vec3 drift=bearing-ray;
+      vec3 lower=strike+discharge.x*(discharge.z*right-.69*up);
+      float a=textureLod(bankView,coordsFor(normalize(strike+drift)),0.).r;
+      float b=textureLod(bankView,coordsFor(normalize(lower+drift)),0.).r;
+      float burial=.108*(1.-smoothstep(.065,.265,uv.y))+.152*smoothstep(.706,.948,uv.y);
+      float depth=mix(min(a,.72),min(b,.71),smoothstep(.29,.83,uv.y));
+      float stepIn=cell.r-depth;
+      float reach=1./(1.+stepIn*stepIn*59.);
+      float through=smoothstep(-.068,.060,stepIn+.048-burial+.018*structure);
+      float occlusion=(.094+.906*through)*(1.-.19*cell.b);
+      visibility=mix(1.,occlusion,stormDepth);
+      float exposed=smoothstep(.006,.849,cell.g+.364*structure);
+      float edge=.266+.973*exposed+.198*cell.b;
+      local=mix(1.,(.155+1.348*reach)*edge,stormDepth);
+      bounce=stormDepth*(.52+.48*night)*reach*edge*edge*
+        (.29*base+.173*pool+.016*veil+.037*exp(-dot(gap,gap)*1.62));
+    }
     if(facing>.65&&all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.)))){
-      vec2 cell=vec2(mod(leader,2.),floor(leader*.5));
-      vec2 st=(cell+uv)*512./vec2(textureSize(leaders,0));
-      vec3 bolt=textureLod(leaders,st,0.).rgb;
-      float scatter=textureLod(leaders,st,4.).b;
-      float bloom=textureLod(leaders,st,5.75).b;
+      if(mod(leader,8.)>3.5)uv.x=1.-uv.x;
+      vec2 tile=vec2(mod(leader,2.),mod(floor(leader*.5),2.));
+      vec2 ink=(tile+uv)*512./vec2(textureSize(leaders,0));
+      vec3 bolt=textureLod(leaders,ink,0.).rgb;
+      float scatter=textureLod(leaders,ink,4.).b;
+      float bloom=textureLod(leaders,ink,5.75).b;
       float edge=max(abs(uv.x-.5),abs(uv.y-.5));
-      float mist=1.-smoothstep(.42,.50,edge);
+      float mist=1.-smoothstep(.429,.50,edge);
       float reach=smoothstep(uv.y-.17,uv.y+.03,(t+.155)*7.5);
-      float forks=exp(-max(0.,t)*3.2);
+      float forks=exp(-max(0.,t)*4.7);
       float core=.15+.85*smoothstep(-.075,.01,t);
-      float transmission=1.-.52*hot;
-      transmission*=1.-.74*smoothstep(.78,.97,uv.y);
-      arc=(bolt.r*2.7*core+bolt.g*1.76*forks)*reach*transmission*mist;
-      haze=(bolt.b*.66+scatter*1.1+bloom*(.64+2.7*light))*reach*transmission*mist;
+      float transmission=(1.-.38*hot)*(1.-.57*smoothstep(.77,.949,uv.y));
+      arc=(bolt.r*2.83*core+bolt.g*1.76*forks)*reach*transmission*mist*visibility;
+      haze=(bolt.b*.58+scatter*1.07+bloom*(.67+2.31*light))*reach*transmission*mist;
+      haze*=.63*visibility+.37*local;
     }
     // Light leaks through thinner veils and catches the denser cloud edges.
     float pulse=climate.w*smoothstep(.55,.88,facing);
     float rim=smoothstep(.08,.47,light)*(1.-smoothstep(.49,.85,light));
-    float sheet=(.13+1.16*rim)*(.47*base+.46*pool+.17*veil);
-    sheet+=night*(.13*base+.24*pool+.17*veil)*(.5+light);
-    cloud+=pulse*(vec3(.65,.71,1.)*sheet+vec3(.51,.61,1.)*haze+vec3(.94,.97,1.)*arc);
+    float sheet=(.13+1.12*rim)*(.44*base+.36*pool+.17*veil);
+    sheet+=night*(.1*base+.17*pool+.13*veil)*(.5+light);
+    // Compress the broad illumination before adding the hot core. Keep
+    // shadow detail inside a bright cell, especially in the daytime.
+    vec3 fill=vec3(.485,.597,1.22)*sheet*local+vec3(.47,.601,1.31)*haze;
+    fill+=vec3(.429,.425,1.22)*bounce;
+    cloud+=(1.-min(cloud,.997))*(1.-exp(-1.425*pulse*fill));
+    cloud+=pulse*vec3(.831,.931,1.083)*arc;
   }
   return min(vec3(1.),cloud);
 }
-vec3 sunlit(vec3 ray,float travel,vec3 air){
+vec3 sunlit(vec3 ray,float travel,vec3 air,vec3 chartLight){
   float height=max(.0,-ray.z-.038);
   vec3 d=normalize(ray+vec3(-travel,0.,0.)*height);
   vec2 st=coordsFor(d);
@@ -304,13 +364,13 @@ vec3 sunlit(vec3 ray,float travel,vec3 air){
     }
     if(climate.z>.0001){
       vec3 city=sampleLayer(midnight,st);
-      base=mix(base,nocturne(ray,city),climate.z);
+      base=mix(base,nocturne(ray,city,chartLight),climate.z);
     }
   }
   if(climate.y>.0001){
     // High towers drift against the moving undercast even above the horizon.
     vec3 q=normalize(d+vec3(-1.,0.,0.)*(.064*travel));
-    vec3 storm=stormLight(ray,sampleLayer(anvil,coordsFor(q)));
+    vec3 storm=stormLight(ray,q);
     base=mix(base,storm,climate.y);
   }
   return base;
@@ -341,12 +401,21 @@ vec3 cloudBreak(vec3 color,vec3 ray){
 vec3 solarSphere(vec3 ray,float s,float phase,float pan){
   float horizontal=clamp(dot(ray.xy,sun.xy)/max(.00001,length(ray.xy)*length(sun.xy)),-1.,1.);
   vec3 air=skyLight(ray,horizontal);
-  vec3 color=sunlit(ray,s,air);
-  if(pan>.0001)color=mix(color,sunlit(ray,s-sign(phase)*.705,air),pan);
+  // The stars don't translate with the clouds. Resolve them once across
+  // both halves of a panorama blend and all active weather layers.
+  vec3 chartLight=vec3(0.);
+  if((climate.z>.0001&&climate.y<.9999)||skies.x>.0001||skies.z>.0001)
+    chartLight=stars(ray);
+  vec3 color=vec3(0.);
+  int passes=pan>.0001?2:1;
+  for(int i=0;i<passes;i++){
+    float path=i==0?s:s-sign(phase)*.705;
+    color=mix(color,sunlit(ray,path,air,chartLight),i==0?1.:pan);
+  }
   color=metropolis(ray,color);
   color=polar(ray,color);
-  if(skies.x>.0001)color=mix(color,twilightRidge(ray,color),skies.x);
+  if(skies.x>.0001)color=mix(color,twilightRidge(ray,color,chartLight),skies.x);
   if(skies.y>.0001)color=mix(color,sunshower(ray,color),skies.y);
-  if(skies.z>.0001)color=mix(color,skyEclipse(ray,color),skies.z);
+  if(skies.z>.0001)color=mix(color,skyEclipse(ray,color,chartLight),skies.z);
   return color;
 }

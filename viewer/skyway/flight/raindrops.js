@@ -3,10 +3,10 @@ import fragmentShader from './raindrops.glsl'
 
 // Reuse the curved pressure pane geometry at the outer skin. Depth testing
 // against the original cabin pass clips the drops to the visible opening.
-export function wetGlass(frame,geometry){
+export function wetGlass(frame,geometry,weather){
   const scene=new T.Scene()
   const size=new T.Vector2()
-  const uniforms={glassSize:{value:size},before:{value:null},vapor:{value:null},
+  const uniforms={weather,glassSize:{value:size},before:{value:null},vapor:{value:null},
     seconds:{value:0},side:{value:1},amount:{value:0}}
   const material=new T.ShaderMaterial({
     uniforms,depthWrite:false,transparent:true,side:T.DoubleSide,forceSinglePass:true,

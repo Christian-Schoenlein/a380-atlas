@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <thread>
 #include <vector>
 using std::abs;
@@ -280,6 +281,46 @@ V march(V d, float jitter) {
     return light + sky * tr;
 }
 
+// March the same volume without a fixed light. Save the optical centre of
+// the visible droplets, their exposure to nearby light and their density.
+// A flash can then move between the cells in the viewer. Distance is in
+// 26 km units. A clear ray contributes only a far depth.
+V cells(V d, float jitter) {
+    float eye = .88f, tr = 1;
+    float stop = min(31.f, 6.42f / max(.001f, abs(d.z)));
+    V shell;
+    while (eye < stop && tr > .003f) {
+        V p = d * eye;
+        float dist = sample(shape.data(), p);
+        float step = .015f + .00165f * eye;
+        if (dist < -.74f) {
+            eye += min(.49f, max(step, (-dist - .61f) * .24f));
+            continue;
+        }
+        p = p + d * (step * (jitter - .5f));
+        float a = sample(shape.data(), p) + detail(p, 6);
+        if (a > 0) {
+            float dense = rho(a);
+            float alpha = 1 - expf(-step * 6.31f * dense);
+            float blocked = 0;
+            for (V axis : {V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)}) {
+                for (float r : {-.39f, -.125f, .125f, .39f}) {
+                    V q = p + axis * r;
+                    float z = sample(shape.data(), q);
+                    if (z > -.5f && z < .6f)
+                        z += detail(q, 4);
+                    blocked += rho(z);
+                }
+            }
+            shell = shell + V(unit(eye / 26.f), 1 - blocked / 12, dense) * (tr * alpha);
+            tr *= 1 - alpha;
+        }
+        eye += step;
+    }
+    shell.x += tr;
+    return shell;
+}
+
 template <class T> void parallel(int threads, int rows, T task) {
     std::atomic<int> row = 0;
     auto work = [&]() {
@@ -298,7 +339,8 @@ template <class T> void parallel(int threads, int rows, T task) {
         t.join();
 }
 int main(int argc, char **argv) {
-    if (argc != 5)
+    bool depth = argc == 6 && strcmp(argv[5], "--cells") == 0;
+    if (!depth && argc != 5)
         return 1;
     int w = atoi(argv[1]), h = w / 2, samples = atoi(argv[2]), threads = atoi(argv[3]);
     if (w < 16 || w > 8192 || w % 2 || samples < 1 || samples > 64 || threads < 1 || threads > 5)
@@ -310,7 +352,8 @@ int main(int argc, char **argv) {
             for (int i = 0; i < nx; i++)
                 shape[index3(i, j, k)] = front(position(i, j, k));
     });
-    illuminate();
+    if (!depth)
+        illuminate();
     static_assert(sizeof(V) == 12, "Expect three packed float channels");
     std::vector<V> out(size_t(w) * h);
     parallel(threads, h, [&](int y) {
@@ -328,7 +371,7 @@ int main(int argc, char **argv) {
                 float u = (.5f - (x + ox) / w) * 2 * PI, v = (.5f - (y + oy) / h) * PI;
                 V d(cosf(u) * cosf(v), sinf(u) * cosf(v), sinf(v));
                 float shift = fmodf(s * .41421356f + randf(y * w + x + 50044), 1);
-                a = a + march(d, shift);
+                a = a + (depth ? cells(d, shift) : march(d, shift));
             }
             out[size_t(y) * w + x] = a * (1.f / samples);
         }

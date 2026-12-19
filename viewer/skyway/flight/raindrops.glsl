@@ -1,4 +1,5 @@
 uniform vec2 glassSize;
+uniform vec4 weather;
 varying vec2 uvLocal;
 uniform sampler2D before;
 uniform highp sampler3D vapor;
@@ -62,7 +63,11 @@ void main(){
   vec2 d=q+vec2(.18,.34),h=q-vec2(.184,.435);
   vec3 refractCol=mix(sampleA,sampleB,.45)*.87;
   refractCol*=1.-min(.47,length(q)*.61);
-  refractCol+=vec3(.782,.854,1.)*pow(max(0.,q.y+.1),2.)*.43;
-  refractCol+=vec3(1.,.945,.84)*(.87*exp(-dot(d,d)*59.)+.49*exp(-dot(h,h)*51.));
+  // Match a bead's specular image to the light outside. In a storm
+  // the catchlight follows the same isolated flash as the wing and rim.
+  vec3 rim=vec3(.782,.854,1.)*pow(max(0.,q.y+.1),2.)*.43;
+  vec3 tip=vec3(1.,.945,.84)*(.87*exp(-dot(d,d)*59.)+.49*exp(-dot(h,h)*51.));
+  vec3 storm=vec3(.686,.823,1.)*(.62-.532*weather.z+1.24*weather.w);
+  refractCol+=(rim+tip)*mix(vec3(1.),storm,weather.y);
   gl_FragColor=vec4(refractCol,shadow*.84*amount);
 }

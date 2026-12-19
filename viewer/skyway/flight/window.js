@@ -264,6 +264,29 @@ export function aircraftWindow(){
       camera.setViewOffset(w,1024,seat.sx*w,-seat.sy*1024,w,1024)
     }
   }
+  // Test a distant ray against the narrow rings of the same window that
+  // is on screen. Only run when placing a storm cell, never per frame.
+  const inverse=new T.Matrix4(),origin=new T.Vector3(),ray=new T.Vector3()
+  function sightline(camera){
+    inverse.copy(group.matrix).invert()
+    origin.copy(camera.position).applyMatrix4(inverse)
+    return direction=>{
+      ray.copy(direction).transformDirection(inverse)
+      const rate=ray.y-.521*ray.z
+      if(rate>=-.0001)return false
+      for(const i of [1,4,8,15]){
+        const [scale,depth]=profile[i]
+        let t=(depth+.521*origin.z-origin.y)/rate
+        let z=origin.z+t*ray.z
+        t+=.151*z*z/rate
+        z=origin.z+t*ray.z
+        const u=Math.max(0,Math.abs(origin.x+t*ray.x)/scale-.007)/.135
+        const v=Math.max(0,Math.abs(z+.083*z*z)/scale-.0395)/.145
+        if(t<=0||u*u+v*v>.977)return false
+      }
+      return true
+    }
+  }
   const rotation=new T.Matrix3()
   function rollSky(sky,t){
     const a=lerp(-.025,.092,ease(t,-.09,.94)),s=Math.sin(a),c=Math.cos(a)
@@ -276,8 +299,10 @@ export function aircraftWindow(){
     drops=null
   }
   function rain(renderer,camera,time,amount,vapor){
-    if(!amount)return clearRain()
-    drops??=wetGlass(group,panes[0].geometry)
+    const sky=uniforms.weather.value
+    amount=Math.min(1,amount+.74*sky.x*sky.y)
+    if(amount<.001)return clearRain()
+    drops??=wetGlass(group,panes[0].geometry,uniforms.weather)
     drops.draw(renderer,camera,time,amount,vapor)
   }
   function dispose(){
@@ -287,5 +312,5 @@ export function aircraftWindow(){
       obj.material.dispose()
     }
   }
-  return {group,update,look,rollSky,rain,clearRain,dispose}
+  return {group,update,look,sightline,rollSky,rain,clearRain,dispose}
 }

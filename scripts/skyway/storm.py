@@ -1,7 +1,8 @@
 """Bake the 360° storm environment with C++17, NumPy and Pillow.
 
 Run ``python3 scripts/skyway/storm.py`` to build the Flight 7 texture.
-The renderer works in linear RGB. Only the final compact sRGB sky is shipped.
+The renderer works in linear RGB. Use --cells to build the optional storm
+depth field for lightning.
 """
 
 import argparse
@@ -17,6 +18,7 @@ from PIL import Image, ImageFilter
 
 SOURCE = Path(__file__).with_suffix(".cpp").resolve()
 OUTPUT = SOURCE.parents[2] / "build" / "flight7" / "air" / "storm.webp"
+CELLS = SOURCE.parents[2] / "viewer/skyway/flight/terrain/cells.webp"
 WIDTH = 4096
 SAMPLES = 6
 
@@ -45,28 +47,38 @@ def encode(image):
     return data.getvalue()
 
 
-def bake(directory, threads):
+def bake(directory, threads, cells=False):
     renderer = directory / "storm"
     raw = directory / "radiance.rgb"
     flags = ["-O3", "-std=c++17", "-ffast-math", "-pthread"]
     if platform.machine() == "arm64":
         flags.append("-mcpu=native")
     subprocess.run([os.environ.get("CXX", "c++"), *flags, SOURCE, "-o", renderer], check=True)
-    subprocess.run([renderer, str(WIDTH), str(SAMPLES), str(threads), raw], check=True)
-    pixels = np.fromfile(raw, dtype=np.float32).reshape(WIDTH // 2, WIDTH, 3)
+    width = WIDTH // 2 if cells else WIDTH
+    command = [renderer, str(width), str(4 if cells else SAMPLES), str(threads), raw]
+    if cells:
+        command.append("--cells")
+    subprocess.run(command, check=True)
+    pixels = np.fromfile(raw, dtype=np.float32).reshape(width // 2, width, 3)
+    if cells:
+        values = np.uint8(np.rint(pixels.clip(0, 1) * 255))
+        return encode(Image.fromarray(values))
     return encode(develop(pixels))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, default=OUTPUT)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--cells", action="store_true", help="Build depth and exposure for the moving lightning")
     parser.add_argument("--threads", type=int, choices=range(1, 6), default=min(5, os.cpu_count() or 1))
     args = parser.parse_args()
+    args.out = args.out or (CELLS if args.cells else OUTPUT)
+    width = WIDTH // 2 if args.cells else WIDTH
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="storm-") as directory:
-        data = bake(Path(directory), args.threads)
+        data = bake(Path(directory), args.threads, args.cells)
     args.out.write_bytes(data)
-    print(f"{args.out}  {WIDTH}×{WIDTH // 2}  {len(data):,} bytes")
+    print(f"{args.out}  {width}×{width // 2}  {len(data):,} bytes")
 
 
 if __name__ == "__main__":

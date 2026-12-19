@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {firstFrame} from '../../first-frame.js'
 import {airframe,packet,skinMaterial,shadowMaterial} from './air.js'
-import {atmosphere,skyMaterial} from './sky.js'
+import {atmosphere,skyMaterial,previewSky} from './sky.js'
 import {climate} from './climate.js'
 import {wake,lamps,trailMaterial} from './weather.js'
 import {loadDecks,deckLayouts} from '../decks/index.js'
@@ -74,7 +74,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
   const layouts=new T.Scene()
   const shell=new T.BufferGeometry()
   const bulbs=lamps()
-  const studies=[...deckLayouts(),...detailLayouts()]
+  const studies=[...deckLayouts(),...detailLayouts(),previewSky()]
   // Start compiling the first shot while the aircraft and cloud layers stream.
   layouts.add(new T.Mesh(shell,skyMaterial()),new T.Mesh(shell,skinMaterial(false)),
     new T.Mesh(shell,skinMaterial(true)),new T.Mesh(shell,trailMaterial()),
@@ -318,7 +318,8 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
       closeUp&&!atGlass?.23:1-.77*step(lock,.827,1)
     sky.update(camera,time,dusk*(1-.56*clock.custom))
     if(atGlass&&!state.seat)closeUp.rollSky(sky,progress)
-    clock.capture(time,glow,-26*openness-64*spread,view?.heading??view?.yaw,state.seat)
+    clock.capture(time,glow,-26*openness-64*spread,view?.heading??view?.yaw,state.seat,
+      atGlass&&closeUp.sightline)
     renderer.render(scene,camera)
     if(atGlass&&state.seat)closeUp.rain(renderer,camera,time,clock.shower,wind.cloud)
     return renderer.info.render

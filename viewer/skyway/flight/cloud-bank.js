@@ -40,10 +40,10 @@ export function cloudBank({renderer,uniforms,skin,touch}){
   quad.frustumCulled=false
   scene.add(quad)
   skin.moisture.value=volume.texture
-  uniforms.bankView.value=view.texture
   const plane=renderer.domElement
   let baked=false
   function render(){
+    uniforms.bankView.value=view.texture
     const saved=renderer.getRenderTarget()
     try{
       if(!baked){

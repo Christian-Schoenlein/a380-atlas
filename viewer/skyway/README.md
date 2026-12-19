@@ -6,7 +6,7 @@ Run the commands below from the repository root. The web edition ships as static
 
 ## Flight lighting
 
-[Sky](skylight.js) loads four base panoramas when first opened or when following a sky link. The homepage and intro keep their original lighting. The [clock](flight/climate.js) drives the [sky shader](flight/solar.glsl), aircraft lighting, moving shadows, reflections and cabin lighting. [Storm cells](flight/lightning.js) anchor strikes in the scene. The optional [sound](flight/thunder.js) is synthesized in the browser.
+[Sky](skylight.js) loads four base panoramas when first opened or when following a sky link. The homepage and intro keep their original lighting. The [clock](flight/climate.js) drives the [sky shader](flight/solar.glsl), aircraft lighting, moving shadows, reflections and cabin lighting. [Storm cells](flight/lightning.js) choose a bearing at the start of each discharge. In Window the sightline also has to clear the pressure panes. The optional [cloud depth field](../../scripts/skyway/storm.cpp) places the two contacts inside the cloud volume. It shares a sampler with Cloud break. The optional [sound](flight/thunder.js) is synthesized in the browser.
 
 Low sunlight passing between clouds colours the light shafts and the reflection on the aircraft. The [night sky](flight/solar.glsl) rotates two stereographic star charts with the flight clock. A separate strip carries the Milky Way. The [Moon](../../scripts/skyway/sky_stars.py) and the sky charts share one texture unit with the lightning map. The scene keeps a procedural sky if the optional chart cannot load. See [source credits](../../docs/Terrain.txt).
 
@@ -32,6 +32,7 @@ python3 scripts/skyway/coast.py
 python3 scripts/skyway/coast_quays.py
 python3 scripts/skyway/coast_traffic.py
 python3 scripts/skyway/sky_stars.py
+python3 scripts/skyway/storm.py --cells
 ```
 
 After installing the web viewer, test the terrain against a diagnostic build. Rebuild without `TEST` for the public site.
@@ -41,6 +42,8 @@ export FOLDER=build/flight7
 FLIGHT7_ASSETS=1 TEST=1 node viewer/skyway/build.mjs
 node viewer/skyway/flight/celestial-test.mjs
 WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3 node viewer/skyway/flight/celestial-test.mjs
+node viewer/skyway/flight/storm-test.mjs
+WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3 node viewer/skyway/flight/storm-test.mjs
 node viewer/skyway/flight/arrival-test.mjs
 node viewer/skyway/flight/course-test.mjs
 node viewer/skyway/flight/terrain-test.mjs

@@ -64,7 +64,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     veilColor:{value:new V()},sidereal:{value:0},morning:{value:0},probe:{value:false},leader:{value:0},discharge:{value:new V()},
     scattered:{value:earth},transport:{value:earth},midnight:{value:earth},anvil:{value:earth},
     equator:{value:new T.Matrix3()},chartMix:{value:0},
-    leaders:{value:null},passage:{value:0},chart:{value:new T.Vector4()},survey:{value:new V()},structures:{value:new V()},
+    leaders:{value:null},cells:{value:earth},stormDepth:{value:0},passage:{value:0},chart:{value:new T.Vector4()},survey:{value:new V()},structures:{value:new V()},
     alpine:{value:earth},chamonix:{value:earth},harbour:{value:earth},streets:{value:earth},overcast:{value:earth},
     quays:{value:earth},quayMix:{value:0},
     suburbs:{value:earth},lamps:{value:earth},approach:{value:earth},localMaps:{value:new T.Vector2()}
@@ -79,7 +79,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
   let upload=Promise.resolve(),decode=Promise.resolve()
   async function load(name,field,ground=false){
     if(cache.has(field))return
-    const width=touch&&name!=='sky'?({alpine:1792,chamonix:2304,harbour:1792,streets:3072,suburbs:2304,lamps:2048,quays:1024}[field]||2560):0
+    const width=touch&&name!=='sky'?({alpine:1792,chamonix:2304,harbour:1792,streets:3072,suburbs:2304,lamps:2048,quays:1024,cells:1536}[field]||2560):0
     const limit=AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(24000)]):signal
     const res=await fetch(base+name+'.webp',{signal:limit})
     if(!res.ok)throw Error('Missing sky '+name)
@@ -105,7 +105,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     cache.add(field)
   }
   const requests=new Map()
-  const fade={stars:0,harbour:0,quays:0,streets:0,suburbs:0,lamps:0,alpine:0,chamonix:0,skyline:0,boroughs:0,traffic:0}
+  const fade={cells:0,stars:0,harbour:0,quays:0,streets:0,suburbs:0,lamps:0,alpine:0,chamonix:0,skyline:0,boroughs:0,traffic:0}
   const layers=Object.keys(fade)
   let blocks,town,cars
   let mappedStars=false
@@ -261,6 +261,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
       if(!mappedStars&&(state.cycle||state.effect==='eclipse'||state.effect==='alpenglow'||
         (state.effect!=='storm'&&Math.abs(state.minute-720)>370)))
         optional.push(request('stars',mapStars))
+      if(state.effect==='storm')optional.push(request('cells',()=>load('cells','cells')))
       if(state.effect==='alpenglow'){
         if(!alps)essential.push(relief())
         optional.push(request('alpine',()=>load('alpine','alpine',true)),
@@ -462,7 +463,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
       .multiplyScalar(.59+.41*twilight).lerp(lower.set(.24,.336,.515),dark)
       .lerp(lower.set(.49,.567,.68).multiplyScalar(1-.64*dark),storm)
   }
-  function capture(time,glow,clearance=0,heading,seat){
+  function capture(time,glow,clearance=0,heading,seat,sightline){
     if(!weather.x)return
     if(alps){
       const ridge=views.ridge
@@ -511,11 +512,15 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     blocks?.update()
     town?.update()
     cars?.update()
-    cycle(elapsed,storm,!reduced.matches,camera,uniforms)
+    cycle(elapsed,storm,!reduced.matches,camera,uniforms,seat&&sightline)
     // Both sides of a focus pull draw at the same instant.
     elapsed=0
     const p=effects.y
-    const cover=effects.x*step(p,-116,-82)*(1-step(p,89,145))
+    // The local cloud bank and the view into the storm are mutually
+    // exclusive. Hand the sampler over while both contributions are zero.
+    const cover=effects.x*step(p,-116,-82)*(1-step(p,89,145))*(1-ease(storm,.51,.75))
+    uniforms.stormDepth.value=ease(fade.cells,0,1)*ease(storm,.75,.98)
+    if(uniforms.stormDepth.value>0)uniforms.bankView.value=uniforms.cells.value
     const hand=windowSide||side
     skin.bank.value.set(hand,clearance,cover,6*Math.sin(cloudAge*.34))
     if(cover>.001){
@@ -537,8 +542,10 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     // or a substantial translation. Glossy materials use its linear mip chain.
     if(!probe){
       const size=touch?512:1024
+      // Match the multisampled scene so Metal can reuse its pipeline.
+      // The reflection result only needs colour, never resolved depth.
       probe=new T.WebGLRenderTarget(size,size/2,{
-        depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,
+        samples:4,resolveDepthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,
         wrapS:T.RepeatWrapping})
     }
     const course=windowSide?windowSide*2:side
