@@ -121,6 +121,9 @@ export function splice(renderer){
       uniforms.sharp.value=plate
       uniforms.pixel.value.set(1/w,1/h)
     }
+    // A prior focus pull samples three textures, leaving the last one
+    // active. Three can skip binding the sharp plate already on unit 0.
+    renderer.state.activeTexture(renderer.getContext().TEXTURE0)
     renderer.copyFramebufferToTexture(plate)
   }
   function expose(eye,next,distance){
@@ -167,7 +170,12 @@ export function splice(renderer){
       renderer.render(scene,camera)
     }
   }
-  return {save,mix,expose,plateCopy,blend,grade,warm,release,dispose(){
-    release();geo.dispose();reduce.dispose();focus.dispose();shutter.dispose();overlay.dispose();stock.dispose()
-  }}
+  return {save,mix,expose,plateCopy,blend,grade,warm,release,
+    get fitted(){
+      return plate?.image.width===renderer.domElement.width&&plate.image.height===renderer.domElement.height
+    },
+    dispose(){
+      release();geo.dispose();reduce.dispose();focus.dispose();shutter.dispose();overlay.dispose();stock.dispose()
+    }
+  }
 }

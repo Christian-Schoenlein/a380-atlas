@@ -182,6 +182,20 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     return {triangles:triangles+4,calls:calls+2}
   }
   function exposeFrame(state,time,preview,held,grading){
+    if(state.handoff){
+      // Resolve the previous shot once, including any focus pull that
+      // was already in progress. Reuse the tour's full-resolution plate.
+      const {handoff,opacity}=state
+      if(handoff.source){
+        exposeFrame(handoff.source,time,preview,held,true)
+        transition.plateCopy()
+        handoff.source=null
+      }
+      const result=render(state,time,preview)
+      if(!transition.fitted)return result
+      transition.blend(opacity)
+      return {triangles:result.triangles+2,calls:result.calls+1}
+    }
     if(state.shutter&&!held){
       const {triangles,calls}=render(state,time,preview)
       fixedCamera.aspect=camera.aspect

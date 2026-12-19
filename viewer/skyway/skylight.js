@@ -3,7 +3,7 @@ import {site} from './lang/site.js'
 import {cruise} from './flight/climate.js'
 import {specialTimes,daylight} from './flight/sky-scenes.js'
 import {stormAudio} from './flight/thunder.js'
-import {airborne,validPane,wingSeat} from './flight/views.js'
+import {airborne,validPane,wingSeat,still} from './flight/views.js'
 
 const presets={sunrise:360,day:720,sunset:1080,night:1320}
 const shorthand=new Map(Object.entries(presets).map(([name,value])=>[value,name]))
@@ -241,9 +241,14 @@ export function skyPanel({getPlayer,refresh,onOpen}){
       // show() can pause synchronously for reduced motion. A pause writes
       // the share link, so install the incoming phase and pane first.
       const move=player?.act==='window'&&target.pane!==undefined&&target.pane!==state.pane
+      const live=!!player?.isReady&&airborne(player.act)&&!still()
+      const shift=target.active!==state.active||target.effect!==state.effect||target.minute!==state.minute
+      const clockChanged=shift||state.now||state.cycle||target.animate!==state.animate||target.progress!==state.progress
       state=target
-      if(move)player.show('window',{pane:target.pane,replay:true,animate:false})
-      send(0,false)
+      if(move)player.show('window',{pane:target.pane,replay:true,animate:live})
+      // A non-canonical fragment can deliver popstate AND hashchange.
+      // Keep the first transition alive when the second event repeats it.
+      if(clockChanged)send(live&&shift?1.18:0,false)
     },
     attach(){
       if(state.now)state.minute=localTime()

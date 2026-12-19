@@ -8,7 +8,7 @@ import {addGestures} from './gestures.js'
 import {pace} from './pacing.js'
 import {launch,flyout,sequence,duration,playable as inTime} from './launch.js'
 import {soundtrack} from './score.js'
-import {modes,wingSeat,panesPerSide} from './views.js'
+import {modes,wingSeat,panesPerSide,still} from './views.js'
 
 export {duration}
 export const acts=['home','tour',...modes]
@@ -18,7 +18,6 @@ const anchors=sequence.slice(0,4)
 const orbitals=['bank','far']
 const byGlass=[...orbitals,'window']
 const canSpend=()=>!navigator.connection?.saveData&&!/2g/.test(navigator.connection?.effectiveType||'')
-const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // From the aft rows, look forward along the trailing edge.
 const bearing=(x,views,aspect)=>{
@@ -57,6 +56,9 @@ function blend(a,b,t){
   if(t>=1||!a)return b
   if(t<=0)return a
   if(a.seat&&b.seat){
+    // Different stations can look out opposite sides of the aircraft.
+    // Pull focus between the panes without sliding through the cabin.
+    if(a.seat.index!==b.seat.index)return {...a,into:b,mix:t}
     const seat={...b.seat}
     for(const k of ['yaw','pitch','progress'])seat[k]=mix(a.seat[k],seat[k],t)
     return {...b,seat}
@@ -76,7 +78,7 @@ function blend(a,b,t){
 export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,onPause,onZoom,onSelect,onResident,audio,onSound,onSky,qa=false}){
   let visible=true,wanted=true,paused=still(),moving=false,buffering=false,loadError=false
   let epoch=0,act='home',level=1,time=0,playhead=0,last=0,frame=0,dirty=true,swipe=false
-  let start=null,phase=0,span=1,selected=null,waitTime=0,lostTimer=0
+  let start=null,handoff=null,phase=0,span=1,selected=null,waitTime=0,lostTimer=0
   let quality=1,slow=0,fast=0,frames=0,prevEnd=0
   let orbit={yaw:0,alt:0,zoom:1,sx:0,sy:0},side=1
   let seatIndex=wingSeat,returnOrbit
@@ -282,10 +284,15 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
       orbit=returnOrbit
       zoomChanged()
     }
+    // Another tap during a dive can leave the lens a metre from the
+    // shell. Re-aiming at the opposite pane from there traverses the hull.
+    handoff=transition&&start&&(from==='window'||start.seat||selected.into?.seat||selected.handoff)?
+      {source:selected}:null
     start=transition?(selected.mix>.5&&selected.into?selected.into:selected):null
     phase=0
     const both=[from,next]
-    span=both.includes('window')?(both.includes('assembly')||both.includes('cutaway')?2.78:2.08):
+    span=handoff?.48:from==='window'&&next==='window'?.62:
+      both.includes('window')?(both.includes('assembly')||both.includes('cutaway')?2.78:2.08):
       both.includes('home')?1.25:both.includes('assembly')?1.73:1.04
     if(next==='home')stage.clock.leave(start?span:0)
     level=progress
@@ -357,6 +364,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
   function restore(){
     if(!userMode())return
     phase=0
+    handoff=null
     start=!still()?selected:null
     span=.74
     reset()
@@ -435,9 +443,13 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     if(returning)next=turn(next)
     if(start&&!blocked){
       phase=clamp(phase+dt/span,0,1)
-      const boarding=!!start.seat!==!!next.seat
-      next=blend(start,next,boarding?phase:ease(phase,0,1))
-      if(phase>=1)start=null
+      if(handoff){
+        if(phase<1)next={...next,handoff,opacity:step(phase,0,1)}
+      }else{
+        const boarding=start.seat?.index!==next.seat?.index
+        next=blend(start,next,boarding?phase:ease(phase,0,1))
+      }
+      if(phase>=1)start=handoff=null
     }
     if(userMode()&&!blocked&&!returning)next=turn(next)
     if(advance||dirty||blocked||start){
