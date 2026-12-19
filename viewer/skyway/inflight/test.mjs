@@ -1,7 +1,7 @@
 // Public controls only. Use with a production folder or REMOTE, on either
 // Chromium or WebKit. A separate mesh audit exercises oblique seat cameras.
 import assert from 'node:assert/strict'
-import {test,home,out,MOBILE,REMOTE} from '../qa.mjs'
+import {test,home,out,MOBILE,REMOTE,aircraftFrame} from '../qa.mjs'
 import {movies,music,languages} from './panel.js'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -37,7 +37,7 @@ await test(async({page,shot,width,height,requests})=>{
   async function visit(dest){
     await page.goto(home+'#'+dest)
     await page.waitForFunction(()=>document.querySelector('iframe')?.contentDocument?.querySelector('#aircraft')?.dataset.stream==='complete',null,{timeout:85000})
-    frame=page.frames().find(f=>f.url().includes('model.html'))
+    frame=aircraftFrame(page)
     await frame.waitForFunction(()=>!document.body.hasAttribute('aria-busy')&&!document.body.classList.contains('waiting'))
     await wait(540)
     if(RELEASE)assert.equal(await frame.evaluate(()=>!!window.modelQA),false)

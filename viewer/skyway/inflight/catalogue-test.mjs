@@ -1,7 +1,7 @@
 // Run against a production folder. Inspect the rendered glass through
 // actual screen pixels, independent of the interactive panel's saved page.
 import assert from 'node:assert/strict'
-import {test,home,MOBILE,REMOTE} from '../qa.mjs'
+import {test,home,MOBILE,REMOTE,aircraftFrame} from '../qa.mjs'
 
 await test(async({page,shot,width,height})=>{
   const wait=ms=>page.waitForTimeout(ms)
@@ -14,7 +14,7 @@ await test(async({page,shot,width,height})=>{
   async function visit(seat){
     await page.goto(home+'#bed/'+seat+'/27-01')
     await page.waitForFunction(()=>document.querySelector('iframe')?.contentDocument?.querySelector('#aircraft')?.dataset.stream==='complete',null,{timeout:85000})
-    const frame=page.frames().find(f=>f.url().includes('model.html'))
+    const frame=aircraftFrame(page)
     await frame.waitForFunction(()=>!document.body.hasAttribute('aria-busy')&&!document.body.classList.contains('waiting'))
     await wait(670)
   }
