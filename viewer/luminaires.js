@@ -95,8 +95,25 @@ export const stripsDecl=`
     if(dot(axis,axis)<1.e-8)axis=cross(n,abs(n.x)<.8?vec3(1.,0.,0.):vec3(0.,1.,0.));
     axis=normalize(axis);
     mat3 ltc=M*transposeMat3(mat3(axis,-cross(n,axis),n));
+    // The aft stair and the upper aisle share the blue channel. At the
+    // nickel lip of the upper deck, switching between the two rectangles
+    // at a nearest-cell boundary cut square bites out of their reflection.
+    // In this overlap, including its one-cell rim, the two occupied codes
+    // are a binary mask. Filter that mask, never an index into the lamp
+    // table. Both highlights then follow the camera independently.
+    const int aisle=90,well=140;
+    float overlap=0.;
+    if(coverage.b>.001&&(ids.b==aisle||ids.b==well)&&stripsOrigin.z<3.&&
+        p.x>55.01&&p.x<57.18&&p.y> -2.&&p.y<.54&&p.z>7.5&&p.z<8.66){
+      float code=255.*textureLod(strips,(pt+.5)/vec3(size),0.).b;
+      float share=clamp((code-float(aisle))/float(well-aisle),0.,1.);
+      float join=smoothstep(55.01,55.27,p.x)*(1.-smoothstep(.14,.54,p.y));
+      overlap=coverage.b*join*(ids.b==well?1.-share:share);
+      coverage.b-=overlap;
+    }
     vec3 sum=vec3(0.);
     for(int i=0;i<4;i++)sum+=strip(ids[i],size.z-1,coverage[i],p,n,ltc,nearLamps.xz,measured);
+    if(overlap>.001)sum+=strip(aisle+well-ids.b,size.z-1,overlap,p,n,ltc,nearLamps.xz,measured);
     vec3 bright=vec3(0.);
     for(int i=0;i<3;i++)bright+=linearEmitter(profile[i],size.z-1,fill[i],p,n,ltc);
     return min(sum+bright,vec3(64.))*(color*b.x+(1.-color)*b.y)*stripsResponse.x;

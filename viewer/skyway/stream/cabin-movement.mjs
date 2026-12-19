@@ -6,12 +6,23 @@ export function cabinMovement(js,patch){
   const part=fitting(obj.name)
   if(part)mesh.fitting=part
   obj.box=new T.Box3`)
+  // Include the fitted jambs and roof when selecting streaming levels.
+  js=patch(js,'  obj.size=obj.box',`  if(part==='stairHeader'){
+    const header=new T.Box3(new V(-.142,0,0),new V(1.122,.776,2.42))
+    obj.box.union(header.applyMatrix4(obj.xf))
+  }
+  obj.size=obj.box`)
   js=patch(js,"      g.setAttribute('position',",`      if(mesh.landing)refit(mesh.landing,g,d)
       g.setAttribute('position',`)
   js=patch(js,'      pos+=n',`      if(mesh.fitting)finishFitting(mesh.fitting,d,ao)
       pos+=n`)
   js=patch(js,'      g.setIndex(new T.BufferAttribute(d.index,1))',`      g.setIndex(new T.BufferAttribute(d.index,1))
-      if(mesh.fitting==='beverage')carafes(g,d,ao)`)
+      if(mesh.fitting==='beverage')carafes(g,d,ao)
+      if(mesh.fitting==='stairHeader')fitStairReturn(g,d)
+      if(mesh.fitting?.rose)roses(g,d,mesh.fitting.rose)`)
+  js=patch(js,'      coat(shader,this,d.alpha,d.braid)',`      coat(shader,this,d.alpha,d.braid)
+      if(cabin&&!d.alpha&&this.surfaceUniforms)shader.vertexShader=shader.vertexShader.replace(
+        '#include <project_vertex>',roseTone+'\\n#include <project_vertex>')`)
   // A 16.7 mm light sample spans several bevels of a moulded window
   // reveal. Use the continuous room field there and keep screen contacts.
   // The key separates materials, but they share the same GPU program.
@@ -47,7 +58,9 @@ export function cabinMovement(js,patch){
   js=patch(js,'const batchKey=key+sign+',`const chunk=walking&&!p.plate&&(p.group===9||p.group===10)
         ?Math.floor(p.mid.x/(window.LIGHT_TUNE?.sectionLength||6)):null
       const batchKey=key+sign+(chunk===null?'':'row'+chunk+'_')+`)
-  return "import {carafes} from './skyway/inspector/carafes.js'\n"+
+  return "import {roses,roseTone} from './skyway/inspector/cabin-detail-roses.js'\n"+
+    "import {fitStairReturn} from './skyway/inspector/aft-stair.js'\n"+
+    "import {carafes} from './skyway/inspector/carafes.js'\n"+
     "import {fitting,finishFitting} from './skyway/inspector/fittings.js'\n"+
     "import {landingPart,refit,fitLanding} from './skyway/inspector/landing/geometry.js'\n"+
     "import {passageWall,fitJambs} from './skyway/stream/cabin-shell.js'\n"+js

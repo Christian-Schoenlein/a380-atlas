@@ -10,7 +10,9 @@ function silver(rgb,roughness,metalness){
 }
 const lav=silver([.90466118,.92158186,.93011087],.034,1)
 const crew=silver([.84687322,.85499263,.85499263],.044,.99)
-const slots=5
+// First Class has the broad vanity, the round glass and the dressing
+// mirror. Other rooms use at most two reflecting planes.
+const slots=3
 const roomOf=item=>item.props?.lavatory||
   (/^(Pilot lavatory|Pilot rooms • passage)/.test(item.name)?'pilot':
    item.path.at(-1)?.startsWith('CCRC')?'crew':null)
@@ -25,44 +27,23 @@ function panels(item,object){
   const x=new V().crossVectors(n,up).normalize()
   const {position,finish}=object.geometry.attributes
   const indices=object.geometry.index
-  const point=new V(),round=new T.Box3()
-  // Keep the leaves of a split vanity independent. Their shared finish
-  // has no object boundary, but their silvered triangles stop at each gap.
-  const pieces=[]
-  const vertex=j=>indices?indices.getX(j):j
-  for(let i=0,end=indices?.count??position.count;i<end;i+=3){
-    const material=finish.getX(vertex(i))
+  // One plane per physical depth. A joint between two flush doors does
+  // not restart the reflection. Following the bevel normal across the
+  // entire pane used to duplicate objects on either side of the join.
+  const point=new V(),flat=new T.Box3(),round=new T.Box3()
+  for(let i=0,end=indices?.count??position.count;i<end;i++){
+    const vertex=indices?indices.getX(i):i
+    const material=finish.getX(vertex)
     if(material!==lav&&material!==crew)continue
-    let a=Infinity,b=-Infinity
-    const box=new T.Box3()
-    for(let j=i;j<i+3;j++){
-      point.fromBufferAttribute(position,vertex(j))
-      if(part==='Rose vanity'&&point.y<-.18){
-        round.expandByPoint(point.applyMatrix4(item.xf))
-        continue
-      }
-      point.applyMatrix4(item.xf)
-      const t=point.dot(x)
-      a=Math.min(a,t);b=Math.max(b,t)
-      box.expandByPoint(point)
-    }
-    if(!box.isEmpty())pieces.push({a,b,box})
+    point.fromBufferAttribute(position,vertex)
+    const box=part==='Rose vanity'&&point.y<-.18?round:flat
+    box.expandByPoint(point.applyMatrix4(item.xf))
   }
-  const leaves=[]
-  for(const piece of pieces.sort((a,b)=>a.a-b.a)){
-    const last=leaves.at(-1)
-    if(!last||piece.a>last.b+.0008)leaves.push(piece)
-    else{
-      last.b=Math.max(last.b,piece.b)
-      last.box.union(piece.box)
-    }
-  }
-  if(!round.isEmpty())leaves.push({box:round})
-  return leaves.map(({box})=>{
+  return [flat,round].filter(box=>!box.isEmpty()).map(box=>{
     const span=box.getSize(new V()),center=box.getCenter(new V())
     center.addScaledVector(n,.5*Math.abs(span.dot(n)))
     const width=Math.abs(span.dot(x))+.002,height=span.z+.002
-    return {box,center,n,x,width,height,object,flat:box===round}
+    return {box,center,n,x,width,height,object}
   })
 }
 
@@ -71,19 +52,11 @@ function panels(item,object){
 // so no material behind the mirror can leak through the reflected image.
 function position(camera,eye,p){
   const {center,n,x,width,height,distance}=p
-  // The bevel-weighted normals turn about 0.19 radians from the bottom
-  // edge to the top. A weak convex mirror has a closer virtual eye. The
-  // magnifier's flat face has no interpolated curvature.
-  const offset=new V().subVectors(eye,center)
-  const dx=offset.dot(x)/distance,dz=offset.z/distance
-  const power=.38*(width*(1+dx*dx)+height*(1+dz*dz))/(width*width+height*height)
-  const scaleEye=p.flat?1:1/(1+power*distance)
-  const virtual=distance*scaleEye
-  camera.position.copy(eye).addScaledVector(n,-2*distance).lerp(center,1-scaleEye)
+  camera.position.copy(eye).addScaledVector(n,-2*distance)
   camera.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,up,n.clone().negate()))
   camera.updateMatrixWorld(true)
   const delta=new V().subVectors(center,camera.position)
-  const near=virtual+.0006,scale=near/virtual
+  const near=distance+.0006,scale=near/distance
   const cx=x.dot(delta),cy=delta.z
   camera.near=near
   camera.far=near+10
@@ -125,97 +98,24 @@ function footprint(p,frustum){
   return {x,y,u,v}
 }
 
-// Subdivide long edges for the non-linear projection only. Recursing
-// on the longest edge gives adjacent triangles identical edge samples.
-// Preserve the original topology, UVs and bounds in the ordinary view.
-function tessellate(source,maxEdge){
-  if(source.morphAttributes.position||!source.index)return source
-  const indices=source.index.array,outputs=[],middle=new Map(),edges=[]
-  const count=source.attributes.position.count
-  const pos=Array.from(source.attributes.position.array)
-  const length=(a,b)=>{
-    a*=3;b*=3
-    return (pos[a]-pos[b])**2+(pos[a+1]-pos[b+1])**2+(pos[a+2]-pos[b+2])**2
-  }
-  function split(a,b,c,ab,bc,ca){
-    if(Math.max(ab,bc,ca)<maxEdge*maxEdge){outputs.push(a,b,c);return}
-    if(bc>ab&&bc>=ca)return split(b,c,a,bc,ca,ab)
-    if(ca>ab)return split(c,a,b,ca,ab,bc)
-    const key=Math.min(a,b)*4294967296+Math.max(a,b)
-    let id=middle.get(key)
-    if(id===undefined){
-      id=pos.length/3
-      middle.set(key,id)
-      for(let j=0;j<3;j++)pos.push((pos[3*a+j]+pos[3*b+j])*.5)
-      edges.push(a,b)
-    }
-    const cut=length(id,c)
-    split(a,id,c,ab*.25,cut,ca)
-    split(id,b,c,ab*.25,bc,cut)
-  }
-  for(let i=0;i<indices.length;i+=3){
-    const a=indices[i],b=indices[i+1],c=indices[i+2]
-    split(a,b,c,length(a,b),length(b,c),length(c,a))
-  }
-  if(!edges.length)return source
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  for(const [name,attribute] of Object.entries(source.attributes)){
-    if(name==='position')continue
-    const {itemSize:n,array,normalized}=attribute
-    const data=new array.constructor(n*(count+edges.length/2))
-    data.set(array)
-    const byte=normalized?Math.round:x=>x
-    for(let i=0,j=n*count;i<edges.length;i+=2){
-      const a=n*edges[i],b=n*edges[i+1]
-      for(let k=0;k<n;k++)data[j++]=byte(.5*(data[a+k]+data[b+k]))
-    }
-    g.setAttribute(name,new T.BufferAttribute(data,n,normalized))
-  }
-  g.setIndex(outputs)
-  for(const group of source.groups)g.addGroup(0,outputs.length,group.materialIndex)
-  g.boundingSphere=source.boundingSphere
-  return g
+// Match a close-up to the visible patch of glass. Anchor the sample grid
+// to the mirror frame. Rounding the edges out to whole texels keeps the
+// reflection still while the eye moves, even at a glancing angle.
+function crop(p,wide,tall){
+  const r=p.patch,pitch=Math.min(wide/p.width,tall/p.height)
+  let zoom=1
+  while(zoom<4&&2*zoom*pitch*p.width*(r.u-r.x)<wide-12&&
+      2*zoom*pitch*p.height*(r.v-r.y)<tall-12)zoom*=2
+  const w=Math.round(pitch*p.width*zoom),h=Math.round(pitch*p.height*zoom)
+  const x=Math.max(0,Math.floor(w*r.x)-4),y=Math.max(0,Math.floor(h*r.y)-4)
+  const pixelsX=Math.min(w,Math.ceil(w*r.u)+4)-x
+  const pixelsY=Math.min(h,Math.ceil(h*r.v)+4)-y
+  const center=p.center.clone()
+  center.addScaledVector(p.x,((x+.5*pixelsX)/w-.5)*p.width)
+  center.z+=((y+.5*pixelsY)/h-.5)*p.height
+  return {center,x:p.x,n:p.n,distance:p.distance,pixelsX,pixelsY,
+    width:p.width*pixelsX/w,height:p.height*pixelsY/h}
 }
-
-// For a reflected vertex X, solve for the point on the curved silver
-// where the half vector to the eye E and X is parallel to the normal.
-// Each large quad has linearly interpolated normals. Fixing the fraction
-// t = distance(E,S) / (distance(E,S) + distance(X,S)) gives S explicitly.
-// Bisection keeps the projection stable at grazing angles and at the rim.
-const projection=`
-  uniform vec3 realEye,virtualOrigin;
-  uniform vec4 leafOptics;
-  vec2 silverPoint(vec3 viewPoint){
-    vec3 E=realEye;
-    vec3 X=vec3(viewPoint.xy,-viewPoint.z)+virtualOrigin;
-    X.z=max(.00001,X.z);
-    vec2 k=leafOptics.zw;
-    vec2 a=1.+k*E.z,b=1.+k*X.z;
-    float along=0.,back=1.;
-    if(leafOptics.z<.00001){
-      return mix(E.xy,X.xy,E.z/(E.z+X.z))*leafOptics.xy;
-    }
-    for(int j=0;j<7;j++){
-      float t=.5*(along+back);
-      vec2 s=mix(E.xy,X.xy,t)/mix(a,b,t);
-      vec3 de=E-vec3(s,0.),dx=X-vec3(s,0.);
-      if(dot(de,de)*(1.-t)*(1.-t)>dot(dx,dx)*t*t)along=t;
-      else back=t;
-    }
-    float t=.5*(along+back);
-    vec2 change=X.xy*a-E.xy*b;
-    for(int j=0;j<2;j++){
-      vec2 u=mix(a,b,t);
-      vec2 s=mix(E.xy,X.xy,t)/u;
-      vec3 de=E-vec3(s,0.),dx=X-vec3(s,0.);
-      float l=length(de),r=length(dx);
-      float correction=dot(change/(u*u),mix(de.xy/l,-dx.xy/r,t));
-      t=clamp(t+mix(l,-r,t)/max(.00001,l+r+correction),along,back);
-    }
-    return mix(E.xy,X.xy,t)/mix(a,b,t)*leafOptics.xy;
-  }
-`
 
 function install(shader,uniforms){
   Object.assign(shader.uniforms,uniforms)
@@ -226,33 +126,6 @@ function install(shader,uniforms){
   shader.fragmentShader=`
     varying float vSilver;
     uniform highp sampler2D mirrorField,mirrorZ;
-    uniform float silverDistance[${slots}];
-    uniform vec4 silverLamp[20];
-
-    // Intersect the actual room emitters, which have no mesh. A normal
-    // camera never sees them, but Cycles includes them in glossy rays.
-    vec3 lampImage(vec3 p,vec3 ray,float limit){
-      vec3 result=vec3(0.);
-      for(int j=0;j<20;j+=4){
-        vec4 power=silverLamp[j+3];
-        if(power.w<.5)break;
-        vec4 source=silverLamp[j];
-        vec3 u=silverLamp[j+1].xyz,v=silverLamp[j+2].xyz;
-        vec3 axis=normalize(cross(u,v));
-        float cosA=dot(axis,ray);
-        if(cosA<.00001)continue;
-        float hit=dot(axis,source.xyz-p)/cosA;
-        if(hit<.0001||hit>=limit)continue;
-        vec3 delta=p+hit*ray-source.xyz;
-        vec2 st=vec2(dot(delta,u)/dot(u,u),dot(delta,v)/dot(v,v));
-        float radius=source.w>.5?length(st):max(abs(st.x),abs(st.y));
-        float edge=min(.35,.0021*hit/max(.0001,min(length(u),length(v))*cosA));
-        float coverage=1.-smoothstep(1.-edge,1.+edge,radius);
-        float beam=max(0.,1.-silverLamp[j+1].w*sqrt(max(0.,1.-cosA*cosA))/cosA);
-        result+=coverage*beam*power.rgb;
-      }
-      return result;
-    }
     uniform vec4 silverPlane[${slots}],silverX[${slots}],silverY[${slots}],silverTile[${slots}];
   `+shader.fragmentShader.replace('#include <transmission_fragment>',`
     #include <transmission_fragment>
@@ -266,25 +139,20 @@ function install(shader,uniforms){
         // The source is silvered glass, with a narrow but nonzero lobe.
         // Four bilinear taps soften the highlight without smearing the frame.
         vec2 halfStep=.5/vec2(textureSize(mirrorField,0));
-        // The rounded perimeter gives the interpolated surface a small
-        // curvature. Transfer the true reflected ray into this leaf's
-        // virtual camera and use the measured depth to locate the hit.
-        float distanceToGlass=silverDistance[k];
-        vec3 n=normalize(vec3(vec4(geometryNormal,0.)*viewMatrix));
-        vec3 ray=reflect(normalize(vSurface-cameraPosition),n);
-        float forward=dot(ray,silverPlane[k].xyz);
         vec2 uv=tile.xy+st*tile.zw;
+        vec2 low=tile.xy+halfStep,high=tile.xy+tile.zw-halfStep;
+        uv=clamp(uv,low,high);
         float z=textureLod(mirrorZ,uv,0.).x;
         // Subpixel gaps beyond the room use the local reflection field.
         if(z>.999999)continue;
-        float reach=distanceToGlass+.0006;
-        float weight=1.-distanceToGlass*mix(1./reach,1./(reach+10.),z);
-        vec2 lo=max(tile.xy,uv-halfStep),hi=min(tile.xy+tile.zw,uv+halfStep);
+        vec2 lo=max(low,uv-halfStep),hi=min(high,uv+halfStep);
         vec3 image=.25*(textureLod(mirrorField,lo,0.).rgb+textureLod(mirrorField,hi,0.).rgb+
           textureLod(mirrorField,vec2(lo.x,hi.y),0.).rgb+textureLod(mirrorField,vec2(hi.x,lo.y),0.).rgb);
 
-        float within=distanceToGlass*weight/max((1.-weight)*forward,.0001);
-        if(forward>0.)image+=lampImage(vSurface,ray,within+.005);
+        // The visible diffusers are in the reflection, with their actual
+        // emission. The indirect-light bake also has hidden area sources
+        // for bounced light. Drawing their outlines would add floating
+        // bright shapes in front of the bench and above the taps.
         float nv=clamp(dot(geometryNormal,geometryViewDir),0.,1.);
         totalSpecular=image*F_Schlick(material.specularColor,material.specularF90,nv);
         break;
@@ -299,14 +167,11 @@ export class Mirrors{
     this.size=small?512:1024
     this.camera=new T.PerspectiveCamera()
     this.materials=new WeakMap()
-    this.refined=new Map()
-    this.projectors=new WeakMap()
-    this.lens={realEye:{value:new V()},virtualOrigin:{value:new V()},leafOptics:{value:new T.Vector4()}}
     this.rooms=new Map()
     this.active=[]
     this.frustum=new T.Frustum()
     const rows=()=>({value:Array.from({length:slots},()=>new T.Vector4())})
-    this.u={silverLamp:{value:new Float32Array(80)},mirrorField:{value:null},mirrorZ:{value:null},silverDistance:{value:new Float32Array(slots)},silverPlane:rows(),silverX:rows(),silverY:rows(),silverTile:rows()}
+    this.u={mirrorField:{value:null},mirrorZ:{value:null},silverPlane:rows(),silverX:rows(),silverY:rows(),silverTile:rows()}
     for(const item of A.items){
       const key=roomOf(item)
       if(!key||this.rooms.has(key))continue
@@ -330,34 +195,7 @@ export class Mirrors{
     }
     return this.materials.get(base)
   }
-  curved(base){
-    if(Array.isArray(base))return base.map(m=>this.curved(m))
-    if(!this.projectors.has(base)){
-      const mat=base.clone()
-      mat.customProgramCacheKey=()=>base.customProgramCacheKey()+'-projection'
-      mat.onBeforeCompile=(shader,r)=>{
-        base.onBeforeCompile(shader,r)
-        Object.assign(shader.uniforms,this.lens)
-        shader.vertexShader=projection+shader.vertexShader.replace('#include <project_vertex>',`
-          #include <project_vertex>
-          gl_Position.xy=silverPoint(mvPosition.xyz)*gl_Position.w;
-        `)
-      }
-      this.projectors.set(base,mat)
-    }
-    return this.projectors.get(base)
-  }
-  aim(eye,p){
-    position(this.camera,eye,p)
-    const {realEye,virtualOrigin,leafOptics}=this.lens
-    const site=(v,point)=>v.copy(point).sub(p.center).set(v.dot(p.x),v.z,v.dot(p.n))
-    site(realEye.value,eye)
-    site(virtualOrigin.value,this.camera.position)
-    leafOptics.value.set(2/p.width,2/p.height,p.flat?0:.192/(p.width-.009),p.flat?0:.192/(p.height-.009))
-  }
   clear(){
-    for(const [base,g] of this.refined)if(g!==base)g.dispose()
-    this.refined.clear()
     this.model=this.local=this.surfaces=null
   }
   find(model,room){
@@ -407,10 +245,6 @@ export class Mirrors{
     }
     if(!visible.length)return
     visible.sort((a,b)=>b.area-a.area)
-    const lighting=this.u.silverLamp.value
-    lighting.fill(0)
-    const sources=stage.radiance.current.profile.vanities?.[room]
-    sources?.forEach((lamp,i)=>lighting.set(lamp,i*16))
     // Only trade resolution for movement after several frames miss the
     // display interval. Finish.settle redraws the glass at native resolution.
     this.draft=!settled&&stage.finish?.tracking?.active===true
@@ -425,12 +259,9 @@ export class Mirrors{
     }
     const before=r.getRenderTarget(),children=stage.model.children
     const shadows=r.shadowMap,auto=shadows.autoUpdate,update=shadows.needsUpdate
-    const passes=this.local.map(o=>[o,o.material,o.frustumCulled,o.geometry,o.layers.mask])
+    const passes=this.local.map(o=>[o,o.frustumCulled,o.layers.mask])
     try{
-      for(const [obj,base,,g] of passes){
-        if(!this.refined.has(g))this.refined.set(g,tessellate(g,this.size>512?.196:.246))
-        obj.geometry=this.refined.get(g)
-        obj.material=this.curved(base)
+      for(const [obj] of passes){
         obj.frustumCulled=false
         obj.layers.enable(0)
       }
@@ -439,33 +270,29 @@ export class Mirrors{
       shadows.autoUpdate=shadows.needsUpdate=false
       stage.model.children=this.local
       for(let k=0;k<slots;k++){
-        const p=visible[k],u=this.u
-        if(!p){u.silverPlane.value[k].set(0,0,0,1);continue}
-        const cap=k?size/2:size
-        const dim=Math.round(cap*scale)
-        const tx=k?size+((k-1)>>1)*cap:0,ty=k&&!(k&1)?cap:0
-        const w=Math.min(dim,Math.ceil(dim*p.width/p.height))
-        const h=Math.min(dim,Math.ceil(dim*p.height/p.width))
-        this.aim(eye,p)
+        const pane=visible[k],u=this.u
+        if(!pane){u.silverPlane.value[k].set(0,0,0,1);continue}
+        // The primary mirror can use three quarters of the atlas width.
+        // Leave the last quarter for two smaller mirrors, stacked vertically.
+        const p=crop(pane,Math.floor(size*scale*(k?.5:1.5)),Math.floor(size*scale*(k?.5:1)))
+        const {pixelsX:w,pixelsY:h}=p
+        const tx=k?size*1.5:0,ty=k===2?size/2:0
+        position(this.camera,eye,p)
         this.target.viewport.set(tx,ty,w,h)
-        const patch=p.patch
-        const x=Math.max(0,Math.floor(w*patch.x)-4),y=Math.max(0,Math.floor(h*patch.y)-4)
-        const right=Math.min(w,Math.ceil(w*patch.u)+4),top=Math.min(h,Math.ceil(h*patch.v)+4)
-        this.target.scissor.set(tx+x,ty+y,right-x,top-y)
+        this.target.scissor.set(tx,ty,w,h)
         r.setRenderTarget(this.target)
         stage.radiance.onDraw(this.camera)
         r.render(stage.scene,this.camera)
-        u.silverDistance.value[k]=this.camera.near-.0006
         u.silverPlane.value[k].set(...p.n,-p.n.dot(p.center))
         u.silverX.value[k].set(p.x.x/p.width,p.x.y/p.width,0,.5-p.x.dot(p.center)/p.width)
         u.silverY.value[k].set(0,0,1/p.height,.5-p.center.z/p.height)
-        u.silverTile.value[k].set((tx+.5)/this.target.width,(ty+.5)/size,(w-1)/this.target.width,(h-1)/size)
+        u.silverTile.value[k].set(tx/this.target.width,ty/size,w/this.target.width,h/size)
       }
     }finally{
       r.setRenderTarget(before)
       shadows.autoUpdate=auto;shadows.needsUpdate=update
-      for(const [obj,base,cull,g,mask] of passes){
-        obj.material=base;obj.frustumCulled=cull;obj.geometry=g;obj.layers.mask=mask
+      for(const [obj,cull,mask] of passes){
+        obj.frustumCulled=cull;obj.layers.mask=mask
       }
       stage.model.children=children
       stage.radiance.onDraw(cam)

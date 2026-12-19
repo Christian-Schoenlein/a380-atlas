@@ -7,6 +7,7 @@ import {FlightLamps,flightDecl} from './flight-lamps.js'
 import {glossDecl,glossUniforms,readGloss} from './cabin-gloss.js'
 import {SurfaceLight,contactDecl,fixtureDecl} from './cabin-surface.js'
 import {A,block} from './library.js'
+import {cabinFabric} from './cabin-detail-fabric.js'
 import {unbase64} from './decode.js'
 
 const options=window.LIGHT_TUNE||{}
@@ -73,7 +74,7 @@ const decl=`
               +dot(f.polar,vec2(n.x*n.x-n.y*n.y,3.*n.z*n.z-1.)));
   }
 `
-const apply=(windowPane,partition)=>`
+const apply=(windowPane,partition,textiles)=>`
   if(${windowPane?'!gl_FrontFacing&&':''}cabinPart>.5&&cabinOrigin.w>.5){
     ${partition?'':`vec3 biasPoint=vSurface+worldN*${windowPane?'.23':'(cabinBias/cabinScale.w)'};
     CabinSample room=interiorAt(biasPoint);`}
@@ -98,7 +99,30 @@ const apply=(windowPane,partition)=>`
     float tracked=0.;
     int lampPage=-1;
     if(${windowPane?'false':'nearParameters.w>.0'}){
-      vec4 detailed=nearIrradiance(vSurface,worldN,e/max(.001,cabinGain),lamps,lampPage);
+      // A 2 mm welt can mask one of the four lighting samples just
+      // beneath a headrest. Keep the adjacent cloth sample in that shadow
+      // instead of punching bright holes through to the free-space grid.
+      float area=.85;
+      vec3 panelNormal=worldN;
+      ${textiles?`if(vRelief.w<0.){
+        float open=smoothstep(.37,.69,ambient);
+        area=mix(.1,area,open);
+        roomAO*=mix(.12,1.,open);
+      }
+      // A yarn-scale bump should affect the gloss, never select another
+      // wall of the irradiance grid at the roll of a cushion.
+      bool liner=abs(vSubstrate.w-212.)<.1;
+      if(vRelief.w<0.||liner)panelNormal=normalize(vec3(vec4(nonPerturbedNormal,0.)*viewMatrix));
+      // The smooth normal on the curved washroom headliner changes
+      // projection before the triangle in the contact bake does. Look
+      // up the original supporting plane near that join, retaining the
+      // smooth surface for the visible finish and reflections.
+      vec3 plane=cross(dFdx(vSurface),dFdy(vSurface));
+      if(liner&&abs(panelNormal.y)>.48&&abs(panelNormal.z)>.48&&dot(plane,plane)>1.e-20){
+        panelNormal=normalize(plane);
+        area=.25;
+      }`:''}
+      vec4 detailed=nearIrradiance(vSurface,panelNormal,e/max(.001,cabinGain),area,lamps,lampPage);
       tracked=detailed.a;
       e=mix(e,detailed.rgb*cabinGain,detailed.a);
       roomAO=mix(roomAO,mix(1.,ambient,.055),detailed.a);
@@ -221,7 +245,9 @@ export class CabinLight {
     })
     // The rear of each outward-facing pane reflects its actual compartment.
     // Keep the outside sky reflection on the other side of the same sheet.
-    const diffuse=apply(windowPane,partition)
+    const textiles=!windowPane&&!!shader.uniforms.weaveScan
+    if(textiles)cabinFabric(shader)
+    const diffuse=apply(windowPane,partition,textiles)
     shader.fragmentShader=contactDecl+glossDecl+decl+shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>','#include <lights_physical_pars_fragment>'+fixtureDecl+flightDecl+stripsDecl)
       .replace('#include <transmission_fragment>',diffuse+'\n#include <transmission_fragment>')

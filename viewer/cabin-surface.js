@@ -29,7 +29,7 @@ export const contactDecl=`
     else if(best.y<best.w&&power>best.y)best.xy=vec2(id,power);
     else if(power>best.w)best.zw=vec2(id,power);
   }
-  vec4 nearIrradiance(vec3 point,vec3 face,vec3 roomLight,out vec4 lamps,out int page){
+  vec4 nearIrradiance(vec3 point,vec3 face,vec3 roomLight,float area,out vec4 lamps,out int page){
     lamps=vec4(0.);page=-1;
     float reach=1.-smoothstep(2.16,2.995,abs(cameraPosition.x-point.x));
     if(nearParameters.w==0.||reach<=.001||abs(point.y)>3.56||point.x<0.||point.x>=60.)return vec4(0.);
@@ -122,7 +122,7 @@ export const contactDecl=`
     }
     lamps.yw*=nearParameters.w*reach*min(1.38,1./max(.001,weighted.a));
     weighted=mix(weighted,visible,smoothstep(.22,.45,support));
-    return vec4(weighted.rgb/max(.0001,weighted.a),smoothstep(.02,.85,weighted.a)*nearParameters.w*reach);
+    return vec4(weighted.rgb/max(.0001,weighted.a),smoothstep(.02,area,weighted.a)*nearParameters.w*reach);
   }
 `
 

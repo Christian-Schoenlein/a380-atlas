@@ -62,6 +62,10 @@ WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3 node viewer/skyway/flight/harbour-test.mjs
 node viewer/skyway/cockpit/airfield-test.mjs
 node viewer/skyway/inspector/landing/contact-test.mjs
 node viewer/skyway/inspector/aft-stair-test.mjs
+node viewer/skyway/inspector/cabin-detail-test.mjs
+node viewer/mirror-test.mjs
+WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3 node viewer/skyway/inspector/cabin-detail-test.mjs
+WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3 node viewer/mirror-test.mjs
 node viewer/skyway/inspector/carafes-test.mjs
 node viewer/skyway/inspector/freight-test.mjs
 node viewer/skyway/flight/landscape-test.mjs
