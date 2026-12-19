@@ -10,6 +10,7 @@ import {pose,timeline} from './director.js'
 import {localCamera} from '../details/poses.js'
 import {details} from './itinerary.js'
 import {aircraftWindow,inWindow} from './window.js'
+import {validPane,panesPerSide} from './views.js'
 import {splice} from './dissolve.js'
 import {releaseMotion,separate} from './separation.js'
 
@@ -211,7 +212,9 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     const switchover=pass?1-pass.rejoin:transfer
     const boarding=lock>0&&switchover>0
     const closeUp=detail&&resources[detail]
-    if(closeUp)closeUp.update(camera,progress,time,offset,rotorAngle,switchover||1,
+    clock.vantage(Math.sign(state.seat?.y||0))
+    if(state.seat&&closeUp)closeUp.look(camera,state.seat,clock.light)
+    else if(closeUp)closeUp.update(camera,progress,time,offset,rotorAngle,switchover||1,
       pass?detail==='cockpit'?step(pass.t,22.72,23.88):1-step(pass.t,18.05,18.75):1,pass)
     else if(pass)localCamera(camera,pass)
     else if(view)pose(camera,view)
@@ -238,6 +241,12 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
       passBy=1-step(pass.t,15.85,17.41)
     }
     const atGlass=detail==='window'&&!!closeUp
+    // The flight-only load has no deck layout to reset these flags on
+    // the first frame back outside.
+    if(air.surface.byWindow.value&&!state.seat){
+      for(const group of Object.values(air.groups))group.visible=true
+    }
+    air.surface.byWindow.value=state.seat?1:0
     master.visible=pass?pass.t>=15.85:atGlass||!closeUp&&lock<.98
     if(master.visible){
       for(const item of turned)item.visible=!preview
@@ -286,7 +295,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
       }
       if(atGlass){
         for(const [code,group] of Object.entries(air.groups)){
-          group.visible=inWindow(code)
+          group.visible=inWindow(code,state.seat?.y)
           group.position.setScalar(0)
         }
       }
@@ -303,8 +312,8 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     sky.uniforms.density.value=pass?.23+.77*step(pass.t,16.91,18.85)*(1-step(pass.t,20.72,23.41)):
       closeUp&&!atGlass?.23:1-.77*step(lock,.827,1)
     sky.update(camera,time,dusk*(1-.56*clock.custom))
-    if(atGlass)closeUp.rollSky(sky,progress)
-    clock.capture(time,glow)
+    if(atGlass&&!state.seat)closeUp.rollSky(sky,progress)
+    clock.capture(time,glow,-26*openness-64*spread)
     renderer.render(scene,camera)
     return renderer.info.render
   }
@@ -455,6 +464,12 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
   function direct(t,time=0,x=0,y=0,epoch=time-t){
     return timeline(camera.aspect,air.meta,time,t,x,y,epoch)
   }
+  function pane(index){
+    const data=air.panes.positions,k=3*index
+    // The optional pane-light atlas can fail independently of the aircraft.
+    if(!data[k+1])return {x:26.4899,y:index<panesPerSide?-3.039:3.039,z:8.951,index}
+    return {x:data[k],y:data[k+1],z:data[k+2],index}
+  }
   function hit(px,py){
     const bounds=canvas.getBoundingClientRect()
     const ray=new T.Raycaster()
@@ -474,9 +489,26 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     if(!point)return null
     const code=point.object.name
     const {x,y,z}=point.point.clone().sub(point.object.parent.position)
+    if(code==='skinL'||code==='skinR'){
+      const {geometry}=point.object
+      const index=geometry.attributes.finish.getX(point.face.a)-1024
+      if(validPane(index))return {x,y,z,code,pane:index}
+      // At overview scale a pane is only a few pixels wide. Enlarge the
+      // target on the skin, never picking through an engine or the wing.
+      const padding=Math.min(.235,point.distance*(touch?13:7)/(camera.projectionMatrix.elements[5]*bounds.height))
+      const centers=air.panes.positions
+      let nearest,dist=Infinity
+      for(let i=0;i<centers.length;i+=3){
+        if(centers[i+1]*y<=0)continue
+        const dx=Math.abs(centers[i]-x),dz=Math.abs(centers[i+2]-z)
+        const d=dx*dx+dz*dz
+        if(dx<.167+padding&&dz<.21+padding&&d<dist){dist=d;nearest=i/3}
+      }
+      if(nearest!==undefined)return {x,y,z,code,pane:nearest}
+    }
     return {x,y,z,code}
   }
-  return {renderer,camera,meta:air.meta,hit,resources,draw,direct,resize,dispose,prepare,fillSky,clock,
+  return {renderer,camera,meta:air.meta,hit,pane,resources,draw,direct,resize,dispose,prepare,fillSky,clock,
     ...(globalThis.__FLIGHT_DEBUG__?{subject:master}:{}),
     get lost(){return lost},get count(){return pieces.length},get factor(){return factor}}
 }

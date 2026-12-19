@@ -3,6 +3,7 @@ import {artwork} from './print.js'
 import {skyMaterial} from './sky.js'
 import {leaders,stormCell} from './lightning.js'
 import {crystals,windowGlow} from './precipitation.js'
+import {cloudBank} from './cloud-bank.js'
 
 const {lerp:mix,smoothstep:step,smootherstep:ease}=T.MathUtils
 const V=T.Vector3
@@ -45,11 +46,13 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
   const ambient=sky.sky.material
   const original=skin.sunDirection.value.clone(),power=skin.sunlight.value.clone()
   const exposed=new T.Scene()
-  const weather=skin.climate.value
+  const weather=skin.climate.value,effects=skin.phenomena.value
+  const light={sun:original.clone(),weather,phenomena:effects}
   const cycle=stormCell(report)
   const uniforms={
     ...sky.uniforms,climate:skin.climate,strike:skin.strike,
-    sun:{value:new V()},moon:{value:new V(-.734,-.55,.389).normalize()},
+    phenomena:skin.phenomena,bank:skin.bank,bankView:{value:null},
+    sun:{value:light.sun},moon:{value:new V(-.734,-.55,.389).normalize()},
     solar:{value:new T.Vector4()},cloudFill:{value:new V()},cloudBeam:{value:new V()},
     veilColor:{value:new V()},sidereal:{value:0},morning:{value:0},probe:{value:false},leader:{value:0},
     scattered:{value:earth},transport:{value:earth},midnight:{value:earth},anvil:{value:earth},
@@ -57,6 +60,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
   }
   let material,probe,ice,windows,loading,ready=false,disposed=false,requested
   let minute=cruise,storm=0,mixIn=0,running=false,transition,side=1,dirty=false
+  let cloud=0,polar=0,cloudAge=0,auroraAge=0,windowSide=0,windowTime=0,bank,occupied=0
   let lastMinute,lastStorm,lastSide,lastTravel
   let moving=false,elapsed=0
   const cache=new Set()
@@ -146,19 +150,24 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
       return
     }
     requested=null
-    const {active,cycle,minute:target}=state
+    const {active,cycle,minute:target,effect}=state
     running=active&&cycle
+    if(effect==='clouds'&&!cloud&&transition?.cloud!==1)cloudAge=0
     // Blend in and out of the original artwork at a fixed solar angle.
     // Only sweep through the intervening hours between two chosen times.
     const at=crossfade(!mixIn&&active?target:minute,active?target:minute)
     transition={at,
-      first:storm,final:active?(state.storm?1:0):storm,begin:mixIn,end:active?1:0,
+      first:storm,final:active?(effect==='storm'?1:0):storm,begin:mixIn,end:active?1:0,
+      fromCloud:cloud,cloud:active&&effect==='clouds'?1:0,
+      fromPolar:polar,polar:active&&effect==='polar'?1:0,
       age:0,duration:reduced.matches?0:seconds}
     redraw()
   }
-  function advance(dt,playing,flying,flyout){
+  function advance(dt,playing,flying,flyout,seatSide=0){
     moving=false
     elapsed=0
+    if(!seatSide||occupied!==seatSide)windowTime=0
+    occupied=windowSide=seatSide
     if(!ready)return
     if(flying){
       if(flyout!==null)side=flyout?-1:1
@@ -167,6 +176,8 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
         const u=tr.duration?ease(tr.age+=dt,0,tr.duration):1
         minute=tr.at(u)
         storm=mix(tr.first,tr.final,u)
+        cloud=mix(tr.fromCloud,tr.cloud,u)
+        polar=mix(tr.fromPolar,tr.polar,u)
         mixIn=mix(tr.begin,tr.end,u)
         if(u>=1){
           transition=null
@@ -178,6 +189,17 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
         report?.({minute})
       }
       elapsed=playing?dt:0
+      if(cloud>0){
+        // A paused or reduced-motion first visit should catch the lit
+        // edge of a bank, without moving the visitor's camera.
+        if(!cloudAge&&!playing)cloudAge=3.06
+        cloudAge+=elapsed
+      }
+      if(polar>0)auroraAge+=elapsed
+      if(windowSide){
+        if(!windowTime&&!playing)windowTime=4.8
+        windowTime+=elapsed
+      }
     }
     const alpha=flying?mixIn:0
     if(!alpha&&!dirty)return
@@ -186,6 +208,9 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     sky.sky.material=alpha?material:ambient
     skin.atmosphere.value=earth
     if(!alpha){
+      effects.set(0,0,0,0)
+      skin.bank.value.z=0
+      light.sun.copy(original)
       windows.mesh.visible=ice.mesh.visible=false
       skin.sunDirection.value.copy(original)
       skin.sunlight.value.copy(power)
@@ -207,11 +232,19 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     const golden=1-step(Math.abs(z+.016),.005,.168)
     const dark=step(-z,.049,.153)
     weather.z=dark
-    const az=mix(mix(-.682,-.403,rise),-1.666,high)*side
-    const radius=Math.sqrt(1-z*z)
-    const sun=uniforms.sun.value.set(Math.cos(az)*radius,Math.sin(az)*radius,z)
+    const position=(cloudAge+1.4)%10.8*25-121
+    effects.set(cloud*mixIn,position,polar*mixIn*dark,auroraAge)
+    // At a window we bank into the light, then settle into a slow drift.
+    // Keep the sun, its reflection and the light on the reveal in sync.
+    const roll=windowSide&&!reduced.matches?1-ease(windowTime,0,3.8):0
+    const drift=windowSide?Math.sin(.36*windowTime)*.083:0
+    const heading=windowSide?windowSide*(1.17-.22*roll+drift):-mix(.682,.735,cloud)*side
+    const az=mix(windowSide?heading:mix(heading,-.403*side,rise),-1.666*(windowSide?-windowSide:side),high)
+    const apparent=z+(windowSide?.049*golden:0)
+    const radius=Math.sqrt(1-apparent*apparent)
+    const sun=uniforms.sun.value.set(Math.cos(az)*radius,Math.sin(az)*radius,apparent)
     const layer=z<0?Math.max(0,20+100*z):20+43*(Math.sqrt(.0529+3.08*z)-.23)/1.54
-    uniforms.solar.value.set(high,layer,golden,side)
+    uniforms.solar.value.set(high,layer,golden,windowSide?-windowSide:side)
     uniforms.sidereal.value=a
     uniforms.morning.value=rise
     const glow=step(z,-.115,-.006)
@@ -249,12 +282,30 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
       .multiplyScalar(.59+.41*twilight).lerp(lower.set(.24,.336,.515),dark)
       .lerp(lower.set(.49,.567,.68).multiplyScalar(1-.64*dark),storm)
   }
-  function capture(time,glow){
+  function capture(time,glow,clearance=0){
     if(!weather.x)return
     cycle(elapsed,storm,!reduced.matches,camera,uniforms)
+    // Both sides of a focus pull draw at the same instant.
+    elapsed=0
+    const p=effects.y
+    const cover=effects.x*step(p,-116,-82)*(1-step(p,89,145))
+    const hand=windowSide||side
+    skin.bank.value.set(hand,clearance,cover,6*Math.sin(cloudAge*.34))
+    if(cover>.001){
+      const {x:day,z:warm}=uniforms.solar.value
+      const brightness=1-weather.z
+      skin.shadeColor.value.set(.033,.023,.058).lerp(tint.set(.095,.152,.236),day)
+        .multiplyScalar(.16+.84*brightness)
+      skin.fillColor.value.set(.29,.32,.4).lerp(tint.set(.42,.198,.16),warm)
+        .multiplyScalar(.092+.908*brightness)
+      skin.beamColor.value.set(1.,.992,1.).lerp(tint.set(1.,.413,.103),warm)
+        .lerp(lower.set(.094,.166,.32),weather.z).multiplyScalar(1.82-.8*day)
+      bank??=cloudBank({renderer,uniforms,skin,touch})
+      bank.render()
+    }
     const canvas=renderer.domElement
     windows.update(weather.x*glow*Math.max(weather.z,.28*storm),canvas.height)
-    ice.update(time,weather,glow,canvas)
+    ice.update(time,weather,windowSide?1:glow,canvas)
     // The probe is small and only needs updates on a change of illumination
     // or a substantial translation. Glossy materials use its linear mip chain.
     if(!probe){
@@ -263,8 +314,9 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
         depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,
         wrapS:T.RepeatWrapping})
     }
+    const course=windowSide?windowSide*2:side
     if(!lastSide||Math.abs(lastMinute-minute)>.88||Math.abs(lastStorm-storm)>.027||
-      lastSide!==side||Math.abs(time-lastTravel)>1.24){
+      lastSide!==course||Math.abs(time-lastTravel)>(windowSide||effects.z?.32:1.24)){
       const before=renderer.getRenderTarget()
       uniforms.probe.value=true
       const strength=weather.w
@@ -276,7 +328,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
         weather.w=strength
         uniforms.probe.value=false
       }
-      lastMinute=minute;lastStorm=storm;lastSide=side;lastTravel=time
+      lastMinute=minute;lastStorm=storm;lastSide=course;lastTravel=time
     }
     skin.atmosphere.value=probe.texture
   }
@@ -286,16 +338,27 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     uniforms.leaders.value?.dispose()
     ice?.dispose()
     windows?.dispose()
+    bank?.dispose()
     sky.sky.material=ambient
     material?.dispose()
     probe?.dispose()
   }
-  return {advance,prepare,change,capture,dispose,
+  return {advance,prepare,change,capture,dispose,light,
+    vantage(hand){
+      if(windowSide===hand||!weather.x)return
+      windowSide=hand
+      illuminate()
+    },
     leave(duration){change({active:false,minute},duration)},
-    restore(){lastSide=null},
+    restore(){lastSide=null;bank?.restore()},
     get moving(){return moving},
     get waiting(){return !ready&&!!requested},
-    get changing(){return moving||running&&elapsed>0},
+    get changing(){return moving||(running||windowSide)&&elapsed>0},
+    get polar(){return effects.z},
+    get clouds(){return effects.x},
+    get crossing(){return -Math.cos(cloudAge*Math.PI/5.4)},
+    get shimmer(){return Math.sin(auroraAge*.235-.81)},
+    get lean(){return reduced.matches?0:1-ease(windowTime,0,4.8)},
     get custom(){return weather.x},
     get ready(){return ready},
     get height(){return weather.x*(1-step(Math.abs(uniforms.sun.value.z),.075,.46)+.45*uniforms.solar.value.x)*(1-weather.y*.72)},

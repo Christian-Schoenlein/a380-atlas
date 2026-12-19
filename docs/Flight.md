@@ -29,9 +29,13 @@ Explore plays the launch trailer’s 40-second camera sequence in 3D. On slow co
 
 The initial aircraft uses a compact mesh. The cutaway, assemblies and detail shots stream in stages. The unrestricted model, cabin walk and 4K downloads are much larger and can take time on mobile data. An outlined preview shows where the camera will arrive. Share links from the menu, or copy the browser address.
 
-Open **Sky** in **Flight**, **Cutaway** or **Assembly**. Choose a preset or drag the time slider. **Now** follows your device clock to the minute. The sky and weather are simulated, with sunrise at 06:00 and sunset at 18:00. No location access is needed. The play button beside the clock runs a full day in 72 seconds. Use the curved arrow in the panel to return to the original lighting.
+In **Flight**, tap a cabin window to look out from that spot. The 202 positions span both sides and both passenger decks. The **Window** button starts above the wing. Drag to look around and pinch or scroll to lean closer. Double-tap to reset your view. Choose **Flight** to return outside.
 
-**Thunderstorm** works at any hour. Tap the speaker next to the switch to hear the wind and delayed thunder. Pausing the flight pauses the storm. Reduced motion disables lightning flashes. **Share view** includes the selected time and weather. Recipients start with sound off and the time held at the shared minute.
+**Sky** stays available across all four flight views. Choose a preset or drag the time slider. **Now** follows your device clock to the minute. The sky and weather are simulated, with sunrise at 06:00 and sunset at 18:00. No location access is needed. The play button beside the clock runs a full day in 72 seconds. The curved arrow inside Sky restores the original lighting.
+
+**Cloud break** takes the aircraft through a moving bank of clouds. **Polar night** brings out the northern lights and switches to night if needed. **Thunderstorm** works at any hour. Tap the speaker beside the clock to hear the wind and delayed thunder. Select a weather scene again to turn it off.
+
+Pausing the flight freezes the weather. Reduced motion starts the flight paused and disables lightning flashes. **Share view** includes the time and weather. In Window it also includes the pane. Recipients start with sound off and the time held at the shared minute.
 
 At a walkable cabin viewpoint, look around and press **W** to move forward. On a touch screen choose **Walk** in the menu and use the round pad. The First Class washroom and rear stairs keep the view you chose. A move onto a different deck from the map can take longer. On a slow link the first stride may slow down until the space ahead is ready.
 
@@ -48,6 +52,11 @@ Tap the glass of a seat monitor, even a dark one, to use the entertainment syste
 | Append to the address | Destination |
 |---|---|
 | `#flight/sunset` | Fly at sunset |
+| `#flight/sunset/clouds` | Emerge from clouds in the evening light |
+| `#window/sunset` | Look across the port wing from the upper deck |
+| `#window/sunrise/w123` | Look out of a main deck window on the right |
+| `#flight/night/polar` | Fly under the northern lights |
+| `#window/night/polar` | Watch the aurora from inside |
 | `#flight/night/storm` | See a night storm over the wings |
 | `#cutaway/0830` | Open the cabin in morning light |
 | `#assembly/sunrise` | Separate the aircraft at dawn |

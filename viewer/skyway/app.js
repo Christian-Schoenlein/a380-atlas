@@ -5,6 +5,7 @@ import {icon,setIcon} from './symbols.js'
 import {mountDirectory} from './directory.js'
 import {selectedArea} from './destinations.js'
 import {play,duration} from './flight/player.js'
+import {airborne,validPane,panesPerSide} from './flight/views.js'
 import {skyPanel} from './skylight.js'
 import {boarding} from './passes/boarding.js'
 import {seated} from './passes/link.js'
@@ -23,8 +24,8 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const base=path=>new URL('./'+path+'/',location.href).href
 const delay=fn=>requestAnimationFrame(()=>requestAnimationFrame(fn))
 const flight=()=>group(bookmark.view)==='flight'
-const flying=()=>['flight','cutaway','assembly'].includes(bookmark.view)
-const naming={home:'In flight',tour:'Introduction',cutaway:'Cutaway',flight:'In flight',
+const flying=()=>airborne(bookmark.view)
+const naming={home:'In flight',tour:'Introduction',cutaway:'Cutaway',flight:'In flight',window:'Window seat',
   assembly:'Assembly',scan:'Cross sections',decks:'Deck plans',seat:'Seat map',profile:'Side elevation',
   plan:'Plan view',stations:'Stations',front:'Front elevation',plate:'Annotated cutaway',gallery:'Gallery',
   films:'Films',about:'About',pass:'Boarding pass',walk:'Cabin walk',motion:'Moving parts',pano:'360° views',cockpit:'Start engines'}
@@ -111,6 +112,12 @@ function pauseButtons(paused){
 }
 function select(part,px=0,py=0){
   const el=$('pick')
+  if(bookmark.view==='flight'&&validPane(part?.pane)){
+    el.hidden=true
+    skies.board(part.pane)
+    bookmark.to('window',{replace:true})
+    return
+  }
   el.hidden=!part
   if(!part)return
   const [name,route]=selectedArea(part)
@@ -236,7 +243,8 @@ function setMode(mode){
   $('separate').setAttribute('aria-label',mode==='cutaway'?'Reveal the cabin':'Separate the aircraft')
   $('flight').tabIndex=glide?0:-1
   $('flight').classList.toggle('interactive',glide)
-  $('flight').setAttribute('aria-label',glide?'Drag to orbit. Zoom with two fingers or scroll. Select a part to look closer.':'Airbus A380 in flight')
+  $('flight').setAttribute('aria-label',site(mode==='window'?'Drag to look around. Zoom with two fingers or scroll to lean closer.':
+    glide?'Drag to orbit. Zoom with two fingers or scroll. Select a part to look closer.':'Airbus A380 in flight'))
   for(const b of $('modes').children)b.setAttribute('aria-pressed',String(b.dataset.go===mode))
   select(null)
   if(film){
@@ -354,9 +362,9 @@ async function route(view,previous,options={}){
       const p=await flightController()
       if(token!==epoch||!p)return
       p.freeze(bookmark.modal)
-      p.show(view,{replay:options.replay||previous===view,gesture:!options.initial&&!options.history,
+      p.show(view,{pane:skies.pane,replay:options.replay||previous===view,gesture:!options.initial&&!options.history,
         animate:options.animate!==false&&group(previous||'home')==='flight'})
-      if(flying()&&(options.retry||!['flight','cutaway','assembly'].includes(previous)))skies.attach()
+      if(flying()&&(options.retry||!airborne(previous)))skies.attach()
       if(p.isReady){
         document.body.dataset.ready=view
         if(flying())level(p.level)
@@ -403,7 +411,10 @@ $('separate').oninput=e=>{stopCycle();select(null);level(+e.target.value/1000)}
 for(const b of $('modes').children)b.onclick=()=>{
   stopCycle()
   if(b.dataset.go===bookmark.view)player?.reset()
-  else bookmark.to(b.dataset.go,{replace:true})
+  else{
+    if(b.dataset.go==='window')skies.board(skies.pane%panesPerSide+(player?.stage.camera.position.y>0?panesPerSide:0))
+    bookmark.to(b.dataset.go,{replace:true})
+  }
 }
 world.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&(e.movementX||e.movementY))hint()})
 world.addEventListener('pointerdown',e=>{if(e.target===canvas)hint()})
@@ -431,7 +442,10 @@ addEventListener('keydown',e=>{
   }else if(flying()){
     if(e.key==='0'||e.key.toLowerCase()==='r')player?.reset()
     else if(['+','=','-','_'].includes(e.key))player?.manipulate(0,0,'+='.includes(e.key)?1.16:.862)
-    else if(e.key.startsWith('Arrow'))player?.manipulate(({ArrowLeft:-.031,ArrowRight:.031})[e.key]||0,({ArrowUp:.03,ArrowDown:-.03})[e.key]||0)
+    else if(e.key.startsWith('Arrow')){
+      const direction=bookmark.view==='window'?-1:1
+      player?.manipulate((({ArrowLeft:-.031,ArrowRight:.031})[e.key]||0)*direction,({ArrowUp:.03,ArrowDown:-.03})[e.key]||0)
+    }
     else return
   }else return
   e.preventDefault()

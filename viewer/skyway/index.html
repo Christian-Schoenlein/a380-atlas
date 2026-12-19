@@ -90,6 +90,7 @@
           <div class="actions">
             <div class="glass" id="modes" role="group" aria-label="Aircraft view">
               <button data-go="flight">Flight</button>
+              <button data-go="window">Window</button>
               <button data-go="cutaway">Cutaway</button>
               <button data-go="assembly">Assembly</button>
             </div>
@@ -111,6 +112,7 @@
             <span id="skyTime" aria-hidden="true">17:15</span>
             <button id="skyNow" title="Use local time" aria-label="Use local time" aria-pressed="false">Now</button>
             <span id="skyLoading" class="spinner" role="status" aria-label="Loading sky" hidden></span>
+            <button id="stormSound" title="Turn on storm sound" aria-label="Turn on storm sound" aria-pressed="false" hidden>{{muted}}</button>
             <button id="skyReset" title="Original sky" aria-label="Original sky" hidden>{{reset}}</button>
             <button id="skyPlay" title="Play a day" aria-label="Play a day">{{play}}</button>
           </div>
@@ -121,11 +123,10 @@
             <button data-sky="sunset">{{sunset}}Sunset</button>
             <button data-sky="night">{{moon}}Night</button>
           </div>
-          <div class="skyDivider"></div>
-          <div class="stormControls">
-            <label id="stormLabel" for="storm">{{storm}}Thunderstorm</label>
-            <button id="stormSound" title="Turn on storm sound" aria-label="Turn on storm sound" aria-pressed="false" hidden>{{muted}}</button>
-            <button id="storm" role="switch" aria-labelledby="stormLabel" aria-checked="false"><span></span></button>
+          <div id="weather">
+            <button id="clouds" role="switch" aria-checked="false"><span>Cloud break</span></button>
+            <button id="polar" role="switch" aria-checked="false"><span>Polar night</span></button>
+            <button id="storm" role="switch" aria-checked="false"><span id="stormLabel">Thunderstorm</span></button>
           </div>
           <button id="skyRetry" hidden>Sky unavailable. Retry</button>
         </section>

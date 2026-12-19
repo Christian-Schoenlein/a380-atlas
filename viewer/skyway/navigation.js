@@ -1,9 +1,10 @@
 import {readPass,seated} from './passes/link.js'
+import {modes,airborne} from './flight/views.js'
 
 // The directory is a place in browser history. The URL still describes
 // the aircraft view beneath it, so sharing never shares an open dialog.
 export const kinds={
-  flight:new Set(['home','tour','flight','cutaway','assembly']),
+  flight:new Set(['home','tour',...modes]),
   drawing:new Set(['scan','profile','front','plan','decks','seat','stations']),
   plate:new Set(['plate']),
   media:new Set(['gallery','films']),
@@ -99,7 +100,7 @@ export function book({update,directory,skies}){
     const next=destination(pass)
     if(pass)write('replace',next,depth())
     const menu=history.state?.menu
-    if((!modal||rendered!==next)&&!menu&&['flight','cutaway','assembly'].includes(next))skies?.restore(location.hash)
+    if((!modal||rendered!==next)&&!menu&&airborne(next))skies?.restore(location.hash)
     if(modal&&!menu)directory(null)
     modal=!!menu
     view=next
@@ -111,7 +112,7 @@ export function book({update,directory,skies}){
   addEventListener('popstate',pop)
   addEventListener('hashchange',()=>{
     if(location.hash.startsWith('#board/')||normalize(location.hash)!==view)pop()
-    else if(!modal&&['flight','cutaway','assembly'].includes(view)&&location.hash!=='#'+skies?.url(view))skies?.restore(location.hash)
+    else if(!modal&&airborne(view)&&location.hash!=='#'+skies?.url(view))skies?.restore(location.hash)
   })
   return {
     begin(){

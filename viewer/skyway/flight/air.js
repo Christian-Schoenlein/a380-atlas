@@ -5,7 +5,13 @@ import {reflections} from './field.js'
 import field from './field.glsl'
 import glassLight from './panes.glsl'
 import charts from './plating.glsl'
+import scattering from './scattering.glsl'
+import polar from './aurora-paint.glsl'
+import seat from './window-paint.glsl'
+import {panesPerSide,paneCount} from './views.js'
 const fragment=main.replace('// LIGHT FIELD',field+glassLight)
+  .replace('// CLOUD FIELD',scattering)
+  .replace('// SKY LIGHT',polar+seat)
 
 const V=T.Vector3, M=T.Matrix4
 const Z=new V(0,0,1)
@@ -113,7 +119,7 @@ async function glass(base,signal){
   if(!res.ok)throw Error('Missing cabin light')
   const buf=await res.arrayBuffer(),n=new DataView(buf).getUint32(0,true)
   const rows=new Float32Array(unzlibSync(new Uint8Array(buf,4,n)).buffer)
-  if(rows.length!==8*202)throw Error('Incomplete cabin light')
+  if(rows.length!==8*paneCount)throw Error('Incomplete cabin light')
   const texture=await textureFrom(new Blob([new Uint8Array(buf,4+n)],{type:'image/webp'}),signal,true)
   texture.generateMipmaps=false
   texture.minFilter=T.LinearFilter
@@ -125,8 +131,8 @@ function tagPanes(finish,position,rows,panes){
   for(let k=0;k<finish.length;k++){
     if(finish[k]!==12)continue
     const x=position[3*k],right=position[3*k+1]>0,z=position[3*k+2]
-    for(let n=0;n<202;n++){
-      if((i>=101)===right&&Math.abs(rows[8*i]-x)<.17&&Math.abs(rows[8*i+1]-z)<.20){
+    for(let n=0;n<paneCount;n++){
+      if((i>=panesPerSide)===right&&Math.abs(rows[8*i]-x)<.17&&Math.abs(rows[8*i+1]-z)<.20){
         finish[k]=1024+i
         const centers=panes.positions,offset=i*3
         const y=position[3*k+1]
@@ -137,7 +143,7 @@ function tagPanes(finish,position,rows,panes){
         }
         break
       }
-      i=(i+1)%202
+      i=(i+1)%paneCount
     }
   }
 }
@@ -229,12 +235,12 @@ export async function airframe(base,signal){
   hdr.generateMipmaps=false
   hdr.minFilter=T.LinearFilter
   const {meta}=aircraft
-  const table=new Float32Array((1024+202+512+144)*12)
+  const table=new Float32Array((1024+paneCount+512+144)*12)
   if(wash)for(let i=0;i<144;i++){
     for(let k=0;k<3;k++)table[(1738+i)*12+k]=wash.profile[i*3+k]/4096
   }
   table.set(meta.finishes.flat())
-  if(glazing)for(let i=0;i<202;i++)table.set(glazing.rows.subarray(i*8,(i+1)*8),(1024+i)*12)
+  if(glazing)for(let i=0;i<paneCount;i++)table.set(glazing.rows.subarray(i*8,(i+1)*8),(1024+i)*12)
   if(plating)for(let i=0;i<512;i++){
     for(let k=0;k<5;k++)table[(1226+i)*12+k]=plating.rails[i*5+k]/1024
   }
@@ -243,6 +249,8 @@ export async function airframe(base,signal){
   const sunlight=new V().fromArray(meta.sun.rgb).multiplyScalar(meta.sun.power)
   const sun=new V().fromArray(meta.sun.z).normalize()
   const surface={
+    phenomena:{value:new T.Vector4()},byWindow:{value:0},moisture:{value:null},
+    bank:{value:new T.Vector4(1,0,0,0)},shadeColor:{value:new V()},fillColor:{value:new V()},beamColor:{value:new V()},
     washMap:{value:wash?.texture||hdr},washStrength:{value:wash?1:0},
     ...probes, seams:{value:plating?.texture||hdr}, paneLight:{value:glazing?.texture||hdr}, labels:{value:ink},finishData:{value:coat}, hdr:{value:hdr}, film:{value:film},
     sunDirection:{value:sun}, sunlight:{value:sunlight},
@@ -255,7 +263,7 @@ export async function airframe(base,signal){
     detail:{value:1},windscreen:{value:0},observer:{value:0},atmosphere:{value:hdr}
   }
   const groups={},rotating=[],materials=new Map(),root=new T.Group()
-  const panes={positions:new Float32Array(202*3),version:0}
+  const panes={positions:new Float32Array(paneCount*3),version:0}
   const meshList=[]
   function material(group,glass=false) {
     const half=/^(skin|keel)[RL]$/.test(group)?group.endsWith('R')?1:-1:0

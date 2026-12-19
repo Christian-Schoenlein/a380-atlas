@@ -10,7 +10,9 @@ A380 Atlas is an editable reconstruction of Lufthansa’s Airbus A380-841 **D-AI
 
 Try [seat 71A](https://a380.christianschoenlein.de/#sit/71A), then [slice through the aircraft at the same seat](https://a380.christianschoenlein.de/#scan/71A). Both views use the same underlying geometry.
 
-Fly at [sunrise](https://a380.christianschoenlein.de/#flight/sunrise), [sunset](https://a380.christianschoenlein.de/#flight/sunset) or [night](https://a380.christianschoenlein.de/#flight/night). Open **Sky** to run a full day in 72 seconds or fly through a [thunderstorm](https://a380.christianschoenlein.de/#flight/night/storm). Tap the speaker in Sky to hear the thunder.
+Watch the A380 [break through the clouds at sunset](https://a380.christianschoenlein.de/#flight/sunset/clouds). Tap a cabin window to see the same sky from inside, or go straight to the [upper deck above the wing](https://a380.christianschoenlein.de/#window/sunset).
+
+Open **Sky** to run a full day in 72 seconds. Try [sunrise](https://a380.christianschoenlein.de/#flight/sunrise) or [polar night](https://a380.christianschoenlein.de/#flight/night/polar). In a [thunderstorm](https://a380.christianschoenlein.de/#flight/night/storm), tap the speaker to hear the thunder.
 
 [Start the engines](https://a380.christianschoenlein.de/#cockpit). Follow the illuminated switches from a dark flight deck to four running engines, then try the thrust levers in free play. This is a simplified, time-compressed simulation at the gate.
 
@@ -69,7 +71,8 @@ Local builds link to the original site's public notices. For a deployment, revie
 | Seat geometry and layout | [Seats](src/seats.py) |
 | Guided engine start and free play | [Interactive cockpit](viewer/skyway/cockpit/README.md) |
 | Camera moves and Zero G separation | [Tour director](viewer/skyway/flight/director.js) and [separation](viewer/skyway/flight/separation.js) |
-| Time of day and storms | [Sky controls](viewer/skyway/skylight.js), [lighting](viewer/skyway/flight/climate.js) and [atmosphere](viewer/skyway/flight/solar.glsl) |
+| Sky and window views | [Sky controls](viewer/skyway/skylight.js), [lighting](viewer/skyway/flight/climate.js), [atmosphere](viewer/skyway/flight/solar.glsl) and [window](viewer/skyway/flight/window.js) |
+| Cloud bank and northern lights | [Volume rendering](viewer/skyway/flight/cloud-bank.js) and [aurora](viewer/skyway/flight/aurora.glsl) |
 | Streaming and baked lighting | [Geometry streaming](viewer/skyway/stream/README.md) and [lighting transfer](viewer/skyway/transfer/README.md) |
 | Seatback cameras and music | [Camera feeds](viewer/skyway/inflight/feeds/README.md) and [sound synthesis](viewer/skyway/inflight/music/README.md) |
 

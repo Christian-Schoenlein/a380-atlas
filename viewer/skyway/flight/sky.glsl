@@ -115,6 +115,9 @@ void main(){
   sky=mix(sky,current,climate.x);
 #endif
   vec3 scatter=mist(sky,ray);
+#ifdef SKY_CLOCK
+  scatter=cloudBreak(scatter,ray);
+#endif
   vec3 navy=mix(vec3(.032,.070,.126),vec3(.098,.164,.251),1.-smoothstep(-.8,.85,corner.y));
   vec3 finalColor=mix(scatter,navy,dusk);
 #ifdef SKY_CLOCK

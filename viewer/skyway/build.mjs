@@ -59,6 +59,8 @@ if(!(process.env.RUSHES||process.env.PROOF)){
     story(target,head,notices,esbuild,options),
     fs.copyFile(path.join(here,'icon.svg'),path.join(target,'icon.svg')),
     fs.copyFile(path.join(here,'inflight/feeds/tail.bin'),path.join(target,'air/tail.bin')),
+    ...['clouds','polar','storm'].map(name=>fs.copyFile(
+      path.join(here,'flight/cards',name+'.webp'),path.join(target,'air',name+'-card.webp'))),
     licenses(target),
     process.env.FLIGHT7_ASSETS==='1' ? fs.access(path.join(target,'find.bin')) : makeFinder(repo,target),
     esbuild.build({entryPoints:[path.join(here,'decks/decks-worker.js')],bundle:true,

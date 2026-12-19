@@ -3,6 +3,35 @@ import {pose,flying} from './director.js'
 import edge from './extent.json' with {type:'json'}
 
 const neutral={zoom:1,sx:0,sy:0,roll:0}
+const {lerp:mix,smoothstep:step}=MathUtils
+
+// Small, unhurried camera moves follow the passing cloud bank or the
+// aurora. Preserve the stronger diagonal framing on tall screens.
+export function weatherView(base,polar,t,aspect){
+  const hand=Math.sin(base.yaw)>0?1:-1
+  const wide=step(aspect,.87,1.42)
+  const yaw=polar?2.36+.085*t:2.525+.053*t
+  return {...base,
+    yaw:mix(base.yaw,hand>0?yaw:2*Math.PI-yaw,wide),
+    alt:polar?-.011+.01*t:.098+.017*t,
+    sx:mix(base.sx,hand*(polar?-.077-.01*t:-.101-.011*t),wide),
+    sy:mix(base.sy,polar?Math.min(.046,.089/aspect):.003*t,wide),
+    bank:mix(base.bank,(polar?-.017+.032*t:.047+.032*t)*hand,wide),
+    width:mix(base.width,Math.max(43.5*aspect,polar?87-3*t:88-4*t),wide)}
+}
+
+// Leave the horizon in the space between the controls on a phone. In
+// landscape, the passenger looks a little to the left of the panel.
+export function seatFraming(panel,dock,w,h){
+  if(!panel?.offsetParent||!w||!h)return neutral
+  const left=panel.offsetParent.offsetLeft+panel.offsetLeft
+  const bottom=panel.offsetParent.offsetTop+panel.offsetTop+panel.offsetHeight
+  const floor=dock?.offsetTop||h
+  const above=left<w*.35
+  const sy=above?MathUtils.clamp((bottom+.37*(floor-bottom))/h-.38,0,.22):0
+  const sx=above?0:MathUtils.clamp(.79-left/w,0,.26)
+  return {...neutral,sx,sy}
+}
 
 // Project the actual outline at both limits of the low-sun camera move.
 // Find a line through the lower left of the panel that keeps the aircraft
@@ -15,8 +44,13 @@ export function besideSky(view,kind,panel,dock,w,h){
   const roll=kind==='assembly'&&w<h&&floor-bottom<w*.8?-.12-view.bank:0
   const camera=new PerspectiveCamera(50,w/h)
   const points=[]
-  for(const alt of kind==='flight'?[view.alt,.098]:[view.alt]){
-    pose(camera,{...view,alt,bank:view.bank+roll})
+  const limits=[view]
+  if(kind==='flight'){
+    limits.push({...view,alt:.098})
+    for(const t of [-1,1])limits.push(weatherView(view,false,t,w/h),weatherView(view,true,t,w/h))
+  }
+  for(const limit of limits){
+    pose(camera,{...limit,bank:limit.bank+roll})
     for(const point of edge[kind]){
       const p=new Vector3(...point).project(camera)
       points.push({x:p.x*w/2,y:-p.y*h/2})

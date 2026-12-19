@@ -3,10 +3,11 @@
 import * as T from 'three'
 import {localCamera} from '../details/poses.js'
 
-const {smootherstep:ease,smoothstep:step,lerp}=T.MathUtils
+const {smootherstep:ease,smoothstep:step,lerp,clamp}=T.MathUtils
 const X=26.4899,Y=-2.973221,Z=8.951
 const port=new T.Vector3(X,Y,Z)
-export const inWindow=code=>/^(wingL|capL|(engine|pylon|cowl)[12])$/.test(code)
+export const inWindow=(code,side=-1)=>side>0?
+  /^(wingR|capR|(engine|pylon|cowl)[34])$/.test(code):/^(wingL|capL|(engine|pylon|cowl)[12])$/.test(code)
 
 // One curved liner, the shade groove, rubber gaskets, aluminium separator
 // and skin. Each loop has a brake in the contour at the edge of a material.
@@ -52,18 +53,24 @@ function extrusion(){
   g.computeVertexNormals()
   return g
 }
+const lighting=`
+ uniform vec4 weather,phenomena;
+ uniform vec3 sunlight;
+ uniform float cabin;
+`
 const vertexShader=`
+ uniform float cabin;
  attribute vec4 finish;
  varying vec3 pos,N,V;
  varying vec4 paint;
  void main(){
    vec4 w=modelMatrix*vec4(position,1.);
    V=cameraPosition-w.xyz;
-   N=mat3(modelMatrix)*normal;
+   N=cabin>.5?vec3(vec4(normalMatrix*normal,0.)*viewMatrix):mat3(modelMatrix)*normal;
    pos=position;paint=finish;
    gl_Position=projectionMatrix*viewMatrix*w;
  }`
-const fragmentShader=`
+const fragmentShader=`${lighting}
  varying vec3 pos,N,V;
  varying vec4 paint;
  float bell(float v){return exp(-v*v);}
@@ -103,9 +110,32 @@ const fragmentShader=`
    c+=.038*bell((joint-.003)/.002)-.245*seam;
    c-=.045*bell((joint+.011)/.017);
    c+=(grain-.5)*.022*outer;
+   if(cabin>.5){
+     float storm=weather.y;
+     float cloud=phenomena.x*bell((phenomena.y+12.)*.031);
+     float beam=(1.-storm)*(1.-.49*cloud);
+     float gold=(1.-smoothstep(.045,.26,sunlight.z))*smoothstep(-.10,-.008,sunlight.z);
+     float day=smoothstep(-.128,-.012,sunlight.z);
+     float sweep=clamp((.668-sunlight.x)*1.47,.05,.92);
+     float pool=bell((pos.x-.022-.159*sweep)*8.)*bell((pos.z+.058+sweep*.07)*5.1);
+     float wash=.058+.72*pool+.44*(1.-smoothstep(.0,.135,d));
+     float penumbra=.77-.48*sweep+.59*bell((sweep-.5)*6.);
+     vec3 sunset=c*(vec3(.194,.201,.255)*(.53+.52*outer)+vec3(1.52,.715,.296)*wash);
+     sunset+=vec3(.99,.52,.24)*(.028+rim*.59*pool)*(.2+pool);
+     sunset*=vec3(.84,.80,.80)+penumbra*vec3(.31,.294,.258);
+     sunset+=vec3(.35,.225,.083)*bell((sweep-.446)*6.13)*pool*smoothstep(1.,1.4,u);
+     vec3 daylight=mix(tint*ao*falloff,c,.47)*vec3(.958,.984,1.);
+     vec3 shade=vec3(.078,.106,.183)*(.67+.39*lip);
+     shade+=vec3(.166,.072,.022)*outer*bounce;
+     shade+=vec3(.055,.242,.195)*phenomena.z*(lip+rim);
+     vec3 cabinLight=mix(daylight*shade,mix(daylight,sunset,gold*beam),day);
+     cabinLight*=1.-storm*vec3(.69,.61,.47)-cloud*.17;
+     cabinLight+=vec3(.48,.63,1.)*weather.w*(ao*.46+lip*.37+rim*.71);
+     c=mix(c,cabinLight,weather.x);
+   }
    gl_FragColor=vec4(c,1.);
  }`
-function glass(){
+function glass(uniforms){
   // Two weak, depth-separated reflections in the protective and pressure
   // panes. Only the material over the open area passes depth testing.
   const g=new T.PlaneGeometry(.31,.41,1,16),p=g.attributes.position
@@ -114,22 +144,29 @@ function glass(){
     p.setXYZ(i,p.getX(i),z*.521+.151*z*z,z)
   }
   const m=new T.ShaderMaterial({
-    transparent:true,depthWrite:false,side:T.DoubleSide,
+    uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,
     vertexShader:`
-    varying vec3 local,V;
+    varying vec3 local,V,normalWorld;
     void main(){
       vec4 w=modelMatrix*vec4(position,1.);
       V=cameraPosition-w.xyz;local=position;
+      normalWorld=vec3(vec4(normalMatrix*vec3(0.,1.,-.521-.302*position.z),0.)*viewMatrix);
       gl_Position=projectionMatrix*viewMatrix*w;
     }`,
-    fragmentShader:`
-    varying vec3 local,V;
+    fragmentShader:`${lighting}
+    varying vec3 local,V,normalWorld;
     void main(){
       vec3 n=normalize(vec3(0.,1.,-.521-.302*local.z));
+      if(cabin>.5)n=normalize(normalWorld);
       vec3 r=reflect(-normalize(V),n);
       float y=abs(r.z-.58+.083*r.x);
       float light=.018+.087*exp(-y*y*54.)+.064*exp(-y*y*2180.);
-      gl_FragColor=vec4(vec3(.734,.769,.793),light);
+      vec3 tint=vec3(.734,.769,.793);
+      if(cabin>.5){
+        tint=mix(tint,vec3(.264,.324,.52),weather.x*weather.z);
+        tint+=vec3(.18,.35,.64)*weather.w;
+      }
+      gl_FragColor=vec4(tint,light);
     }`
   })
   const panes=[]
@@ -158,8 +195,10 @@ export function portView(aspect,t){
 export function aircraftWindow(){
   const group=new T.Group()
   group.position.copy(port)
-  const rim=new T.Mesh(extrusion(),new T.ShaderMaterial({vertexShader,fragmentShader,side:T.DoubleSide}))
-  const panes=glass()
+  const uniforms={weather:{value:new T.Vector4()},phenomena:{value:new T.Vector4()},
+    sunlight:{value:new T.Vector3()},cabin:{value:0}}
+  const rim=new T.Mesh(extrusion(),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide}))
+  const panes=glass(uniforms)
   group.add(rim,...panes)
   // Low sidewall return below the window belt. The aperture stays clear
   // all the way to the pressure panes, including extremely wide screens.
@@ -168,7 +207,55 @@ export function aircraftWindow(){
   lining.position.set(0,-.157,-2.814)
   group.add(lining)
   function update(camera,t){
+    if(uniforms.cabin.value){
+      uniforms.cabin.value=0
+      group.matrixAutoUpdate=true
+      group.position.copy(port)
+    }
     localCamera(camera,portView(camera.aspect,t))
+  }
+  function look(camera,seat,light){
+    const {x,y,z,yaw=0,pitch=0}=seat
+    const progress=clamp(seat.progress??.57,0,1)
+    const mirror=y<0?1:-1,upper=z>7.5
+    // Tangents sampled from src/section.py. The main deck sits just
+    // below maximum breadth and has a 395 mm opening instead of 369.
+    const nose=Math.max(0,14-x),tail=Math.max(0,x-48)
+    const lean=upper?.521:-.063+.003*nose*nose-.006*tail*tail
+    const taper=upper?.035*Math.max(0,x-51)-.042*nose:.006*tail*tail-.021*nose
+    const height=upper?1:.395/.369
+    group.matrixAutoUpdate=false
+    group.position.set(x,y,z)
+    group.matrix.set(1,0,0,x, mirror*taper,mirror,mirror*(lean*height-.521),y, 0,0,height,z, 0,0,0,1)
+    group.matrixWorldNeedsUpdate=true
+    uniforms.cabin.value=1
+    uniforms.weather.value=light.weather
+    uniforms.phenomena.value=light.phenomena
+    uniforms.sunlight.value=light.sun
+
+    const pose=portView(camera.aspect,progress)
+    const {eye,target}=pose
+    const dx=target[0]-eye[0],dy=eye[1]-target[1],dz=target[2]-eye[2]
+    const bearing=clamp(Math.atan2(dx,dy)+yaw,-.65,.66)
+    const tilt=clamp(Math.atan2(dz,Math.hypot(dx,dy))+pitch,-.33,.24)
+    const slope=Math.tan(bearing),rise=Math.tan(tilt)/Math.cos(bearing)
+    // Pivot inside the pressure panes so turning also moves the eye.
+    const gap=eye[1]-Y
+    const offset=eye[0]-X+(gap-.121)*(dx/dy-slope)
+    const lift=eye[2]-Z+(gap-.121)*(dz/dy-rise)
+    const back=Math.max(gap,.239+lean*lift+taper*offset+.151*lift*lift)
+    pose.eye=[x+offset,y+mirror*back,z+lift]
+    pose.target=[x+offset+slope,y+mirror*(back-1),z+lift+rise]
+    pose.bank*=mirror
+    // Keep even the outer sensor corners inside this section of liner.
+    const width=1.36-.21*step(Math.abs(bearing),.42,.65)
+    const limit=1.15+.34*progress-.9*Math.max(0,-tilt-.12)
+    pose.height=Math.min(pose.height,width/camera.aspect,limit)
+    localCamera(camera,pose)
+    if(seat.sx||seat.sy){
+      const w=camera.aspect*1024
+      camera.setViewOffset(w,1024,seat.sx*w,-seat.sy*1024,w,1024)
+    }
   }
   const rotation=new T.Matrix3()
   function rollSky(sky,t){
@@ -182,5 +269,5 @@ export function aircraftWindow(){
       obj.material.dispose()
     }
   }
-  return {group,update,rollSky,dispose}
+  return {group,update,look,rollSky,dispose}
 }

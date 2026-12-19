@@ -3,6 +3,8 @@
 uniform sampler2D scattered,transport,midnight,anvil,leaders;
 uniform vec3 sun,moon,strike,cloudFill,cloudBeam,veilColor;
 uniform vec4 climate,solar;
+uniform vec4 phenomena,bank;
+uniform sampler2D bankView;
 uniform float sidereal,leader,morning;
 uniform bool probe;
 const float tau=6.28318530718;
@@ -173,10 +175,32 @@ vec3 sunlit(vec3 ray,float travel,vec3 air){
   }
   return base;
 }
+// AURORA
+
+// Fan the scattered light out from the actual solar disc. Rays are fixed
+// in the sky even when a visitor turns the camera under the wing.
+vec3 cloudBreak(vec3 color,vec3 ray){
+  if(bank.z<.001)return color;
+  vec4 fog=texture2D(bankView,.5+.5*corner);
+  color=sqrt(color*color*(1.-fog.a)+2.*fog.rgb*fog.rgb);
+  float r=length(sun-ray);
+  if(r<1.){
+    vec2 slope=vec2(ray.x*sun.y-ray.y*sun.x,ray.z-sun.z);
+    float angle=atan(slope.y,-slope.x);
+    float energy=exp(-4.3*r)*smoothstep(.0,.075,r)*smoothstep(-.05,.121,-slope.y);
+    float shift=phenomena.y*.00075;
+    float field=.83*textureLod(vapor,vec3(angle*.432,.64,.367+shift),0.).r
+      +.54*textureLod(vapor,vec3(angle*.96,.02,.768+shift),0.).r
+      +.25*textureLod(vapor,vec3(angle*1.72,.22,.46),0.).r-.45;
+    float shafts=energy*clamp(field,.0,1.)*.235*(1.+.48*fog.a);
+    color+=bank.z*cloudBeam*(shafts+.033/(1.+r*r*130.))*(1.-smoothstep(.6,1.,r));
+  }
+  return color;
+}
 vec3 solarSphere(vec3 ray,float s,float phase,float pan){
   float horizontal=clamp(dot(ray.xy,sun.xy)/max(.00001,length(ray.xy)*length(sun.xy)),-1.,1.);
   vec3 air=skyLight(ray,horizontal);
   vec3 color=sunlit(ray,s,air);
   if(pan>.0001)color=mix(color,sunlit(ray,s-sign(phase)*.705,air),pan);
-  return color;
+  return polar(ray,color);
 }

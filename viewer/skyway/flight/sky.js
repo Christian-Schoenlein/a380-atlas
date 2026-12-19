@@ -1,5 +1,6 @@
 import skyShader from './sky.glsl'
 import solar from './solar.glsl'
+import aurora from './aurora.glsl'
 import * as T from 'three'
 import {artwork} from './print.js'
 import {picture} from './air.js'
@@ -10,7 +11,7 @@ export function skyMaterial(uniforms={},clock=false){
     vertexShader:`
       varying vec2 corner;
       void main(){corner=position.xy;gl_Position=vec4(corner,1.,1.);}`,
-    fragmentShader:clock?'#define SKY_CLOCK\n'+skyShader.replace('// SOLAR',solar):skyShader})
+    fragmentShader:clock?'#define SKY_CLOCK\n'+skyShader.replace('// SOLAR',solar.replace('// AURORA',aurora)):skyShader})
 }
 
 export async function atmosphere(base,signal){

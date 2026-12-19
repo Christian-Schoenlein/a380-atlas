@@ -7,6 +7,10 @@ uniform float windscreen,observer;
 uniform highp sampler2D shade;
 uniform vec3 sunDirection,sunlight;
 uniform vec4 climate;
+uniform vec4 phenomena;
+uniform float byWindow;
+#define BANK_STEPS 28
+// CLOUD FIELD
 uniform vec3 strike,skyGain,groundGain;
 uniform mat4 sunView;
 uniform float edge,opened,part,side,pressure,dispersion,diagram,shadows,hull,detail,replaceEngine;
@@ -279,6 +283,18 @@ void main() {
     float spot=pow(max(0.,dot(reflect(-eye,n),strike)),19.);
     skySpec+=sheetLight*(.13+.92*finish.g)*spot;
   }
+  // SKY LIGHT
+  // A soft penumbra precedes the sunlit edge as the bank passes over
+  // the wing. Work in metres so it stays on the jet during an orbit.
+  float openSky=0.;
+  if(bank.z>.001){
+    float along=worldPos.x+.46*bank.x*worldPos.y-.77*worldPos.z;
+    openSky=1.-smoothstep(20.,39.,along-.825*phenomena.y);
+    vec3 bounced=beamColor*(.09*max(.0,n.y*bank.x)+.05*max(.0,-n.z));
+    fill=mix(fill,fill*mix(vec3(.64,.64,.78),vec3(1.13,1.04,1.04),openSky)
+      +bounced*(.15+.38*openSky)*ambient,bank.z);
+    direct*=mix(1.,.35+1.79*openSky,bank.z);
+  }
   vec3 diffuse=tint*(fill+direct*(sunAO/PI));
   vec3 spec=skySpec*specAO+direct*ggx(f0,r,max(0.,nl),nv,nh,vh)*sqrt(sunAO);
   vec3 surface=diffuse+spec+emissive;
@@ -338,5 +354,15 @@ void main() {
   if(diagram>.001&&part>.5)outColor=exposed(outColor,nv,section);
   outColor=mix(outColor,vec3(.90,.96,1.),wipe*(1.-smoothstep(.0,.115,abs(section)))*.88);
   outColor+=vec3(.22,.38,.52)*wipe*(1.-smoothstep(.05,.81,abs(section)));
+  if(bank.z>.001){
+    float ridge=assembled.x+.29*bank.x*assembled.y-.584*phenomena.y-23.;
+    float crown=pow(1.-nv,7.)*min(1.,.31+max(.0,n.z));
+    float band=pow(max(0.,dot(n,vec3(-.242,.605*bank.x,.758))),4.);
+    float strip=exp(-ridge*ridge*.015)*band*smoothstep(.03,.31,dot(base,vec3(.34)))*smoothstep(2.,6.,assembled.z);
+    float reflection=pow(max(.0,nh),70.);
+    outColor+=beamColor*bank.z*(.12*crown+.205*strip+.36*reflection);
+    vec4 fog=integrateBank(cameraPosition,-eye,sunDirection,length(cameraPosition-worldPos));
+    outColor=sqrt(max(vec3(.0),outColor*outColor*(1.-fog.a)+fog.rgb));
+  }
   gl_FragColor=vec4(outColor+(hash(gl_FragCoord.xy)-.5)/255.,opacity);
 }

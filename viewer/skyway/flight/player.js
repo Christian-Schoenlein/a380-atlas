@@ -1,5 +1,5 @@
 import {MathUtils} from 'three'
-import {overview,besideSky} from './framing.js'
+import {overview,besideSky,seatFraming,weatherView} from './framing.js'
 import {defaultTake,opening} from './choices.js'
 import {makeStage} from './stage.js'
 import {interpolate,flying} from './director.js'
@@ -7,19 +7,53 @@ import {addGestures} from './gestures.js'
 import {pace} from './pacing.js'
 import {launch,flyout,sequence,duration,playable as inTime} from './launch.js'
 import {soundtrack} from './score.js'
+import {modes,wingSeat,panesPerSide} from './views.js'
 
 export {duration}
-export const acts=['home','tour','flight','cutaway','assembly']
+export const acts=['home','tour',...modes]
 const tick=()=>new Promise(r=>requestAnimationFrame(r))
 const {lerp:mix,smootherstep:ease,smoothstep:step,clamp}=MathUtils
 const anchors=sequence.slice(0,4)
 const orbitals=['bank','far']
+const byGlass=[...orbitals,'window']
 const canSpend=()=>!navigator.connection?.saveData&&!/2g/.test(navigator.connection?.effectiveType||'')
 const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 
+// From the aft rows, look forward along the trailing edge.
+const bearing=x=>-.79*step(x,29.8,50)
+
+// Put the actual pane in the centre of the frame before the close focus
+// pull. The lens approaches from above the wing, on the selected side.
+function embark(outside,inside,u){
+  if(u>=.92)return inside
+  const {x,y,z}=inside.seat
+  const focus={aim:[x,y,z],yaw:Math.sign(y)*Math.PI*.5,alt:.09,bank:0,width:.83,distance:1.75}
+  // Close the shell while there is still room between the camera and
+  // the separated decks. Circling the nose at close range clips the skin.
+  const align=outside.spread>0||outside.openness>0||Math.sin(outside.view.yaw)*y<0
+  const start=align?.18:0
+  const approach=blend(outside,{view:focus},align?ease(u,0,.39):ease(u,0,.92))
+  if(align){
+    approach.view=interpolate(outside.view,focus,ease(u,start,.92))
+    approach.view.yaw=interpolate(outside.view,focus,ease(u,0,.59)).yaw
+  }
+  const lead=ease(u,start,.73)
+  approach.view.aim=outside.view.aim.map((v,i)=>mix(v,focus.aim[i],lead))
+  approach.view.alt+=.21*Math.sin(Math.PI*lead)
+  const mixIn=step(u,align?.55:.45,.91)
+  return mixIn?{...approach,into:inside,mix:mixIn}:approach
+}
 function blend(a,b,t){
-  if(t>=1||!a||a.detail||b.detail)return b
+  if(t>=1||!a)return b
   if(t<=0)return a
+  if(a.seat&&b.seat){
+    const seat={...b.seat}
+    for(const k of ['yaw','pitch','progress'])seat[k]=mix(a.seat[k],seat[k],t)
+    return {...b,seat}
+  }
+  if(a.seat&&b.view)return embark(b,a,1-t)
+  if(b.seat&&a.view)return embark(a,b,t)
+  if(a.detail||b.detail)return b
   const cut=mix(a.cut??76,b.cut??76,t)
   return {view:interpolate(a.view,b.view,t),cut,
     side:b.side??a.side,
@@ -35,6 +69,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
   let start=null,phase=0,span=1,selected=null,waitTime=0,lostTimer=0
   let quality=1,slow=0,fast=0,frames=0,prevEnd=0
   let orbit={yaw:0,alt:0,zoom:1,sx:0,sy:0},side=1
+  let seatIndex=wingSeat,returnOrbit
   let momentum=null,baseView=null
   let aimX=0,aimY=0,x=0,y=0
   const pending={},loaded=new Set(),began=performance.now()*.001
@@ -103,6 +138,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
   function must(s){
     if(s==='home')return []
     if(s==='flight')return orbitals
+    if(s==='window')return byGlass
     if(s==='tour')return sequence
     if(s==='cutaway')return anchors.slice(0,3)
     return anchors
@@ -135,6 +171,9 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     onSelect(null)
     onZoom(false)
   }
+  function zoomChanged(){
+    onZoom(Math.abs(orbit.yaw)+Math.abs(orbit.alt)+Math.abs(orbit.sx)+Math.abs(orbit.sy)+Math.abs(orbit.zoom-1)>.0005)
+  }
   function model(kind,dt){
     adjusting=false
     if(kind==='tour'||kind==='home'){
@@ -144,16 +183,10 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     }
     if(framing?.kind!==kind){
       const aspect=stage.camera.aspect
-      const view=arrived&&kind==='flight'?flyout(aspect):overview(kind,aspect,canvas.clientHeight,dock?.offsetTop)
-      const end=besideSky(view,kind,panel,dock,canvas.clientWidth,canvas.clientHeight)
+      const {clientWidth:w,clientHeight:h}=canvas
+      const view=kind==='window'?null:arrived&&kind==='flight'?flyout(aspect):overview(kind,aspect,h,dock?.offsetTop)
+      const end=view?besideSky(view,kind,panel,dock,w,h):seatFraming(panel,dock,w,h)
       framing={kind,view,from:fit,end,age:start||still()||!readySent?1:0}
-    }
-    let view=framing.view
-    // Keep both low-sun approaches above the wing, preserving a visitor's
-    // own orbit and zoom. At high sun return to the original lens.
-    if(kind==='flight'&&stage.clock.height){
-      const shift=stage.clock.height*(1-step(Math.abs(orbit.alt)+Math.abs(orbit.yaw)+Math.abs(orbit.zoom-1),0,.72))
-      view={...view,alt:mix(view.alt,.098,shift)}
     }
     const {from,end}=framing
     if(framing.age<1&&from!==end){
@@ -161,6 +194,21 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
       adjusting=t<1
       fit={zoom:mix(from.zoom,end.zoom,t),sx:mix(from.sx,end.sx,t),sy:mix(from.sy,end.sy,t),roll:mix(from.roll,end.roll,t)}
     }else fit=end
+    let view=framing.view
+    const sky=stage.clock
+    if(kind==='window'){
+      const station=stage.pane(seatIndex)
+      const progress=clamp(orbit.zoom-.43-.31*sky.lean,0,1)
+      return {detail:'window',seat:{...station,yaw:bearing(station.x)+orbit.yaw,pitch:orbit.alt+.086*sky.polar,
+        sx:fit.sx,sy:fit.sy,progress}}
+    }
+    // Keep the low sun above the wing, yielding to a visitor's own orbit.
+    if(kind==='flight'&&(sky.height||sky.polar||sky.clouds)){
+      const free=1-step(Math.abs(orbit.alt)+Math.abs(orbit.yaw)+Math.abs(orbit.zoom-1),0,.72)
+      view={...view,alt:mix(view.alt,.098,sky.height*free)}
+      if(sky.clouds)view=interpolate(view,weatherView(framing.view,false,sky.crossing,stage.camera.aspect),sky.clouds*free)
+      if(sky.polar)view=interpolate(view,weatherView(framing.view,true,sky.shimmer,stage.camera.aspect),sky.polar*free)
+    }
     if(fit.zoom!==1||fit.sx||fit.sy||fit.roll)view={...view,width:view.width/fit.zoom,bank:view.bank+fit.roll,
       sx:(view.sx||0)*fit.zoom+fit.sx,sy:(view.sy||0)*fit.zoom+fit.sy}
     const s=Math.sin(view.yaw+orbit.yaw)
@@ -174,6 +222,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
   // Apply input in camera space after interpolating. A finger landing
   // halfway through an assembly move should not jump to the final pose.
   function turn(frame){
+    if(act==='window'||!frame.view||frame.into)return frame
     const v=baseView=frame.view
     const view={...v,yaw:v.yaw+orbit.yaw,alt:clamp(v.alt+orbit.alt,-1.47,1.48),
       width:v.width/orbit.zoom,sx:(v.sx||0)+orbit.sx,sy:(v.sy||0)+orbit.sy,
@@ -190,23 +239,34 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     onPause(paused)
     wake()
   }
-  function show(next,{at=0,replay=false,progress=1,animate=true,gesture=false}={}){
+  function show(next,{at=0,replay=false,progress=1,animate=true,gesture=false,pane=wingSeat}={}){
     const from=act
     if(act===next&&act!=='home'&&!replay&&readySent&&act!=='tour'&&!loadError)return
-    const transition=animate&&!still()&&selected?.view&&next!=='tour'&&from!=='tour'
+    const transition=animate&&!still()&&(selected?.view||selected?.seat)&&next!=='tour'&&from!=='tour'
     // Let the last chord ring out only on the uninterrupted handoff.
     const landing=next==='flight'&&from==='tour'&&playhead===duration
     // Keep an active sky on the same side of the aircraft when the visitor
     // returns from Cutaway or Assembly to the closing angle of the tour.
-    arrived=landing||!!(arrived&&userMode()&&stage.clock.custom&&next!=='home'&&next!=='tour')
+    arrived=landing||!!(arrived&&userMode()&&(stage.clock.custom||from==='window'||next==='window')&&next!=='home'&&next!=='tour')
+    if(next==='window'&&from!=='flight')arrived=pane<panesPerSide
     if(!landing)score.stop()
     act=next
+    if(next==='window'){
+      seatIndex=pane
+      returnOrbit=from==='flight'?orbit:null
+    }
     framing=null
     loadError=false
     reset()
-    start=transition?selected:null
+    if(next==='flight'&&from==='window'&&returnOrbit){
+      orbit=returnOrbit
+      zoomChanged()
+    }
+    start=transition?(selected.mix>.5&&selected.into?selected.into:selected):null
     phase=0
-    span=from==='home'||next==='home'?1.25:next==='assembly'||from==='assembly'?1.73:1.04
+    const both=[from,next]
+    span=both.includes('window')?(both.includes('assembly')||both.includes('cutaway')?2.78:2.08):
+      both.includes('home')?1.25:both.includes('assembly')?1.73:1.04
     if(next==='home')stage.clock.leave(start?span:0)
     level=progress
     waitingAt=null
@@ -244,6 +304,15 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     if(!userMode())return
     momentum=null
     onSelect(null)
+    if(act==='window'){
+      const base=bearing(stage.pane(seatIndex).x)
+      orbit.yaw=clamp(orbit.yaw+dx*(seatIndex<panesPerSide?1.51:-1.51),-.97-base,.26-base)
+      orbit.alt=clamp(orbit.alt+dy*1.14,-.21,.33)
+      orbit.zoom=clamp(orbit.zoom+.68*Math.log(zoom),.43,1.43)
+      zoomChanged()
+      wake()
+      return
+    }
     if(!pan){
       orbit.yaw+=dx*4.25
       orbit.alt=clamp(orbit.alt+dy*3.48,-1.6,1.35)
@@ -262,7 +331,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
       orbit.sx=clamp(orbit.sx-dx,-limit,limit)
       orbit.sy=clamp(orbit.sy+dy,-limit,limit)
     }
-    onZoom(Math.abs(orbit.yaw)+Math.abs(orbit.alt)+Math.abs(orbit.sx)+Math.abs(orbit.sy)+Math.abs(orbit.zoom-1)>.0005)
+    zoomChanged()
     wake()
   }
   function restore(){
@@ -274,7 +343,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     wake()
   }
   function pick(px,py){
-    if(!userMode()||start||buffering||!stage.hit)return
+    if(!userMode()||act==='window'||start||buffering||!stage.hit)return
     onSelect(stage.hit(px,py),px,py)
   }
   addGestures(canvas,{signal,manipulate,reset:restore,enabled:userMode,
@@ -337,14 +406,20 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
       x=mix(x,aimX,k)
       y=mix(y,aimY,k)
     }
-    stage.clock.advance(dt,advance&&!blocked,userMode()||!!start&&act==='home',act==='flight'?arrived:null)
+    const seatSide=act==='window'?(seatIndex<panesPerSide?-1:1):Math.sign(start?.seat?.y||0)
+    stage.clock.advance(dt,advance&&!blocked,userMode()||!!start&&act==='home',act==='flight'?arrived:null,seatSide)
     let next=blocked?selected||stage.direct(0,time):model(act,dt)
+    // On the way out, return to the exact exterior angle that was tapped.
+    // Applying a saved orbit after the dive would pull the pane off centre.
+    const returning=start?.seat&&userMode()&&next.view&&!blocked
+    if(returning)next=turn(next)
     if(start&&!blocked){
       phase=clamp(phase+dt/span,0,1)
-      next=blend(start,next,ease(phase,0,1))
+      const boarding=!!start.seat!==!!next.seat
+      next=blend(start,next,boarding?phase:ease(phase,0,1))
       if(phase>=1)start=null
     }
-    if(userMode()&&!blocked)next=turn(next)
+    if(userMode()&&!blocked&&!returning)next=turn(next)
     if(advance||dirty||blocked||start){
       stage.draw(next,time,{held:!advance||blocked,stamp:act==='tour'?playhead:undefined,
         preview:act==='home'&&!start&&!next.spread&&!next.openness})
