@@ -8,10 +8,11 @@ import charts from './plating.glsl'
 import scattering from './scattering.glsl'
 import polar from './aurora-paint.glsl'
 import seat from './window-paint.glsl'
+import scenes from './weather-paint.glsl'
 import {panesPerSide,paneCount} from './views.js'
 const fragment=main.replace('// LIGHT FIELD',field+glassLight)
   .replace('// CLOUD FIELD',scattering)
-  .replace('// SKY LIGHT',polar+seat)
+  .replace('// SKY LIGHT',polar+seat+scenes)
 
 const V=T.Vector3, M=T.Matrix4
 const Z=new V(0,0,1)
@@ -249,6 +250,7 @@ export async function airframe(base,signal){
   const sunlight=new V().fromArray(meta.sun.rgb).multiplyScalar(meta.sun.power)
   const sun=new V().fromArray(meta.sun.z).normalize()
   const surface={
+    skies:{value:new V()},ages:{value:new V()},bowSun:{value:new V()},eclipseSun:{value:new V()},
     phenomena:{value:new T.Vector4()},byWindow:{value:0},moisture:{value:null},
     bank:{value:new T.Vector4(1,0,0,0)},shadeColor:{value:new V()},fillColor:{value:new V()},beamColor:{value:new V()},
     washMap:{value:wash?.texture||hdr},washStrength:{value:wash?1:0},

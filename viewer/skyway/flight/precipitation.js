@@ -55,8 +55,8 @@ export function crystals(touch){
   const mesh=new T.Mesh(geo,mat)
   mesh.frustumCulled=mesh.visible=false
   mesh.renderOrder=12
-  function update(time,weather,master,canvas){
-    const wet=weather.x*weather.y*master
+  function update(time,weather,master,canvas,rain=0){
+    const wet=(weather.x*weather.y+rain)*master
     mesh.visible=wet>.002
     if(!mesh.visible)return
     uniforms.time.value=time

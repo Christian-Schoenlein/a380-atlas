@@ -110,6 +110,7 @@
         <section class="glass" id="skyPanel" aria-label="Sky" hidden>
           <div class="skyClock">
             <span id="skyTime" aria-hidden="true">17:15</span>
+            <span id="eclipsePhase" aria-hidden="true" hidden><span></span>Eclipse</span>
             <button id="skyNow" title="Use local time" aria-label="Use local time" aria-pressed="false">Now</button>
             <span id="skyLoading" class="spinner" role="status" aria-label="Loading sky" hidden></span>
             <button id="stormSound" title="Turn on storm sound" aria-label="Turn on storm sound" aria-pressed="false" hidden>{{muted}}</button>
@@ -127,6 +128,9 @@
             <button id="clouds" role="switch" aria-checked="false"><span>Cloud break</span></button>
             <button id="polar" role="switch" aria-checked="false"><span>Polar night</span></button>
             <button id="storm" role="switch" aria-checked="false"><span id="stormLabel">Thunderstorm</span></button>
+            <button id="alpenglow" role="switch" aria-checked="false"><span>Alpenglow</span></button>
+            <button id="sunshower" role="switch" aria-checked="false"><span>Sunshower</span></button>
+            <button id="eclipse" role="switch" aria-checked="false"><span>Total eclipse</span></button>
           </div>
           <button id="skyRetry" hidden>Sky unavailable. Retry</button>
         </section>

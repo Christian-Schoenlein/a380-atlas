@@ -4,6 +4,8 @@ uniform sampler2D scattered,transport,midnight,anvil,leaders;
 uniform vec3 sun,moon,strike,cloudFill,cloudBeam,veilColor;
 uniform vec4 climate,solar;
 uniform vec4 phenomena,bank;
+uniform vec3 skies,ages,bowSun,eclipseSun;
+uniform float sunRadius;
 uniform sampler2D bankView;
 uniform float sidereal,leader,morning;
 uniform bool probe;
@@ -175,7 +177,7 @@ vec3 sunlit(vec3 ray,float travel,vec3 air){
   }
   return base;
 }
-// AURORA
+// SCENES
 
 // Fan the scattered light out from the actual solar disc. Rays are fixed
 // in the sky even when a visitor turns the camera under the wing.
@@ -202,5 +204,9 @@ vec3 solarSphere(vec3 ray,float s,float phase,float pan){
   vec3 air=skyLight(ray,horizontal);
   vec3 color=sunlit(ray,s,air);
   if(pan>.0001)color=mix(color,sunlit(ray,s-sign(phase)*.705,air),pan);
-  return polar(ray,color);
+  color=polar(ray,color);
+  if(skies.x>.0001)color=mix(color,twilightRidge(ray,color),skies.x);
+  if(skies.y>.0001)color=mix(color,sunshower(ray,color),skies.y);
+  if(skies.z>.0001)color=mix(color,skyEclipse(ray,color),skies.z);
+  return color;
 }

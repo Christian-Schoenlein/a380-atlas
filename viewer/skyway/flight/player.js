@@ -1,5 +1,6 @@
 import {MathUtils} from 'three'
-import {overview,besideSky,seatFraming,weatherView} from './framing.js'
+import {interpolateLens} from './sky-scenes.js'
+import {overview,besideSky,seatFraming,weatherView,sceneView,assemblyEclipse} from './framing.js'
 import {defaultTake,opening} from './choices.js'
 import {makeStage} from './stage.js'
 import {interpolate,flying} from './director.js'
@@ -20,7 +21,15 @@ const canSpend=()=>!navigator.connection?.saveData&&!/2g/.test(navigator.connect
 const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // From the aft rows, look forward along the trailing edge.
-const bearing=x=>-.79*step(x,29.8,50)
+const bearing=(x,views,aspect)=>{
+  const aft=step(x,29.8,50)
+  const yaw=-.79*aft
+  // Keep a gap beside the nearest engine. Farther back the mountain
+  // is framed below the wingtip, even on a narrow phone.
+  const portrait=1-step(aspect,.47,1.3)
+  const alpine=mix(yaw,-.197-(.329-.143*portrait)*aft,views.alpine)
+  return mix(alpine,-.102-.525*aft,views.shower+views.eclipse)
+}
 
 // Put the actual pane in the centre of the frame before the close focus
 // pull. The lens approaches from above the wing, on the selected side.
@@ -37,6 +46,7 @@ function embark(outside,inside,u){
     approach.view=interpolate(outside.view,focus,ease(u,start,.92))
     approach.view.yaw=interpolate(outside.view,focus,ease(u,0,.59)).yaw
   }
+  approach.lens=outside.lens
   const lead=ease(u,start,.73)
   approach.view.aim=outside.view.aim.map((v,i)=>mix(v,focus.aim[i],lead))
   approach.view.alt+=.21*Math.sin(Math.PI*lead)
@@ -55,7 +65,7 @@ function blend(a,b,t){
   if(b.seat&&a.view)return embark(a,b,t)
   if(a.detail||b.detail)return b
   const cut=mix(a.cut??76,b.cut??76,t)
-  return {view:interpolate(a.view,b.view,t),cut,
+  return {view:interpolate(a.view,b.view,t),cut,lens:interpolateLens(a.lens,b.lens,t),
     side:b.side??a.side,
     openness:cut>74?0:1,
     diagram:cut<74&&cut>-1?.77:0,
@@ -181,12 +191,13 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
       if(shot.release!==undefined)shot.take=take
       return shot
     }
-    if(framing?.kind!==kind){
+    const event=!!panel&&!panel.hidden&&panel.classList.contains('eclipsing')
+    if(framing?.kind!==kind||framing.event!==event){
       const aspect=stage.camera.aspect
       const {clientWidth:w,clientHeight:h}=canvas
       const view=kind==='window'?null:arrived&&kind==='flight'?flyout(aspect):overview(kind,aspect,h,dock?.offsetTop)
       const end=view?besideSky(view,kind,panel,dock,w,h):seatFraming(panel,dock,w,h)
-      framing={kind,view,from:fit,end,age:start||still()||!readySent?1:0}
+      framing={kind,event,view,from:fit,end,age:start||still()||!readySent?1:0}
     }
     const {from,end}=framing
     if(framing.age<1&&from!==end){
@@ -199,23 +210,32 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     if(kind==='window'){
       const station=stage.pane(seatIndex)
       const progress=clamp(orbit.zoom-.43-.31*sky.lean,0,1)
-      return {detail:'window',seat:{...station,yaw:bearing(station.x)+orbit.yaw,pitch:orbit.alt+.086*sky.polar,
+      const base=bearing(station.x,sky.views,stage.camera.aspect)
+      const pitch=orbit.alt+.086*sky.polar+.09*sky.views.alpine+.084*sky.shower+.089*sky.views.eclipse
+      return {detail:'window',seat:{...station,bearing:base,yaw:base+orbit.yaw,pitch,
         sx:fit.sx,sy:fit.sy,progress}}
     }
     // Keep the low sun above the wing, yielding to a visitor's own orbit.
-    if(kind==='flight'&&(sky.height||sky.polar||sky.clouds)){
+    if(kind==='flight'&&sky.custom){
       const free=1-step(Math.abs(orbit.alt)+Math.abs(orbit.yaw)+Math.abs(orbit.zoom-1),0,.72)
       view={...view,alt:mix(view.alt,.098,sky.height*free)}
       if(sky.clouds)view=interpolate(view,weatherView(framing.view,false,sky.crossing,stage.camera.aspect),sky.clouds*free)
       if(sky.polar)view=interpolate(view,weatherView(framing.view,true,sky.shimmer,stage.camera.aspect),sky.polar*free)
+      const {alpine,shower,eclipse,sweep,drift,position}=sky.views
+      const angle=(id,t)=>sceneView(framing.view,id,t,stage.camera.aspect)
+      if(alpine)view=interpolate(view,angle('alpenglow',sweep),alpine*free)
+      if(shower)view=interpolate(view,angle('sunshower',drift),shower*free)
+      if(eclipse)view=interpolate(view,angle('eclipse',2*position-1),eclipse*free)
     }
+    if(kind==='assembly'&&sky.views.eclipse)
+      view=interpolate(view,assemblyEclipse(view,stage.camera.aspect),sky.views.eclipse)
     if(fit.zoom!==1||fit.sx||fit.sy||fit.roll)view={...view,width:view.width/fit.zoom,bank:view.bank+fit.roll,
       sx:(view.sx||0)*fit.zoom+fit.sx,sy:(view.sy||0)*fit.zoom+fit.sy}
     const s=Math.sin(view.yaw+orbit.yaw)
     if(side*s<-.25)side*=-1
     const cut=kind==='cutaway'?75-77*level:76
     const spread=kind==='assembly'?level:0
-    return {view,spread,side,cut,
+    return {view,spread,side,cut,lens:sky.aim(kind),
       openness:kind==='cutaway'?1:0,diagram:kind==='cutaway'?.95*step(level,0,.052)*(1-step(level,.94,1)):0,
       dusk:kind==='assembly'?.82*step(level,0,.79):0,still:paused}
   }
@@ -224,7 +244,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
   function turn(frame){
     if(act==='window'||!frame.view||frame.into)return frame
     const v=baseView=frame.view
-    const view={...v,yaw:v.yaw+orbit.yaw,alt:clamp(v.alt+orbit.alt,-1.47,1.48),
+    const view={...v,heading:v.yaw,yaw:v.yaw+orbit.yaw,alt:clamp(v.alt+orbit.alt,-1.47,1.48),
       width:v.width/orbit.zoom,sx:(v.sx||0)+orbit.sx,sy:(v.sy||0)+orbit.sy,
       bank:(v.bank||0)*(1-step(Math.abs(orbit.yaw)+Math.abs(orbit.alt),0,1.87))}
     return {...frame,view}
@@ -305,7 +325,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     momentum=null
     onSelect(null)
     if(act==='window'){
-      const base=bearing(stage.pane(seatIndex).x)
+      const base=bearing(stage.pane(seatIndex).x,stage.clock.views,stage.camera.aspect)
       orbit.yaw=clamp(orbit.yaw+dx*(seatIndex<panesPerSide?1.51:-1.51),-.97-base,.26-base)
       orbit.alt=clamp(orbit.alt+dy*1.14,-.21,.33)
       orbit.zoom=clamp(orbit.zoom+.68*Math.log(zoom),.43,1.43)

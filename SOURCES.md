@@ -27,6 +27,12 @@
 - [Airbus FAST, A380 special edition, November 2016](https://www.aircraft.airbus.com/sites/default/files/2022-04/Airbus-FAST_Special_A380-Nov16.pdf), page 40, identifies the eight main and seven upper ventilation zones. The model routes its own ducts and looms through the measured space between the deck structures, mouldings and shell. [ATSB A380 material](https://www.atsb.gov.au/taxonomy/term/327) and [system illustrations](https://studylib.net/doc/25657808/ata21-rtc23) informed the lower environmental equipment.
 - The sky illumination uses a locally toned copy of [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) from Poly Haven under CC0. The airport is a simplified, fictional presentation setting. The cruise and twilight skies are original 3D cloud renders. The wing tips rise a further 2.25 m in the airborne study. This is a chosen visual load case. The in-flight wing shape, fan speed and stowed-gear brackets are inferred.
 
+## Mont Blanc and the sky
+
+- [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), Skadi tiles N45E006, N45E007, N46E006 and N46E007, accessed 19 December 2026. See the [provider credits](docs/Terrain.txt) and [source attribution guide](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+- [Rebuild the relief](scripts/sky_terrain.py) with Python, NumPy and OpenCV. The script verifies the four source hashes and samples elevations at 25 m intervals over the central 28 km, then 150 m in the surrounding ranges. The browser builds a three-dimensional surface from the compressed height field on demand.
+- The views are composed for the camera. Flight paths, weather, snow cover and the time-compressed eclipse are simulated. The eclipse does not correspond to a specific date or location.
+
 ## Night flight
 
 - The [overnight Frankfurt to Singapore cabin photographs](https://quirrow.wordpress.com/2019/09/27/lufthansa-a380-first-class-from-frankfurt-to-singapore/) and [First Class review](https://www.pointhacks.com.au/reviews/lufthansa-a380-first-class-overview/) informed the suite lamps, amber and blue cabin lighting and flowers. The dimming levels, spotlight optics and two service panels beneath the front stairs are visual estimates.

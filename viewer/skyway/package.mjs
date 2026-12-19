@@ -62,7 +62,8 @@ for(const key of ['PROOF','RUSHES','DEBUG','TEST'])delete process.env[key]
 await import('./build.mjs')
 const required=new Set(['index.html','app.js','ui.css','model.html','model.js','model.css','air/air-worker.js','air/print-worker.js',
   flightDeckAudio,'air/world.webp','air/horizon.webp','air/sky-1.webp','air/sky-2.webp','air/sky-3.webp','air/tail.bin',
-  'air/sky.webp','air/clouds.webp','air/midnight.webp','air/storm.webp',
+  'air/sky.webp','air/clouds.webp','air/midnight.webp','air/storm.webp','air/mont-blanc.dem',
+  ...['clouds','polar','storm','alpenglow','sunshower','eclipse'].map(name=>'air/'+name+'-card.webp'),
   'air/panes.bin','air/panels.bin','air/wash.bin','air/cruise.jet','air/bank.jet','air/far.jet','air/ribs.jet','decks/decks-worker.js','details/decoder.js','find.bin','share.jpg',
   'line/through/walk-0.webp','line/through/sit-71A.webp','line/through/bed-1A.webp','sections/silhouettes.bin',
   'details/aisle.mesh','details/aisle-0.webp','details/aisle-1.webp','details/aisle-2.webp',
@@ -127,7 +128,7 @@ for(const entry of all){
     if(/(?:\/Users\/|\/home\/[a-z0-9._-]+\/|\.ts\.net\b|flightQA|modelQA|a380\.test)/i.test(text))
       throw Error('Development reference: '+rel)
   }
-  if(/\.(?:html|css|js|js\.LEGAL\.txt|txt|svg|json|bin|jet|mesh|png|jpg|webp|mp4|m4a|flac|pdf|wasm|vtt)$/.test(rel)===false)
+  if(/\.(?:html|css|js|js\.LEGAL\.txt|txt|svg|json|bin|jet|dem|mesh|png|jpg|webp|mp4|m4a|flac|pdf|wasm|vtt)$/.test(rel)===false)
     throw Error('Unexpected file in static build: '+rel)
   required.delete(rel)
   const hash=createHash('sha256')
@@ -142,7 +143,7 @@ for(const entry of all){
   digest.push(hash.digest('hex')+'  '+rel)
 }
 if(required.size)throw Error('Incomplete output: '+[...required])
-if(counts['.mp4']!==11+takes.length||counts['.vtt']!==2||counts['.m4a']!==5||counts['.flac']!==1||counts['.pdf']!==2||counts['.mesh']!==8||counts['.jet']!==4)throw Error('Missing media')
+if(counts['.mp4']!==11+takes.length||counts['.vtt']!==2||counts['.m4a']!==5||counts['.flac']!==1||counts['.pdf']!==2||counts['.mesh']!==8||counts['.jet']!==4||counts['.dem']!==1)throw Error('Missing media')
 const manifest=digest.sort().join('\n')+'\n'
 await fs.writeFile(destination+'.sha256',manifest)
 console.log(JSON.stringify({total,counts,files:digest.length,hash:createHash('sha256').update(manifest).digest('hex')},null,2))

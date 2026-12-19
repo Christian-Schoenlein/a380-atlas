@@ -1,0 +1,14 @@
+Alpenglow · Mont Blanc
+
+A380 Atlas uses Mapzen Terrain Tiles, accessed on 19 December 2026.
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+European elevation data from EU-DEM, produced with Copernicus data and
+information funded by the European Union. Global SRTM and GMTED2010
+data courtesy of the U.S. Geological Survey.
+
+A380 Atlas combined four Skadi tiles and resampled them on a local grid.
+Heights are rounded to the nearest metre. The viewer simulates the snow,
+clouds, light and flight path. The data providers have not endorsed this
+adaptation.

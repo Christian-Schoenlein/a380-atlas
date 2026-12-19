@@ -105,6 +105,18 @@ body[data-boot] :is(#hero h1,#explore,#landing){opacity:0;transform:translate3d(
   background:linear-gradient(90deg,#425886 0%,#776ca7 15%,#f99681 22%,#ffd294 27%,#a7d6ff 36%,
     #66b2f6 51%,#a4d6ff 64%,#ffc089 72%,#ee7c68 76%,#7263a6 85%,#425886 100%) center/calc(100% - 8px) 7px no-repeat
 }
+#eclipsePhase{display:flex;align-items:center;font-size:17px;font-weight:550;letter-spacing:-.03em;gap:8px}
+#eclipsePhase span{
+  width:19px;height:19px;border-radius:50%;position:relative;background:#ffedc8;
+  box-shadow:0 0 1px 1px #fff,0 0 9px #ffeacf9c,0 0 18px #ffbd864d;overflow:hidden
+}
+#eclipsePhase span:after{
+  content:"";position:absolute;inset:0;border-radius:50%;background:#102038;transform:translateX(var(--offset,0%))
+}
+#skyPanel.eclipsing #skySlider{
+  background-image:linear-gradient(90deg,#ffbd80,#fea786 13%,#a7c7fc 28%,#4c6284 38%,#36496e 50%,
+    #4c6284 62%,#a7c7fc 72%,#fea786 87%,#ffbd80)
+}
 #skySlider::-webkit-slider-thumb{height:18px;width:18px;box-shadow:0 2px 6px #0005,0 0 1px #0006}
 #skySlider::-moz-range-thumb{height:18px;width:18px;box-shadow:0 2px 6px #0005}
 #skies{display:grid;grid-template-columns:repeat(4,1fr);margin:0 -8px;gap:2px}
@@ -115,7 +127,7 @@ html[lang=de] #skies{grid-template-columns:auto 1fr auto 1fr;gap:0}
 html[lang=de] #skies button{padding-inline:6px;font-size:clamp(10px,3.1vw,12px)}
 #weather{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px -2px 6px}
 #weather button{
-  min-width:0;height:68px;position:relative;overflow:hidden;border-radius:12px;
+  min-width:0;height:64px;position:relative;overflow:hidden;border-radius:12px;
   align-items:flex-end;justify-content:flex-start;padding:0 0 8px 8px;
   font-size:clamp(10px,2.95vw,11.5px);font-weight:560;letter-spacing:-.02em;color:white;
   background:#102138;text-shadow:0 1px 5px #0a1627b3;line-height:1.15
@@ -123,11 +135,16 @@ html[lang=de] #skies button{padding-inline:6px;font-size:clamp(10px,3.1vw,12px)}
 #clouds{--picture:url(air/clouds-card.webp)}
 #polar{--picture:url(air/polar-card.webp)}
 #storm{--picture:url(air/storm-card.webp)}
+#alpenglow{--picture:url(air/alpenglow-card.webp)}
+#sunshower{--picture:url(air/sunshower-card.webp)}
+#eclipse{--picture:url(air/eclipse-card.webp)}
 #weather button:before{
   content:"";position:absolute;inset:0;transition:transform .5s var(--go);
   background:linear-gradient(transparent 27%,#05102026 46%,#040c19e0),var(--picture) center/cover
 }
-#weather span{position:relative}
+#weather span{position:relative;text-align:left}
+html[lang=de] #eclipse{container-type:inline-size}
+html[lang=de] #eclipse span{font-size:min(.955em,11.44cqw);letter-spacing:-.03em}
 #weather button[aria-checked=true]{box-shadow:0 0 0 1.5px #122033,0 0 0 3px var(--ink)}
 #weather button:focus-visible{outline-offset:4px}
 #stormSound{color:#c7d7e8}
@@ -155,6 +172,7 @@ html[lang=de] #skies button{padding-inline:6px;font-size:clamp(10px,3.1vw,12px)}
 }
 @media(max-width:365px),(max-height:580px) and (orientation:landscape){
   #skyTime{font-size:22px}
+  #eclipsePhase{font-size:15px;gap:6px}
   #skyNow{padding:0 9px;margin-left:4px}
   #skyLoading{width:14px;height:14px;margin:0 3px}
   .skyClock button:has(svg){width:40px}
@@ -166,13 +184,31 @@ html[lang=de] #skies button{padding-inline:6px;font-size:clamp(10px,3.1vw,12px)}
   #weather{gap:7px;margin:7px -1px 4px}
   #weather button{font-size:clamp(10px,1.31vw,11px);padding:0 0 6px 5px}
 }
-@media(max-height:395px) and (orientation:landscape){
+@media(max-height:635px) and (orientation:portrait){
+  #weather button{height:45px;padding-bottom:6px}
+  #weather{margin:5px -1px;gap:7px}
+  #skies svg{display:none}
+  #skies button{min-height:32px}
   #skyPanel{padding-block:3px 6px}
+  #skySlider{height:29px}
+}
+@media(max-height:478px) and (orientation:landscape){
   #weather button{height:44px}
+  #skies svg{display:none}
+  #skies button{min-height:32px}
+  #skyPanel{padding-block:3px 6px}
   body:has(#sky[aria-expanded=true]) #slider{
     width:min(268px,100vw - var(--sky-width) - 2*var(--side) - 10px);
     position:relative;right:calc(var(--sky-width) * .5)
   }
+}
+@media(max-height:358px) and (orientation:landscape){
+  #skyPanel{padding-block:0 2px}
+  .skyClock button{height:34px}
+  #skySlider{height:26px}
+  #weather{margin:5px -1px;gap:6px}
+  #weather button{height:39px}
+  #skies button{min-height:27px}
 }
 #transport{--reveal:0}
 #transport :is(.scrub,.controls button){opacity:var(--reveal);transition:opacity .34s}

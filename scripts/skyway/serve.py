@@ -16,7 +16,7 @@ TYPES = {
     '.webp': 'image/webp', '.json': 'application/json', '.mp4': 'video/mp4', '.m4a': 'audio/mp4', '.flac': 'audio/flac',
     '.pdf': 'application/pdf', '.wasm': 'application/wasm', '.vtt': 'text/vtt; charset=utf-8',
     '.jet': 'application/octet-stream', '.bin': 'application/octet-stream',
-    '.mesh': 'application/octet-stream'
+    '.mesh': 'application/octet-stream', '.dem': 'application/octet-stream'
 }
 TEXT = {'.js', '.html', '.css', '.txt', '.svg', '.json', '.vtt'}
 

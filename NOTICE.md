@@ -14,6 +14,7 @@ Airbus, Lufthansa, Star Alliance and Rolls-Royce names and marks identify the su
 
 - The Lufthansa crane and wordmark geometry in `assets/formed/crane.npz` and `assets/formed/titles.npz` uses contours from the [2018 Lufthansa mark](https://commons.wikimedia.org/wiki/File:Lufthansa_Logo_2018.svg). Wikimedia Commons lists the design as public domain for copyright purposes and flags trademark protection.
 - The toned sky in `assets/afternoon.hdr` derives from [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) by Poly Haven, available under [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- The Mont Blanc relief in `viewer/skyway/flight/terrain/mont-blanc.dem` is adapted from [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). See [elevation data credits](docs/Terrain.txt) for the upstream providers and modifications.
 - The moving map uses [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) public-domain coastline data.
 - Explore and both launch trailers feature “Rotation”, edited from music generated with [Eleven Music v2](https://elevenlabs.io/music-terms). The aircraft and cabin effects were synthesized for A380 Atlas.
 - The interactive flight deck uses effects generated with [ElevenLabs Sound Effects v3](https://elevenlabs.io/sound-effects), edited and mixed for A380 Atlas. The cockpit audio file is part of the media covered by the artwork notice above.

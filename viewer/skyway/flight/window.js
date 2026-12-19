@@ -1,6 +1,7 @@
 // The aircraft is already resident. Fit a short station of the upper cabin
 // against the same port wing rather than putting a photograph behind glass.
 import * as T from 'three'
+import {wetGlass} from './raindrops.js'
 import {localCamera} from '../details/poses.js'
 
 const {smootherstep:ease,smoothstep:step,lerp,clamp}=T.MathUtils
@@ -55,7 +56,7 @@ function extrusion(){
 }
 const lighting=`
  uniform vec4 weather,phenomena;
- uniform vec3 sunlight;
+ uniform vec3 sunlight,skies,ages;
  uniform float cabin;
 `
 const vertexShader=`
@@ -132,6 +133,9 @@ const fragmentShader=`${lighting}
      cabinLight*=1.-storm*vec3(.69,.61,.47)-cloud*.17;
      cabinLight+=vec3(.48,.63,1.)*weather.w*(ao*.46+lip*.37+rim*.71);
      c=mix(c,cabinLight,weather.x);
+     c*=mix(vec3(1.),mix(vec3(.667,.571,.493),vec3(.291,.422,.722),weather.z),skies.z);
+     c*=mix(vec3(1.),vec3(.54,.65,.787)+.165*outer,skies.y);
+     c+=skies.x*(c*vec3(-.47,-.42,.04)+vec3(.32,.058,.022)*(rim+.35*outer)*(.8-.5*ages.x)*bounce);
    }
    gl_FragColor=vec4(c,1.);
  }`
@@ -196,6 +200,7 @@ export function aircraftWindow(){
   const group=new T.Group()
   group.position.copy(port)
   const uniforms={weather:{value:new T.Vector4()},phenomena:{value:new T.Vector4()},
+    skies:{value:new T.Vector3()},ages:{value:new T.Vector3()},
     sunlight:{value:new T.Vector3()},cabin:{value:0}}
   const rim=new T.Mesh(extrusion(),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide}))
   const panes=glass(uniforms)
@@ -232,6 +237,8 @@ export function aircraftWindow(){
     uniforms.weather.value=light.weather
     uniforms.phenomena.value=light.phenomena
     uniforms.sunlight.value=light.sun
+    uniforms.skies.value=light.skies
+    uniforms.ages.value=light.ages
 
     const pose=portView(camera.aspect,progress)
     const {eye,target}=pose
@@ -263,11 +270,22 @@ export function aircraftWindow(){
     rotation.set(1,0,0,0,c,-s,0,s,c)
     sky.uniforms.axes.value.premultiply(rotation)
   }
+  let drops
+  function clearRain(){
+    drops?.dispose()
+    drops=null
+  }
+  function rain(renderer,camera,time,amount,vapor){
+    if(!amount)return clearRain()
+    drops??=wetGlass(group,panes[0].geometry)
+    drops.draw(renderer,camera,time,amount,vapor)
+  }
   function dispose(){
+    clearRain()
     for(const obj of [rim,panes[0],lining]){
       obj.geometry.dispose()
       obj.material.dispose()
     }
   }
-  return {group,update,look,rollSky,dispose}
+  return {group,update,look,rollSky,rain,clearRain,dispose}
 }

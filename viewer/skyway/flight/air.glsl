@@ -8,6 +8,7 @@ uniform highp sampler2D shade;
 uniform vec3 sunDirection,sunlight;
 uniform vec4 climate;
 uniform vec4 phenomena;
+uniform vec3 skies,ages;
 uniform float byWindow;
 #define BANK_STEPS 28
 // CLOUD FIELD
@@ -333,7 +334,7 @@ void main() {
       float shade=smoothstep(.001,.043,radiance);
       float row=.44+.56*hash(vec2(floor(-printUV.z),sign(assembled.y)));
       vec3 warm=vec3(1.,.676,.384)*(.52+shade*1.42)*row;
-      cabin+=lamps*(warm+cabin*vec3(1.92,1.5,.85));
+      cabin+=lamps*((1.+2.7*skies.z+1.45*skies.x)*warm+cabin*vec3(1.92,1.5,.85));
     }
     surface=mix(surface,cabin,through*(1.-dispersion));
     opacity=1.-through*dispersion*(1.-diagram);

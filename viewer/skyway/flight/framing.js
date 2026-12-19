@@ -1,5 +1,6 @@
 import {Matrix4,PerspectiveCamera,Vector3,MathUtils} from 'three'
 import {pose,flying} from './director.js'
+import {eclipseLens} from './sky-scenes.js'
 import edge from './extent.json' with {type:'json'}
 
 const neutral={zoom:1,sx:0,sy:0,roll:0}
@@ -18,6 +19,33 @@ export function weatherView(base,polar,t,aspect){
     sy:mix(base.sy,polar?Math.min(.046,.089/aspect):.003*t,wide),
     bank:mix(base.bank,(polar?-.017+.032*t:.047+.032*t)*hand,wide),
     width:mix(base.width,Math.max(43.5*aspect,polar?87-3*t:88-4*t),wide)}
+}
+
+// Match the long lens used to see the corona and the closer, wider
+// viewpoint for the rainbow. Keep each preset symmetric after Explore.
+export function sceneView(base,scene,t,aspect){
+  const hand=Math.sin(base.yaw)>0?1:-1
+  const portrait=1-step(aspect,.6,1.32)
+  const alpine=scene==='alpenglow',rain=scene==='sunshower'
+  const angle=alpine?2.412+.05*t:rain?2.462+.076*t:2.381+.04*t
+  const width=alpine?94-3*t:rain?98-3*t:95-5*t
+  const distance=alpine?132:rain?97+2*t:443+18*t
+  const alt=alpine?-.012+.006*t:rain?.088+.004*t:.0065+.0015*t
+  const bank=alpine?-.061-.012*t:rain?.046+.017*t:.015*t
+  const sx=alpine?-.08-.006*t:rain?-.105-.013*t:-.055
+  const sy=alpine?.005-.006*t:rain?.027:.02+.004*t
+  return {...base,
+    yaw:hand>0?angle:2*Math.PI-angle,distance,
+    alt:alt+portrait*(alpine?.028:rain?.029:.017),
+    bank:hand*mix(bank,-.478,portrait),
+    width:mix(Math.max(width,45*aspect),alpine?83:rain?86:79,portrait),
+    sx:hand*mix(sx,rain?-.113:-.067,portrait),sy:mix(sy,-.025/aspect,portrait)}
+}
+
+export function assemblyEclipse(view,aspect){
+  const narrow=1-step(aspect,.62,1.31)
+  return {...view,bank:mix(.03,-.35,narrow),alt:.139,
+    width:Math.max(view.width,193),sx:-.047,sy:mix(.073,.017,narrow)}
 }
 
 // Leave the horizon in the space between the controls on a phone. In
@@ -41,23 +69,40 @@ export function besideSky(view,kind,panel,dock,w,h){
   const left=panel.offsetParent.offsetLeft+panel.offsetLeft-10-w/2
   const bottom=panel.offsetParent.offsetTop+panel.offsetTop+panel.offsetHeight+10-h/2
   const floor=(dock?.offsetTop||h)-h/2-9,margin=10-w/2
-  const roll=kind==='assembly'&&w<h&&floor-bottom<w*.8?-.12-view.bank:0
+  const event=panel.classList.contains('eclipsing')
+  const roll=kind==='assembly'&&!event&&w<h&&floor-bottom<w*.8?-.12-view.bank:0
   const camera=new PerspectiveCamera(50,w/h)
   const points=[]
   const limits=[view]
-  if(kind==='flight'){
+  if(event&&kind==='flight'){
+    limits.length=0
+    for(const t of [-1,0,1])limits.push(sceneView(view,'eclipse',t,w/h))
+  }else if(event&&kind==='assembly')limits[0]=assemblyEclipse(view,w/h)
+  else if(kind==='flight'){
     limits.push({...view,alt:.098})
-    for(const t of [-1,1])limits.push(weatherView(view,false,t,w/h),weatherView(view,true,t,w/h))
+    for(const t of [-1,1]){
+      limits.push(weatherView(view,false,t,w/h),weatherView(view,true,t,w/h))
+      for(const scene of ['alpenglow','sunshower'])limits.push(sceneView(view,scene,t,w/h))
+    }
   }
   for(const limit of limits){
     pose(camera,{...limit,bank:limit.bank+roll})
+    if(event){
+      // Include the complete contact path and its corona in the fitting
+      // bounds, so opening the controls never masks the event on a phone.
+      const lens=eclipseLens(kind,Math.sign(Math.sin(view.yaw)),w/h)
+      const sun=new Vector3(Math.cos(lens.az),Math.sin(lens.az),lens.height)
+        .multiplyScalar(1000).add(camera.position).project(camera)
+      const radius=1.86*w*lens.radius*limit.distance/limit.width
+      points.push({x:sun.x*w/2+radius,y:-sun.y*h/2-radius})
+    }
     for(const point of edge[kind]){
       const p=new Vector3(...point).project(camera)
       points.push({x:p.x*w/2,y:-p.y*h/2})
     }
   }
   const low=Math.max(...points.map(p=>p.y)),west=Math.min(...points.map(p=>p.x))
-  if(roll){
+  if(roll||left+w/2<w*.20&&floor-bottom<w*.53){
     const top=Math.min(...points.map(p=>p.y)),east=Math.max(...points.map(p=>p.x))
     const zoom=MathUtils.clamp(Math.min((w-20)/(east-west),(floor-bottom)/(low-top)),.25,1)
     return {zoom,roll,sx:(west+east)*zoom/(2*w),sy:(bottom+floor-(low+top)*zoom)/(2*w)}

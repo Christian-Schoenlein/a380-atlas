@@ -4,6 +4,7 @@ import {skyMaterial} from './sky.js'
 import {leaders,stormCell} from './lightning.js'
 import {crystals,windowGlow} from './precipitation.js'
 import {cloudBank} from './cloud-bank.js'
+import {scenes} from './sky-scenes.js'
 
 const {lerp:mix,smoothstep:step,smootherstep:ease}=T.MathUtils
 const V=T.Vector3
@@ -47,11 +48,14 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
   const original=skin.sunDirection.value.clone(),power=skin.sunlight.value.clone()
   const exposed=new T.Scene()
   const weather=skin.climate.value,effects=skin.phenomena.value
-  const light={sun:original.clone(),weather,phenomena:effects}
+  const light={sun:original.clone(),weather,phenomena:effects,skies:skin.skies.value,ages:skin.ages.value}
+  const views=scenes(skin,report)
+  let alps,terrain,terrainError=false,lens
   const cycle=stormCell(report)
   const uniforms={
     ...sky.uniforms,climate:skin.climate,strike:skin.strike,
     phenomena:skin.phenomena,bank:skin.bank,bankView:{value:null},
+    skies:skin.skies,ages:skin.ages,bowSun:skin.bowSun,eclipseSun:skin.eclipseSun,sunRadius:{value:.00468},
     sun:{value:light.sun},moon:{value:new V(-.734,-.55,.389).normalize()},
     solar:{value:new T.Vector4()},cloudFill:{value:new V()},cloudBeam:{value:new V()},
     veilColor:{value:new V()},sidereal:{value:0},morning:{value:0},probe:{value:false},leader:{value:0},
@@ -62,6 +66,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
   let minute=cruise,storm=0,mixIn=0,running=false,transition,side=1,dirty=false
   let cloud=0,polar=0,cloudAge=0,auroraAge=0,windowSide=0,windowTime=0,bank,occupied=0
   let lastMinute,lastStorm,lastSide,lastTravel
+  const lastSky=new V(),lastAge=new V()
   let moving=false,elapsed=0
   const cache=new Set()
   let upload=Promise.resolve(),decode=Promise.resolve()
@@ -137,11 +142,35 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
         redraw()
         return
       }
-      report?.({loading:false})
       if(requested)change(...requested)
+      if(!requested)report?.({loading:false})
       redraw()
     })
     return loading
+  }
+  // This is the only setting with a geographic data download. Keep
+  // the current sky alive until the terrain and both shaders are ready.
+  function relief(){
+    if(terrain)return
+    report?.({loading:true})
+    terrain=import('./alps.js').then(({loadAlps})=>{
+      signal.throwIfAborted()
+      return loadAlps({base,signal,renderer,link,touch,scene,camera,vapor:sky.uniforms.vapor.value})
+    }).then(chart=>{
+      if(disposed||signal.aborted){chart.dispose();return}
+      alps=chart
+    }).catch(error=>{
+      if(!disposed&&!signal.aborted)console.warn('Mont Blanc:',error)
+    }).finally(()=>{
+      terrain=null
+      if(disposed||signal.aborted||!requested)return
+      const next=requested
+      requested=null
+      terrainError=!alps
+      report?.({loading:false,error:terrainError})
+      if(alps)change(...next)
+      redraw()
+    })
   }
   function change(state,seconds=0){
     if(!ready){
@@ -149,8 +178,18 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
       if(requested)prepare()
       return
     }
-    requested=null
     const {active,cycle,minute:target,effect}=state
+    if(active&&effect==='alpenglow'&&!alps){
+      requested=[state,seconds]
+      relief()
+      return
+    }
+    if(terrainError||terrain&&requested){
+      terrainError=false
+      report?.({loading:false})
+    }
+    requested=null
+    views.change(state)
     running=active&&cycle
     if(effect==='clouds'&&!cloud&&transition?.cloud!==1)cloudAge=0
     // Blend in and out of the original artwork at a fixed solar angle.
@@ -170,10 +209,13 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     occupied=windowSide=seatSide
     if(!ready)return
     if(flying){
+      const shifting=!!transition
+      let progress=1
       if(flyout!==null)side=flyout?-1:1
       if(transition){
         const tr=transition
         const u=tr.duration?ease(tr.age+=dt,0,tr.duration):1
+        progress=u
         minute=tr.at(u)
         storm=mix(tr.first,tr.final,u)
         cloud=mix(tr.fromCloud,tr.cloud,u)
@@ -188,6 +230,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
         minute=wrap(minute+20*dt)
         report?.({minute})
       }
+      views.advance(dt,playing,progress,shifting)
       elapsed=playing?dt:0
       if(cloud>0){
         // A paused or reduced-motion first visit should catch the lit
@@ -210,6 +253,8 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     if(!alpha){
       effects.set(0,0,0,0)
       skin.bank.value.z=0
+      views.reset()
+      alps?.update(views.ridge)
       light.sun.copy(original)
       windows.mesh.visible=ice.mesh.visible=false
       skin.sunDirection.value.copy(original)
@@ -270,11 +315,15 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     tint.z*=1-golden*.10
     tint.lerp(lower.set(.166,.274,.481),dark)
     tint.lerp(lower.set(.58,.72,.92).lerp(thunderhead,dark),storm)
+    lens??=views.aim('flight',side,camera.aspect)
+    views.lighting({minute,side,windowSide,alpha:mixIn,weather,lamp,energy,tint,lens})
+    uniforms.sunRadius.value=lens.radius
     skin.skyGain.value.copy(white).lerp(tint,mixIn)
     lower.copy(tint).multiplyScalar(.83+.12*high)
     lower.x+=golden*.295+dark*.105
     lower.y+=golden*.083+dark*.038
     lower.z*=1-.192*golden
+    views.bounce(lower,tint,weather.z)
     skin.groundGain.value.copy(white).lerp(lower,mixIn)
     skin.sunDirection.value.copy(original).lerp(lamp,mixIn).normalize()
     skin.sunlight.value.copy(power).lerp(energy,mixIn)
@@ -282,8 +331,14 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
       .multiplyScalar(.59+.41*twilight).lerp(lower.set(.24,.336,.515),dark)
       .lerp(lower.set(.49,.567,.68).multiplyScalar(1-.64*dark),storm)
   }
-  function capture(time,glow,clearance=0){
+  function capture(time,glow,clearance=0,heading,seat){
     if(!weather.x)return
+    if(alps){
+      const ridge=views.ridge
+      ridge.heading=heading
+      ridge.station=seat?.x
+      alps.update(ridge)
+    }
     cycle(elapsed,storm,!reduced.matches,camera,uniforms)
     // Both sides of a focus pull draw at the same instant.
     elapsed=0
@@ -305,7 +360,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     }
     const canvas=renderer.domElement
     windows.update(weather.x*glow*Math.max(weather.z,.28*storm),canvas.height)
-    ice.update(time,weather,windowSide?1:glow,canvas)
+    ice.update(time,weather,windowSide?1:glow,canvas,views.precipitation)
     // The probe is small and only needs updates on a change of illumination
     // or a substantial translation. Glossy materials use its linear mip chain.
     if(!probe){
@@ -316,7 +371,8 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     }
     const course=windowSide?windowSide*2:side
     if(!lastSide||Math.abs(lastMinute-minute)>.88||Math.abs(lastStorm-storm)>.027||
-      lastSide!==course||Math.abs(time-lastTravel)>(windowSide||effects.z?.32:1.24)){
+      lastSky.distanceToSquared(light.skies)>.0009||lastAge.distanceToSquared(light.ages)>.0004||
+      lastSide!==course||Math.abs(time-lastTravel)>(windowSide||effects.z||views.shower?.32:1.24)){
       const before=renderer.getRenderTarget()
       uniforms.probe.value=true
       const strength=weather.w
@@ -329,6 +385,8 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
         uniforms.probe.value=false
       }
       lastMinute=minute;lastStorm=storm;lastSide=course;lastTravel=time
+      lastSky.copy(light.skies)
+      lastAge.copy(light.ages)
     }
     skin.atmosphere.value=probe.texture
   }
@@ -339,20 +397,30 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     ice?.dispose()
     windows?.dispose()
     bank?.dispose()
+    alps?.dispose()
     sky.sky.material=ambient
     material?.dispose()
     probe?.dispose()
   }
-  return {advance,prepare,change,capture,dispose,light,
-    vantage(hand){
-      if(windowSide===hand||!weather.x)return
+  return {advance,prepare,change,capture,dispose,light,views,
+    get shower(){return views.shower},
+    aim(kind){
+      if(views.eclipse||views.shower)return views.aim(kind,side,camera.aspect)
+    },
+    vantage(seat,exterior){
+      if(!weather.x)return
+      const hand=Math.sign(seat?.y||0)
+      const next=hand?views.aim('window',hand,camera.aspect,seat.bearing):exterior||lens
+      if(windowSide===hand&&next.az===lens.az&&next.bow===lens.bow&&next.radius===lens.radius)return
       windowSide=hand
+      lens=next
+      lastSide=null
       illuminate()
     },
     leave(duration){change({active:false,minute},duration)},
     restore(){lastSide=null;bank?.restore()},
     get moving(){return moving},
-    get waiting(){return !ready&&!!requested},
+    get waiting(){return !!requested},
     get changing(){return moving||(running||windowSide)&&elapsed>0},
     get polar(){return effects.z},
     get clouds(){return effects.x},

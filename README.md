@@ -14,6 +14,8 @@ Watch the A380 [break through the clouds at sunset](https://a380.christianschoen
 
 Open **Sky** to run a full day in 72 seconds. Try [sunrise](https://a380.christianschoenlein.de/#flight/sunrise) or [polar night](https://a380.christianschoenlein.de/#flight/night/polar). In a [thunderstorm](https://a380.christianschoenlein.de/#flight/night/storm), tap the speaker to hear the thunder.
 
+Catch the last light on [Mont Blanc](https://a380.christianschoenlein.de/#flight/alpenglow) or watch a [rainbow through the raindrops](https://a380.christianschoenlein.de/#window/sunshower/w167). During the [total solar eclipse](https://a380.christianschoenlein.de/#flight/eclipse), drag the slider in **Sky** to hold the moment the last sliver of sunlight disappears.
+
 [Start the engines](https://a380.christianschoenlein.de/#cockpit). Follow the illuminated switches from a dark flight deck to four running engines, then try the thrust levers in free play. This is a simplified, time-compressed simulation at the gate.
 
 [Make a virtual boarding pass](https://a380.christianschoenlein.de/#pass). Pick any of the 509 seats and share the view with a friend. The link and QR code include the name you enter, so a nickname works too.
@@ -73,6 +75,7 @@ Local builds link to the original site's public notices. For a deployment, revie
 | Camera moves and Zero G separation | [Tour director](viewer/skyway/flight/director.js) and [separation](viewer/skyway/flight/separation.js) |
 | Sky and window views | [Sky controls](viewer/skyway/skylight.js), [lighting](viewer/skyway/flight/climate.js), [atmosphere](viewer/skyway/flight/solar.glsl) and [window](viewer/skyway/flight/window.js) |
 | Cloud bank and northern lights | [Volume rendering](viewer/skyway/flight/cloud-bank.js) and [aurora](viewer/skyway/flight/aurora.glsl) |
+| Alpenglow, Sunshower and Total eclipse | [Scenes](viewer/skyway/flight/sky-scenes.js), [Mont Blanc](viewer/skyway/flight/alps.js), [rain on the glass](viewer/skyway/flight/raindrops.glsl) and [corona](viewer/skyway/flight/eclipse.glsl) |
 | Streaming and baked lighting | [Geometry streaming](viewer/skyway/stream/README.md) and [lighting transfer](viewer/skyway/transfer/README.md) |
 | Seatback cameras and music | [Camera feeds](viewer/skyway/inflight/feeds/README.md) and [sound synthesis](viewer/skyway/inflight/music/README.md) |
 

@@ -1,6 +1,7 @@
 import {icon,setIcon} from './symbols.js'
 import {site} from './lang/site.js'
 import {cruise} from './flight/climate.js'
+import {specialTimes,daylight} from './flight/sky-scenes.js'
 import {stormAudio} from './flight/thunder.js'
 import {airborne,validPane,wingSeat} from './flight/views.js'
 
@@ -10,19 +11,40 @@ const pad=i=>String(i).padStart(2,'0')
 const time=value=>pad(Math.floor(value/60))+':'+pad(Math.floor(value%60))
 const defaults=()=>({active:false,minute:cruise,effect:'',cycle:false,now:false})
 const night=minute=>minute<=320||minute>=1120
+const eclipse=paused=>({effect:'eclipse',minute:specialTimes.eclipse,
+  progress:paused?.3:0,animate:true,now:false,cycle:false})
 const localTime=()=>{
   const now=new Date()
   return now.getHours()*60+now.getMinutes()
 }
 
 function read(hash){
-  const [,view,key,effect='',index]=/^#([a-z]+)(?:\/(sunrise|day|sunset|night|original|(?:[01]\d|2[0-3])[0-5]\d)(?:\/(storm|clouds|polar))?)?(?:\/w(\d{1,3}))?$/.exec(hash)||[]
-  if(!airborne(view)||index!==undefined&&(view!=='window'||!validPane(+index)))return defaults()
-  const pane=view==='window'?Number(index??wingSeat):undefined
-  if(!key&&view==='window')return {...defaults(),active:true,minute:presets.sunset,pane}
-  if(!key||key==='original')return {...defaults(),pane}
+  const parts=hash.slice(1).split('/')
+  const view=parts.shift()
+  if(!airborne(view))return defaults()
+  const state=defaults()
+  if(view==='window'){
+    state.pane=/^w\d{1,3}$/.test(parts.at(-1))?Number(parts.pop().slice(1)):wingSeat
+    if(!validPane(state.pane))return defaults()
+    if(!parts.length)parts.push('sunset')
+  }
+  if(!parts.length||parts.length===1&&parts[0]==='original')return state
+  const [key,option]=parts
+  if(parts.length>2)return defaults()
+  if(Object.hasOwn(specialTimes,key)){
+    const value={...state,active:true,minute:specialTimes[key],effect:key}
+    if(option!==undefined){
+      if(key!=='eclipse'||!/^p\d{1,4}$/.test(option))return defaults()
+      const progress=Number(option.slice(1))/1000
+      return progress<=1?{...value,progress,animate:false}:defaults()
+    }
+    if(key==='eclipse')return {...value,...eclipse(matchMedia('(prefers-reduced-motion: reduce)').matches)}
+    return value
+  }
+  if(!Object.hasOwn(presets,key)&&!/^(?:[01]\d|2[0-3])[0-5]\d$/.test(key))return defaults()
+  if(option!==undefined&&!['storm','clouds','polar','alpenglow','sunshower'].includes(option))return defaults()
   const minute=presets[key]??Number(key.slice(0,2))*60+Number(key.slice(2))
-  return {...defaults(),active:true,minute,effect,pane}
+  return {...state,active:true,minute,effect:option||''}
 }
 
 // Share one frame of a moving sky. No device time zone, clock preferences
@@ -32,6 +54,7 @@ export function skyPanel({getPlayer,refresh,onOpen}){
   const button=$('sky'),panel=$('skyPanel'),slider=$('skySlider'),effects=$('weather').children
   const play=$('skyPlay'),reset=$('skyReset'),now=$('skyNow'),retry=$('skyRetry')
   const sound=$('stormSound'),audio=stormAudio()
+  const phase=$('eclipsePhase'),clockText=$('skyTime')
   let state=read(location.hash),symbol='sun',label='',timer,audible=false
   const clock=()=>getPlayer()?.stage.clock
   function volume(on){
@@ -44,13 +67,33 @@ export function skyPanel({getPlayer,refresh,onOpen}){
     const minute=Math.floor(state.minute)
     const mark=state.active?shorthand.get(minute)||time(minute).replace(':',''):'original'
     const pane=view==='window'&&validPane(state.pane)&&state.pane!==wingSeat?'/w'+state.pane:''
+    if(state.effect==='eclipse'){
+      const at=Math.round(state.progress*1000)
+      const held=!state.animate||getPlayer()?.paused
+      return view+'/eclipse'+(held?'/p'+at:'')+pane
+    }
+    if(specialTimes[state.effect]===minute)return view+'/'+state.effect+pane
     return view+'/'+mark+(state.effect?'/'+state.effect:'')+pane
+  }
+  function showPhase(){
+    const n=Math.round(1000*state.progress)
+    if(slider.valueAsNumber!==n)slider.value=n
+    slider.setAttribute('aria-valuetext',Math.round(n/10)+'%')
+    const t=state.progress*2-1
+    phase.style.setProperty('--offset',(t*t*t*74).toFixed(2)+'%')
   }
   function display(){
     const minute=Math.floor(state.minute)
     const text=time(minute)
-    if($('skyTime').textContent!==text){
-      $('skyTime').textContent=text
+    const event=state.effect==='eclipse'
+    panel.classList.toggle('eclipsing',event)
+    phase.hidden=!event
+    clockText.hidden=event
+    slider.max=event?1000:1439
+    slider.setAttribute('aria-label',site(event?'Eclipse phase':'Time of day'))
+    if(event)showPhase()
+    else{
+      clockText.textContent=text
       slider.value=minute
       slider.setAttribute('aria-valuetext',text)
     }
@@ -66,10 +109,12 @@ export function skyPanel({getPlayer,refresh,onOpen}){
     if(!storm&&audible)volume(false)
     now.setAttribute('aria-pressed',String(state.now))
     reset.hidden=!state.active
-    const running=state.cycle&&!getPlayer()?.paused
-    const name=running?'Pause the day':'Play a day'
+    const running=(event?state.animate:state.cycle)&&!getPlayer()?.paused
+    const replay=event&&state.progress===1
+    const name=event?(replay?'Replay eclipse':running?'Pause eclipse':'Play eclipse'):
+      running?'Pause the day':'Play a day'
     if(name!==label){
-      setIcon(play,running?'pause':'play',site(name))
+      setIcon(play,replay?'replay':running?'pause':'play',site(name))
       label=name
     }
     for(const preset of $('skies').children){
@@ -83,7 +128,7 @@ export function skyPanel({getPlayer,refresh,onOpen}){
     if(save)refresh()
     if(state.now&&!button.hidden){
       timer=setTimeout(()=>{
-        state.minute=localTime()
+        chooseTime(localTime(),true)
         send(.5)
       },60050-Date.now()%60000)
     }
@@ -110,7 +155,8 @@ export function skyPanel({getPlayer,refresh,onOpen}){
   },true)
   function chooseTime(minute,live=false){
     state={...state,active:true,cycle:false,now:live,minute}
-    if(state.effect==='polar'&&!night(minute))state.effect=''
+    if(state.effect==='eclipse'||state.effect==='polar'&&!night(minute)||
+      state.effect==='sunshower'&&!daylight(minute))state.effect=''
   }
   for(const preset of $('skies').children)preset.onclick=()=>{
     chooseTime(presets[preset.dataset.sky])
@@ -121,7 +167,10 @@ export function skyPanel({getPlayer,refresh,onOpen}){
     send(1.3)
   }
   slider.oninput=()=>{
-    chooseTime(slider.valueAsNumber)
+    if(state.effect==='eclipse'){
+      state.progress=slider.valueAsNumber/1000
+      state.animate=false
+    }else chooseTime(slider.valueAsNumber)
     send(0,false)
   }
   slider.onchange=refresh
@@ -133,6 +182,13 @@ export function skyPanel({getPlayer,refresh,onOpen}){
   play.onclick=()=>{
     const player=getPlayer()
     const paused=player?.paused
+    if(state.effect==='eclipse'){
+      if(state.progress===1)state.progress=0
+      state.animate=paused||!state.animate
+      if(paused)player.pause(false)
+      send()
+      return
+    }
     state={...state,active:true,cycle:paused||!state.cycle,now:false}
     if(paused)player.pause(false)
     send(state.cycle?.8:0)
@@ -141,7 +197,10 @@ export function skyPanel({getPlayer,refresh,onOpen}){
     const effect=state.effect===choice.id?'':choice.id
     if(effect==='polar'&&!night(state.minute))chooseTime(presets.night)
     if(effect==='clouds'&&(!state.active||state.effect==='polar'))chooseTime(presets.sunset)
+    if(effect==='alpenglow')chooseTime(specialTimes.alpenglow)
+    if(effect==='sunshower'&&(!state.active||state.minute<410||state.minute>1020))chooseTime(specialTimes.sunshower)
     state={...state,active:true,effect}
+    if(effect==='eclipse')Object.assign(state,eclipse(getPlayer()?.paused))
     send(1.42)
   }
   sound.onclick=()=>{
@@ -156,7 +215,7 @@ export function skyPanel({getPlayer,refresh,onOpen}){
   return {close,url,display,
     suspend(value){
       audio.pause(value)
-      if(value&&state.cycle)refresh()
+      if((value&&state.cycle)||state.effect==='eclipse')refresh()
     },
     get open(){return !panel.hidden},
     get pane(){return state.pane??wingSeat},
@@ -179,9 +238,11 @@ export function skyPanel({getPlayer,refresh,onOpen}){
     restore(hash){
       const target=read(hash)
       const player=getPlayer()
-      if(player?.act==='window'&&target.pane!==undefined&&target.pane!==state.pane)
-        player.show('window',{pane:target.pane,replay:true,animate:false})
+      // show() can pause synchronously for reduced motion. A pause writes
+      // the share link, so install the incoming phase and pane first.
+      const move=player?.act==='window'&&target.pane!==undefined&&target.pane!==state.pane
       state=target
+      if(move)player.show('window',{pane:target.pane,replay:true,animate:false})
       send(0,false)
     },
     attach(){
@@ -189,7 +250,15 @@ export function skyPanel({getPlayer,refresh,onOpen}){
       send(0,false)
       if(!panel.hidden)clock()?.prepare()
     },
-    report({minute,loading,error,strike,pan}){
+    report({minute,loading,error,strike,pan,progress}){
+      if(progress!==undefined&&state.effect==='eclipse'){
+        state.progress=progress
+        if(progress===1){
+          state.animate=false
+          display()
+          refresh()
+        }else if(!panel.hidden)showPhase()
+      }
       if(strike!==undefined)audio.strike(strike,pan)
       if(loading!==undefined){
         $('skyLoading').hidden=!loading

@@ -54,6 +54,10 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
   const lose=e=>{
     e.preventDefault()
     lost=true
+    // Framebuffer copies belong to this context. Release their listeners
+    // before Three creates new GPU handles for the restored canvas.
+    resources.window?.clearRain()
+    transition.release()
     onLoss()
   }
   function resize(w,h,quality=factor){
@@ -153,6 +157,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
   const fixedCamera=new T.PerspectiveCamera()
   function draw(state,time,{preview=false,held=false,stamp}={}){
     if(disposed||lost)return
+    if(!state.into&&!state.seat)resources.window?.clearRain()
     const grading=stamp!==undefined
     const scan=state.detail==='section'&&!!section
     // Both passenger decks are already resident before this cut. Keep the
@@ -212,7 +217,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     const switchover=pass?1-pass.rejoin:transfer
     const boarding=lock>0&&switchover>0
     const closeUp=detail&&resources[detail]
-    clock.vantage(Math.sign(state.seat?.y||0))
+    clock.vantage(state.seat,state.lens)
     if(state.seat&&closeUp)closeUp.look(camera,state.seat,clock.light)
     else if(closeUp)closeUp.update(camera,progress,time,offset,rotorAngle,switchover||1,
       pass?detail==='cockpit'?step(pass.t,22.72,23.88):1-step(pass.t,18.05,18.75):1,pass)
@@ -307,14 +312,15 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     const glow=pass||closeUp?0:state.take&&state.release!==undefined?1-step(state.release,5.74,6.1):1-step(spread,0,.26)
     const atmosphere=air.surface.climate.value
     const night=clock.custom*Math.max(atmosphere.z,atmosphere.y*.61)
-    wind.update(time,glow*(1-.49*night),clock.haze,clock.custom)
+    wind.update(time,glow*clock.views.trail*(1-.49*night),clock.haze,clock.custom)
     bulbs.update(time,glow*(1+night*1.12),canvas.height)
     sky.uniforms.density.value=pass?.23+.77*step(pass.t,16.91,18.85)*(1-step(pass.t,20.72,23.41)):
       closeUp&&!atGlass?.23:1-.77*step(lock,.827,1)
     sky.update(camera,time,dusk*(1-.56*clock.custom))
     if(atGlass&&!state.seat)closeUp.rollSky(sky,progress)
-    clock.capture(time,glow,-26*openness-64*spread)
+    clock.capture(time,glow,-26*openness-64*spread,view?.heading??view?.yaw,state.seat)
     renderer.render(scene,camera)
+    if(atGlass&&state.seat)closeUp.rain(renderer,camera,time,clock.shower,wind.cloud)
     return renderer.info.render
   }
 

@@ -6,7 +6,7 @@ Serve the contents of `build/flight7/` over HTTPS after [building from source](.
 
 1. Choose a static host or object store that has room for about 8,400 files and an individual file of at least 221 MB. The complete folder is about 4.6 GB. Assets load on demand.
 2. Upload the contents of the folder together. Keep the capitalization and spaces in filenames. The site works at the domain root or under a subfolder ending in a slash. Set the directory index to `index.html`.
-3. Serve JavaScript as `text/javascript` or `application/javascript`, CSS as `text/css`, WebP as `image/webp`, MP4 as `video/mp4`, VTT captions as `text/vtt`, FLAC as `audio/flac` and M4A as `audio/mp4`. Allow byte ranges for films and music. Serve `.bin`, `.jet` and `.mesh` as `application/octet-stream`. Keep their internal compression intact.
+3. Serve JavaScript as `text/javascript` or `application/javascript`, CSS as `text/css`, WebP as `image/webp`, MP4 as `video/mp4`, VTT captions as `text/vtt`, FLAC as `audio/flac` and M4A as `audio/mp4`. Allow byte ranges for films and music. Serve `.bin`, `.jet`, `.dem` and `.mesh` as `application/octet-stream`. Keep their internal compression intact.
 4. Preserve same-origin access for modules, workers and the model frame. Enable gzip or Brotli for text. Let browsers revalidate HTML and boot scripts and cache content-hashed files in `code/`. Keep missing-file responses as 404s.
 
 There is no backend or account setup. For an offline, double-click version, use **Start here.html** in the separate A380 Light edition.
@@ -35,6 +35,10 @@ In **Flight**, tap a cabin window to look out from that spot. The 202 positions 
 
 **Cloud break** takes the aircraft through a moving bank of clouds. **Polar night** brings out the northern lights and switches to night if needed. **Thunderstorm** works at any hour. Tap the speaker beside the clock to hear the wind and delayed thunder. Select a weather scene again to turn it off.
 
+**Alpenglow** starts at 18:13 above Mont Blanc. Drag the clock to see the mountains at another hour. **Sunshower** brings out a rainbow in daylight. Choose **Window** to watch the water run across the glass. Selecting sunrise or sunset keeps the rain. Choosing night clears it.
+
+**Total eclipse** replaces the clock with an 18-second timeline. Pause, drag to a particular phase or replay the event. With reduced motion, you start at the first flash of the diamond ring. Select a time of day to leave the eclipse. Pause the eclipse before sharing to send that exact phase.
+
 Pausing the flight freezes the weather. Reduced motion starts the flight paused and disables lightning flashes. **Share view** includes the time and weather. In Window it also includes the pane. Recipients start with sound off and the time held at the shared minute.
 
 At a walkable cabin viewpoint, look around and press **W** to move forward. On a touch screen choose **Walk** in the menu and use the round pad. The First Class washroom and rear stairs keep the view you chose. A move onto a different deck from the map can take longer. On a slow link the first stride may slow down until the space ahead is ready.
@@ -58,6 +62,11 @@ Tap the glass of a seat monitor, even a dark one, to use the entertainment syste
 | `#flight/night/polar` | Fly under the northern lights |
 | `#window/night/polar` | Watch the aurora from inside |
 | `#flight/night/storm` | See a night storm over the wings |
+| `#flight/alpenglow` | Watch the evening light on Mont Blanc |
+| `#window/day/alpenglow/w91` | Look past the wingtip in daylight |
+| `#window/sunshower/w167` | Watch the rainbow from the starboard side |
+| `#flight/eclipse` | Watch the eclipse |
+| `#flight/eclipse/p500` | Hold totality halfway through the eclipse |
 | `#cutaway/0830` | Open the cabin in morning light |
 | `#assembly/sunrise` | Separate the aircraft at dawn |
 | `#cutaway` | Open the fuselage in flight |

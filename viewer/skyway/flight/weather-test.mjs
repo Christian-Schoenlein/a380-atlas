@@ -55,7 +55,8 @@ await test(async({page,shot,width,height,device})=>{
   assert.ok(await page.locator('#reset').isHidden())
   await hit('#sky')
   assert.deepEqual(await page.locator('#weather button').allInnerTexts(),
-    de?['Wolkenflug','Polarnacht','Gewitter']:['Cloud break','Polar night','Thunderstorm'])
+    de?['Wolkenflug','Polarnacht','Gewitter','Alpenglühen','Sonnenregen','Sonnenfinsternis']:
+      ['Cloud break','Polar night','Thunderstorm','Alpenglow','Sunshower','Total eclipse'])
   await hit('#clouds')
   assert.equal(hash(),'#window/sunset/clouds/w123')
   assert.deepEqual(await checked(),['clouds'])
