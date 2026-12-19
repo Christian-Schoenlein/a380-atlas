@@ -24,7 +24,7 @@ function volume(){
   for(let end=0;end<2;end++){
     const x=end*172
     for(let i=0;i<count;i++){
-      const radius=2.42+.089*x
+      const radius=1.56+.079*x
       p.push(x,radius*Math.cos(i*2*Math.PI/count),radius*Math.sin(i*2*Math.PI/count))
       if(end)continue
       const j=(i+1)%count
@@ -41,17 +41,19 @@ function volume(){
 export function trailMaterial(uniforms={}){
   return new T.ShaderMaterial({
     uniforms,
-    depthWrite:false,transparent:true,toneMapped:false,
+    side:T.BackSide,depthWrite:false,transparent:true,toneMapped:false,
     vertexShader:`
       varying vec3 at;
+      flat varying vec2 depth;
       void main(){
         at=position;
+        depth=vec2(projectionMatrix[2].z,projectionMatrix[3].z);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader:plume})
 }
 
-export function wake(fans){
+export function wake(fans,skin){
   const cloud=noiseField()
   const root=new T.Group()
   const cone=volume()
@@ -66,6 +68,7 @@ export function wake(fans){
     const vertical=new V().crossVectors(jet,across)
     const orientation=new T.Matrix4().makeBasis(jet,across,vertical)
     const mat=trailMaterial({frost:{value:cloud},time,amount,lightColor,phase:{value:i*11.351},
+        sun:skin.sunDirection,shine:skin.sunlight,
         outlet:{value:origin},basis:{value:new T.Matrix3().setFromMatrix4(orientation).transpose()}})
     const mesh=new T.Mesh(cone,mat)
     mesh.position.copy(origin)

@@ -140,7 +140,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     })
     await Promise.all([airframe(b,signal).then(f=>air=f),weather,prime()])
     signal.throwIfAborted()
-    wind=wake(air.meta.fans)
+    wind=wake(air.meta.fans,air.surface)
     sky.uniforms.vapor.value=wind.cloud
     air.surface.atmosphere.value=sky.uniforms.earth.value
     clock=climate({base:b,air,sky,scene,camera,renderer,link,touch,signal,redraw,report:onSky})

@@ -17,7 +17,7 @@ const now=()=>performance.now()
 const load=now()
 const [air,sky]=await Promise.all([airframe(base,signal),atmosphere(base,signal),firstFrame(r.getContext())])
 const loaded=now()
-const wind=wake(air.meta.fans),bulbs=lamps()
+const wind=wake(air.meta.fans,air.surface),bulbs=lamps()
 sky.uniforms.vapor.value=wind.cloud
 scene.add(sky.sky,air.root,wind.root,bulbs.root)
 air.shadows(r,4096)
