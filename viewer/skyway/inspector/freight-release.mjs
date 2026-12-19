@@ -14,6 +14,11 @@ await test(async({page,shot,width,height})=>{
       id,{timeout:60000})
     await aircraftFrame(page).waitForFunction(()=>!document.body.hasAttribute('aria-busy'))
   }
+  // The blueprint can still be fading out when a very fast tap lands.
+  // Keep the tap immediate, but save and inspect only the actual deck.
+  const exposed=()=>aircraftFrame(page).waitForFunction(()=>getComputedStyle(
+    document.getElementById('study')).visibility==='hidden'&&
+    document.getElementById('aircraft').dataset.stream==='complete'&&!document.body.hasAttribute('aria-busy'))
   const inBay=async n=>{
     await control('.holdBays button:nth-child('+n+')[aria-pressed=true]').waitFor()
     const [x,,z]=await control('#aircraft').evaluate(c=>c.dataset.position.split(',').map(Number))
@@ -52,6 +57,7 @@ await test(async({page,shot,width,height})=>{
       await inBay(3)
     }else{
       assert.notEqual(await control(load).textContent(),before)
+      await exposed()
       await shot('unloaded-'+n)
       await hit(load)
       assert.equal(await control(load).textContent(),before)
@@ -66,6 +72,7 @@ await test(async({page,shot,width,height})=>{
   await inBay(1)
   await leave()
   await ready('19-08')
+  await exposed()
   await shot('sill')
   console.log('Inside, all three cargo bays, reload and return to the loading sill passed')
 })
