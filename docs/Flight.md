@@ -45,6 +45,8 @@ Pausing the flight freezes the weather. Reduced motion starts the flight paused 
 
 At a walkable cabin viewpoint, look around and press **W** to move forward. On a touch screen choose **Walk** in the menu and use the round pad. The First Class washroom and rear stairs keep the view you chose. A move onto a different deck from the map can take longer. On a slow link the first stride may slow down until the space ahead is ready.
 
+Choose **Inside → Cargo hold**, or pick a cargo bay in **Cutaway**. Press **W** or choose **Walk here** to stay on the lower deck. Switch between the forward hold, aft hold and baggage bay with the bay selector. **Unload** clears the freight. In the baggage bay, **Unload & walk** also clears the retaining net. **Load cargo** or **Show bags** brings everything back and returns you to a safe spot if necessary.
+
 While walking, double-click a seat cushion to sit down. You can also choose a seat on the **Seat map** and select **Sit here**.
 
 Open **Inside** and tap the **Interactive cockpit** card for a guided start. Once all four engines are running, you can try the controls in free play. Choose **Flight deck** to look around without starting the simulation.
@@ -53,7 +55,7 @@ Choose **Inside → Boarding pass** or tap the ticket icon at your seat. Enter a
 
 The pass appears briefly while the seat loads. Tap the ticket icon to see it again. Anyone with the link or QR code can read the name. The viewer removes it from the address on arrival, so copying the address bar afterwards shares only the seat.
 
-Tap the glass of a seat monitor, even a dark one, to use the entertainment system. **Back to seat** pauses playback and leaves your last page on that screen. Two neighbouring monitors can show different pages. Reopening a list restores its language, filters and scroll position within the same model session. Reloading the model resets the screens. **Off** darkens the monitor. From a seat or a bed, **Tools → Seat screen** also works when the monitor is out of sight. The map and three aircraft cameras simulate a flight from Boston to Munich. The menu is an independent recreation based on photographs.
+Tap the glass of a seat monitor, even a dark one, to use the entertainment system. **Back to seat** pauses playback and leaves your last page on that screen. An open settings panel stays on its monitor and reopens where you left it. Two neighbouring monitors can show different pages. Reopening a list restores its language, filters and scroll position within the same model session. Reloading the model resets the screens. **Off** darkens the monitor. From a seat or a bed, **Tools → Seat screen** also works when the monitor is out of sight. The map and three aircraft cameras simulate a flight from Boston to Munich. The menu is an independent recreation based on photographs.
 
 | Append to the address | Destination |
 |---|---|
@@ -81,6 +83,9 @@ Tap the glass of a seat monitor, even a dark one, to use the entertainment syste
 | `#model/01-16` | Enter the landing between the cockpit steps and the main staircase |
 | `#model/01-25` | Step into the First Class washroom |
 | `#model/01-35` | Start at the rear staircase |
+| `#model/01-61` | Walk in the forward cargo hold |
+| `#model/01-62` | Explore the aft hold and its narrow extension |
+| `#model/01-63` | Enter the bulk baggage bay |
 | `#sit/71A` | Sit by a main-deck window |
 | `#pass` | Create a boarding pass |
 | `#pass/1A/blueprint` | Start a Blueprint pass for First Class seat 1A |

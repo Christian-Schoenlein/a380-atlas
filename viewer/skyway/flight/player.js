@@ -403,7 +403,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     const t=waitingAt??(act==='tour'&&advance?score.advance(playhead,dt,rate):playhead)
     // Let a shared sky arrive with the aircraft on a normal connection.
     // A slow optional texture should never block access to the model.
-    const blocked=!playable(t)||userMode()&&!readySent&&stage.clock.waiting&&waitTime<4
+    const blocked=!playable(t)||userMode()&&!readySent&&stage.clock.waiting&&waitTime<9
     // Hold the first missing frame. Repeated play/pause requests for a
     // cold packet would otherwise make a short audible loop.
     if(blocked&&waitingAt===null){waitingAt=t;score.stop()}

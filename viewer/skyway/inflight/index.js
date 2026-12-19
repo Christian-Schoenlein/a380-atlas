@@ -390,7 +390,11 @@ export function seatback(panel,saved,{signal,leave,paint,done}){
     closing=true
     box.inert=true
     if(expanded)focusMode(false)
-    pop()
+    // Returning to the cabin folds the whole display away. Only an
+    // explicit dismissal (or power-off) closes a passenger's settings.
+    state.popup=popup
+    const boxContent=aside.firstElementChild
+    state.popupScroll=boxContent?boxContent.scrollTop/Math.max(1,boxContent.scrollHeight-boxContent.clientHeight):0
     const rows=!off&&rememberList()
     video.pause()
     mediaPlayer.remember()
@@ -433,6 +437,11 @@ export function seatback(panel,saved,{signal,leave,paint,done}){
   show(state.page==='player'&&!mediaPlayer.current?'home':state.page)
   const list=$('.rows')
   if(list&&state.scroll)list.scrollTop=state.scroll*(list.scrollHeight-list.clientHeight)
+  if(state.popup){
+    pop(state.popup)
+    const content=aside.firstElementChild
+    content.scrollTop=state.popupScroll*(content.scrollHeight-content.clientHeight)
+  }
   interval=setInterval(tick,1000)
   approach(dlg,box,panel.corners,false,panel.asleep)
   return {close}

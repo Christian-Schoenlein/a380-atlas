@@ -53,7 +53,7 @@ vec3 skyDetail(vec3 base,vec2 st,vec2 dx,vec2 dy){
 // increases towards the near field. The solar disc remains at infinity.
 vec3 cloudSphere(vec3 ray,float travel){
   float distanceFactor=max(.0,-ray.z-.038);
-  vec3 d=normalize(ray+vec3(-travel,.026*travel,0.)*distanceFactor);
+  vec3 d=normalize(ray+vec3(-travel,0.,0.)*distanceFactor);
   vec2 st=vec2(.5-atan(d.y,d.x)*.15915494309,acos(clamp(d.z,-1.,1.))*.31830988618);
   vec2 dx=dFdx(st),dy=dFdy(st);
   dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);

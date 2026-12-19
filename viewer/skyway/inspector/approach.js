@@ -11,7 +11,7 @@ export function prepareApproach(stage,A,startWalk){
     queueMicrotask(()=>{if(stage.enabled&&stage.eyeline===eye&&!document.hidden)startWalk(undefined,0,key,held)})
     return
   }
-  if(!eye?.active||eye.approach||!eye.compact||!globalThis.__A380_LIGHT_MIP__||
+  if(!eye?.active||eye.bay||eye.approach||!eye.compact||!globalThis.__A380_LIGHT_MIP__||
       window.LIGHT_TUNE?.approach===false||navigator.connection?.saveData||
       /(^|-)2g|3g/.test(navigator.connection?.effectiveType)||
       matchMedia('(prefers-reduced-data: reduce)').matches)return

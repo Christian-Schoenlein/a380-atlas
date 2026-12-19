@@ -5,7 +5,7 @@ import {widen} from '../inspector/landing/coverage.js'
 
 export function prepareView(stage){
   const eye=stage.eyeline
-  if(!eye?.active||eye.fetching||!globalThis.__A380_LIGHT_MIP__||
+  if(!eye?.active||eye.bay||eye.fetching||!globalThis.__A380_LIGHT_MIP__||
       window.LIGHT_TUNE?.spheres===false||window.LIGHT_TUNE?.around==='audit')return
   const shot=stage.activeShot.id
   eye.fetching=fetch('dawn/eyes/'+shot+'.bin',{priority:'low'}).then(async response=>{

@@ -22,6 +22,7 @@ export function prepareViews(stage){
   primeFields()
   prepareContacts()
   const eye=stage.eyeline,shot=stage.activeShot.id
+  if(eye.bay)return
   if(!eye.mapping)eye.mapping=viewFile(shot).then(async bytes=>{
     const packet=await unpackAsync(bytes)
     const [version,id,files,skip,table]=JSON.parse(new TextDecoder().decode(packet))
@@ -34,6 +35,12 @@ export function prepareViews(stage){
 
 export function cabinPlan(stage,state,A){
   const eye=stage.eyeline
+  if(eye?.bay&&eye.active&&!eye.pending&&!stage.clip){
+    // The full compartment moves under the viewer. Keep the loaded
+    // camera's local lighting and use the physical fixtures when empty.
+    state.interior=true
+    return
+  }
   // Coverage is spherical at this fixed eye even when a wide lens or
   // a landscape viewport shows a field wider than the cabin is long.
   if(!eligible(stage)||!eye.delivery||!eye.reserve||state.opened)return

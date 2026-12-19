@@ -148,6 +148,10 @@ export function continueRoom(stage,signal){
 export function takeStep(walker,event,held){
   if(held)walker.handle(event)
   else walker.manual()
+  if(walker.model.cargo){
+    walker.model.update(.018,1,0,0,event.shiftKey)
+    return walker.sync()
+  }
   if(advance(walker.plane,.018,1,0,0,event.shiftKey))walker.sync()
 }
 

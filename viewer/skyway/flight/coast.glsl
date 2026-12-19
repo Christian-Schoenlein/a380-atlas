@@ -35,10 +35,27 @@ vec3 metropolis(vec3 ray,vec3 sky){
   albedo.b=min(albedo.b,.5*(albedo.r+albedo.g)+.064);
   float nearWeight=localMaps.y*(1.-smoothstep(12.,16.12,length(nj)));
   if(nearWeight>.001&&night<.9999){
-    // Inject only fine luminance detail. The broad colours and water
-    // classification stay continuous at the edge of the aerial survey.
-    float hi=textureGrad(approach,fine,nearX*.88,nearY*.88).r-.502;
-    albedo=mix(albedo,.53*albedo+.47*district.rgb+.035+hi*.924,nearWeight);
+    // Shift the tops of the trees relative to the fields. R is canopy
+    // strength from red / near IR. G is fine luminance, with the distant
+    // colour and the broad relief stripped out at bake time.
+    vec2 grad=vec2(.43478261,-.43478261)/(8.+nj*nj*.125);
+    vec2 view=grad*(bearing*ray.xy)*(.014/max(down,.32));
+    vec2 top=textureGrad(approach,fine-view,nearX*.83,nearY*.83).rg;
+    vec2 soil=textureGrad(approach,fine,nearX*.82,nearY*.82).rg;
+    float coverTop=smoothstep(.22,.73,top.r);
+    float leaf=smoothstep(.17,.8,soil.r);
+    vec2 lightUV=grad*(bearing*sun.xy)*(.012/max(sun.z,.365));
+    float tree=textureGrad(approach,fine+lightUV,nearX,nearY).r;
+    float shade=smoothstep(.12,.73,tree);
+    vec3 aerial=.57*albedo+.43*district.rgb+.066+(soil.g-.50)*.937;
+    vec3 meadow=mix(vec3(.258,.338,.159),vec3(.373,.432,.294),soil.g);
+    aerial=mix(aerial,meadow+.21*(soil.g-.47),leaf*.68);
+    aerial*=1.-.39*shade;
+    float foliage=textureLod(vapor,vec3(xy*.544,.755),0.).r;
+    float t=.19+top.g*.82+.204*foliage;
+    vec3 crown=mix(vec3(.169,.268,.123),vec3(.292,.364,.194),foliage);
+    crown*=t*(1.46-.49*shade);
+    albedo=mix(albedo,mix(aerial,crown,coverTop*.94),nearWeight*(1.-water));
   }
   vec3 land=max(albedo,.04)*vec3(.934,.992,.943);
   land=land/(.84+.413*land);
@@ -71,8 +88,19 @@ vec3 metropolis(vec3 ray,vec3 sky){
     float blue=smoothstep(.345,.702,district.r)*(.245+.622*smoothstep(.34,.74,raw.r));
     vec3 lamps=mix(vec3(1.,.49,.157),vec3(.646,.809,1.),blue);
     if(nearWeight<-.001){
-      float micro=textureGrad(approach,fine,nearX*.79,nearY*.79).r;
-      point=mix(point,(.256+.11*water)*point+.95*micro,-nearWeight);
+      // The local survey resolves the fixtures on either side of the
+      // carriageway. Only let the wide chart supply distant skyglow.
+      vec2 local=textureGrad(approach,fine,nearX*.76,nearY*.76).rg;
+      vec2 halo=textureLod(approach,fine,1.43).rg;
+      float area=textureLod(approach,fine,3.54).g;
+      float strength=-nearWeight;
+      float cool=smoothstep(.28,.65,.63*local.r+.37*halo.r);
+      lamps=mix(lamps,mix(vec3(1.,.448,.135),vec3(.58,.8,1.),cool),strength);
+      float micro=local.g;
+      point=mix(point,(.039+.11*water)*point+1.045*micro,strength);
+      block=mix(block,.04*block+halo.g*.636,strength);
+      glow1=mix(glow1,.124*glow1+.775*area,strength);
+      pool*=1.-strength*.349;
     }
     vec3 core=mix(lamps,vec3(1.,.866,.697),smoothstep(.28,.92,point));
     vec3 direct=core*(point*.78+point*point*.855);

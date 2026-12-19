@@ -10,6 +10,8 @@ A380 Atlas is an editable reconstruction of Lufthansa’s Airbus A380-841 **D-AI
 
 Try [seat 71A](https://a380.christianschoenlein.de/#sit/71A), then [slice through the aircraft at the same seat](https://a380.christianschoenlein.de/#scan/71A). Both views use the same underlying geometry.
 
+Explore the [forward cargo hold](https://a380.christianschoenlein.de/#model/01-61). Press **W** or choose **Walk here**. **Unload** clears the roller deck so you can walk its full length. Switch bays to explore the aft hold and the baggage compartment.
+
 Watch the A380 [break through the clouds at sunset](https://a380.christianschoenlein.de/#flight/sunset/clouds). Tap a cabin window to see the same sky from inside, or go straight to the [upper deck above the wing](https://a380.christianschoenlein.de/#window/sunset).
 
 Open **Sky** to run a full day in 72 seconds. Fly over [New York Harbor at night](https://a380.christianschoenlein.de/#flight/night) or tilt the camera down to see the [ground in daylight](https://a380.christianschoenlein.de/#flight/day). Try [sunrise](https://a380.christianschoenlein.de/#flight/sunrise) or [polar night](https://a380.christianschoenlein.de/#flight/night/polar). In a [thunderstorm](https://a380.christianschoenlein.de/#flight/night/storm), tap the speaker to hear the thunder.

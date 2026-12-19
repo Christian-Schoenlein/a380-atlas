@@ -1,3 +1,4 @@
+uniform vec3 structures;
 // Average the lit floors into a continuous facade at flying height.
 // Large windows and floor slabs resolve only when the camera zooms in.
 float occupied(vec2 p){
@@ -22,7 +23,7 @@ float stripLight(float coord,float fill){
 
 void main(){
   vec3 d=normalize(ray);
-  float opacity=approachWeight(parcelXY,d)*climate.x;
+  float opacity=approachWeight(parcelXY,d)*climate.x*structures.x;
   opacity*=1.-cumulus(d).g;
   if(bank.z>.001)opacity*=1.-texture2D(bankView,.5+.5*screen.xy/screen.z).a;
   opacity*=1.-.81*skies.y;

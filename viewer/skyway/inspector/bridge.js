@@ -15,6 +15,10 @@ flyDeck.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 flyDeck.append(document.createTextNode(operateTitle))
 flyDeck.hidden=true
 body.append(flyDeck)
+const walkHold=btn('walkHold',()=>startWalk(),'Walk here')
+walkHold.append(icon('walk'),el('span'))
+walkHold.hidden=true
+body.append(walkHold)
 let operating,deckPaused=false
 function closeCockpit(){
   operating?.dispose()
@@ -143,6 +147,18 @@ function toggleStrip(show){
 function updateControls(){
   const title=inspectorText($('shot').dataset.full||$('shot').textContent)
   const cockpit=location.hash==='#cockpit'&&mode==='model'
+  const bay=holdFor(current)
+  walkHold.hidden=!bay||mode!=='model'||!!walker||!!motion||!!focus
+  // Inside and Cutaway retire the control that opened this frame. Give
+  // the canvas the first W without requiring a preliminary click or drag.
+  if(!walkHold.hidden&&!document.hasFocus()&&window.frameElement&&
+      parent.document.activeElement===parent.document.body)$('aircraft').focus({preventScroll:true})
+  if(bay){
+    const text=inspectorText(bay.id==='01-63'?'Unload & walk':'Walk here')
+    walkHold.lastElementChild.textContent=text
+    walkHold.setAttribute('aria-label',text)
+    walkHold.title=text+' (W)'
+  }
   flyDeck.hidden=cockpit||mode!=='model'||!!walker||!!motion||!!focus||!['25-15','25-16'].includes(current)
   if(!walker&&!motion&&title)send('title',{view:outside(location.hash),title:cockpit?operateTitle:title})
   const cls=$('chapter').textContent

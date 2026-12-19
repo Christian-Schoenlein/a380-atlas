@@ -1,0 +1,142 @@
+uniform float houses;
+varying vec3 ray,local;
+varying vec4 style;
+varying vec3 facade;
+varying vec2 tile,extents;
+varying vec3 screen;
+
+#ifdef BUILDINGS
+attribute vec4 parcel;
+uniform sampler2D harbour;
+void main(){
+  vec2 lot=.001*(parcel.xy-32768.);
+  vec2 origin=lot-vec2(23.3,1.6);
+  vec2 span=vec2(mod(parcel.z,256.),floor(parcel.z/256.));
+  float height=mod(floor(parcel.w/256.),128.);
+  float residential=step(32768.,parcel.w);
+  float heading=mod(parcel.w,256.)*(3.14159265/256.);
+  mat2 rotate=mat2(cos(heading),sin(heading),-sin(heading),cos(heading));
+  mat2 compass=mat2(chart.z,-chart.w,chart.w,chart.z);
+  float pitch=min(.295*span.y,.42*height)*residential;
+  float wall=height-.59*pitch;
+  float t=position.z;
+  float z=t<.5?0.:wall+pitch*(t-1.);
+  vec2 sides=position.xy*span;
+  vec2 delta=compass*rotate*sides;
+  extents=span*.5;
+  facade=vec3(sides,z);
+  if(t<0.){
+    vec2 shift=-sun.xy*height/max(.315,sun.z);
+    shift*=smoothstep(-.032,.094,sun.z);
+    vec2 offset=transpose(compass*rotate)*shift;
+    delta=compass*rotate*(position.xy*(span+abs(offset)+4.))+.5*shift;
+    facade=vec3(position.xy,-1.);
+  }
+  local=vec3(delta,z);
+  float terrain=max(0.,textureLod(harbour,harbourUV(origin),2.64).a*1.02-.384);
+  if(t>.5)terrain+=.00029*fract(parcel.x*.17+parcel.y*.293);
+  vec2 xy=compass*(origin-chart.xy)+.001*delta;
+  ray=vec3(xy,terrain+.001*z-survey.x-dot(xy,xy)/12742.)-.001*cameraPosition;
+  float tag=mod(dot(parcel.xy,vec2(17.,53.)),1637.);
+  float limit=max(step(11.,height),step(730.,span.x*span.y));
+  float reach=mix(houses,28.,limit);
+  float alpha=1.-smoothstep(.78*reach,reach,length(origin-chart.xy));
+  alpha*=1.-smoothstep(8.42,9.58,length(lot))*(1.-limit);
+  style=vec4(tag/1637.,fract(tag*.039756),residential,alpha);
+  tile=origin;
+  gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);
+  screen=gl_Position.xyw;
+  gl_Position.z=gl_Position.w-.002*max(2.4,survey.z);
+}
+#else
+uniform float dusk;
+uniform vec3 skies,structures;
+uniform vec4 bank;
+uniform sampler2D bankView,approach;
+uniform vec2 localMaps;
+
+float fixture(float coord,float fill){
+  float w=fwidth(coord);
+  float aa=clamp(w*.54,.008,.42);
+  float band=1.-smoothstep(.5*fill-aa,.5*fill+aa,abs(fract(coord)-.5));
+  return mix(band,fill,smoothstep(.35,1.08,w));
+}
+
+void main(){
+  vec3 d=normalize(ray);
+  vec2 ground=tile+vec2(23.3,1.6)+mat2(chart.z,chart.w,-chart.w,chart.z)*local.xy*.001;
+  vec2 fine=.5+atan(ground/8.)*vec2(.43478261,-.43478261);
+  vec2 sampleSize=max(vec2(.000051),fwidth(fine));
+  float localMap=1.-smoothstep(11.,15.,length(ground));
+  float bias=clamp(log2(3328.*max(sampleSize.x,sampleSize.y)),0.,4.);
+  vec2 detail=textureLod(approach,fine,bias).rg;
+  float alpha=style.w*approachWeight(tile,d)*climate.x*structures.y;
+  vec3 deck=cumulus(d);
+  // Match the veil already in the background. On a roof directly under
+  // a cloud only a small fraction of its contrast should survive.
+  alpha*=pow(max(0.,1.-deck.g),2.32);
+  if(bank.z>.001)alpha*=1.-texture2D(bankView,.5+.5*screen.xy/screen.z).a;
+  alpha*=(1.-.81*skies.y)*(1.-dusk);
+  float daylight=smoothstep(-.046,.28,sun.z);
+  float night=climate.z;
+  if(facade.z<-.5){
+    float edge=max(abs(facade.x),abs(facade.y));
+    float opacity=(1.-smoothstep(.28,.5,edge))*alpha*(.114+.409*daylight);
+    if(opacity<.003)discard;
+    gl_FragColor=vec4(.036,.054,.096,opacity);
+    return;
+  }
+  vec3 normal=normalize(cross(dFdx(local),dFdy(local)));
+  float lit=max(0.,dot(normal,sun));
+  float roof=step(.51,normal.z);
+  float fog=groundFog(length(ray));
+  float shadow=cumulus(normalize(d+vec3(sun.xy,0.)*.195)).g;
+  float index=style.x,tag=style.y,home=style.z;
+  // Siding, brick, gabled slate and broad metal roofs in industrial parks.
+  vec3 brick=mix(vec3(.348,.217,.162),vec3(.692,.617,.518),tag);
+  vec3 siding=mix(brick,vec3(.687,.721,.709),smoothstep(.28,.74,index));
+  vec3 slate=mix(vec3(.191,.204,.219),vec3(.419,.386,.362),index);
+  slate=mix(slate,vec3(.529,.291,.187),smoothstep(.868,.987,tag));
+  vec3 tin=mix(vec3(.31,.326,.34),vec3(.82,.828,.819),index);
+  vec3 roofColor=mix(tin,slate,home);
+  float seam=fixture(facade.x*.21,.781);
+  float skylight=fixture(facade.y*.094,.272)*fixture(facade.x*.151,.47);
+  vec2 inset=extents-abs(facade.xy);
+  float edge=min(inset.x,inset.y);
+  float rim=1.-smoothstep(.15,1.57,edge);
+  float plant=fixture((facade.y+index*11.)*.031,.335)*fixture((facade.x+21.*tag)*.045,.256);
+  float vent=fixture((facade.y+index*11.+2.)*.031,.358)*fixture((facade.x+21.*tag+2.)*.045,.262);
+  float grate=fixture((facade.x+21.*tag)*.28,.6);
+  float row=fixture(facade.y*.092,.079);
+  float variation=.843+.163*seam+.214*skylight+.116*row-.337*vent+.14*plant*(1.+grate);
+  variation=mix(variation,.79+.185*seam+.139*tag,home);
+  roofColor*=variation;
+  roofColor+=vec3(.14,.164,.171)*rim;
+  roofColor+=(max(0.,localMaps.y)*localMap)*(.24+.27*home)*(detail.g-.5);
+  alpha*=1.-max(0.,localMaps.y)*smoothstep(.235,.78,detail.r)*.81;
+  float pane=fixture((facade.x+facade.y)*.318,.469)*fixture(facade.z*.315,.485);
+  vec3 face=mix(siding,vec3(.126,.18,.245),pane*.88);
+  vec3 color=mix(face,roofColor,roof)*(.456+.763*lit)*(.83+.299*tag);
+  color*=mix(vec3(1.),vec3(1.46,.78,.62),solar.z)*(.58+.42*daylight);
+  color*=1.-.47*shadow;
+  color=mix(color,groundHaze(),fog);
+  // Partially occupied floors and unlit roofs. Integrating a pane across
+  // its projected footprint keeps the windows steady during a steep roll.
+  float rooms=smoothstep(.287,.981,tag)*(.33+.89*index);
+  vec3 bulb=mix(vec3(1.,.51,.196),vec3(.649,.811,1.),smoothstep(.73,.981,index));
+  vec3 lamps=bulb*(.069+pane*1.31)*rooms*(1.-roof);
+  vec3 dim=mix(vec3(.074,.077,.089),vec3(.105,.119,.157),tag);
+  float halo=textureLod(approach,fine,2.1).g;
+  vec3 tint=mix(vec3(1.,.559,.285),vec3(.699,.815,1.),smoothstep(.29,.674,detail.r));
+  float street=clamp(-localMaps.y,0.,1.)*localMap;
+  float light=detail.g*.525+halo*.626;
+  float work=(.16+.84*tag)*(.68*skylight+plant*.5)*(.08+.27*index);
+  dim+=roof*(.053*variation+.012*rim+vec3(.78,.89,1.)*work)*(1.-home);
+  dim+=roof*variation*(.005+.039*index);
+  dim+=vec3(.069,.048,.024)*index*(1.-roof)+lamps;
+  dim+=street*tint*light*(.74+.225*rim-.113*roof);
+  color+=lamps*(1.-daylight)*.44;
+  dim+=fog*vec3(.118,.068,.036);
+  gl_FragColor=vec4(mix(color,dim,night),alpha);
+}
+#endif

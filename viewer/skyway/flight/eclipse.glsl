@@ -14,6 +14,9 @@ float coronaTexture(vec2 a,float r){
   float luminance=.75*exp(-rad*2.7)+.391*exp(-rad*1.13)*feather+.093*exp(-rad*.472)*feather;
   return luminance*x*x;
 }
+vec3 movingShade(vec3 d,float distance){
+  return sampleLayer(transport,coordsFor(normalize(d-vec3(distance,0.,0.)*max(0.,-d.z))));
+}
 vec3 skyEclipse(vec3 d,vec3 prev){
   vec3 axis=normalize(vec3(eclipseSun.y,-eclipseSun.x,0.));
   vec3 top=cross(axis,eclipseSun);
@@ -36,9 +39,12 @@ vec3 skyEclipse(vec3 d,vec3 prev){
   float twilight=exp(-abs(.029+d.z)*23.);
   vec3 night=mix(vec3(.128,.267,.394),vec3(.006,.026,.072),smoothstep(-.044,.056,d.z));
   night+=vec3(.58,.226,.059)*pow(twilight,3.8)*(.73+.24*arc);
-  float travel=.165*sin(time*.02);
-  vec2 ground=coordsFor(normalize(d+vec3(-travel,.0,.0)*max(-.01,-d.z)));
-  vec3 clouds=sampleLayer(transport,ground);
+  float run=fract(time/44.+.5)-.5;
+  float pan=smoothstep(.205,.5,abs(run));
+  float travel=run*.544;
+  float following=travel-sign(run)*.272;
+  vec3 clouds=movingShade(d,travel);
+  if(pan>.0001)clouds=mix(clouds,movingShade(d,following),pan);
   vec3 slate=vec3(.031,.069,.14)+clouds.r*vec3(.193,.193,.22)+clouds.g*vec3(.066,.142,.241);
   slate+=vec3(.298,.138,.087)*pow(horizon,3.);
   night=mix(night,slate,smoothstep(.031,.058,-d.z));
@@ -46,7 +52,8 @@ vec3 skyEclipse(vec3 d,vec3 prev){
   // Distant sunset-lit cirrus survives the shadow as the disc closes.
   night+=vec3(.026,.017,.024)*clouds.r*skyward;
   vec3 lowDir=normalize(vec3(d.xy,2.77*d.z-.008));
-  vec3 deep=sampleLayer(transport,coordsFor(normalize(lowDir+vec3(-travel*1.061,.0,.0)*max(-lowDir.z,.0))));
+  vec3 deep=movingShade(lowDir,travel*1.061);
+  if(pan>.0001)deep=mix(deep,movingShade(lowDir,following*1.061),pan);
   float mist=smoothstep(.015,.038,-d.z);
   float veil=exp(-abs(d.z+.017)*96.);
   vec3 silhouette=vec3(.021,.036,.091)+vec3(.594,.378,.285)*deep.r*deep.r+vec3(.065,.144,.295)*deep.g;

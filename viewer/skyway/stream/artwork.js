@@ -183,20 +183,32 @@ export function artwork(stage,texture,url,image,large,data,id){
   return map
 }
 
+// All solid faces share a depth material. Three copies the colour map
+// onto it even when the shadow shader has no alpha cutout. The cached
+// sampler can then refer to an evicted decal when returning through a
+// loading door. Strip the unused map from the shadow pass only.
+function solidShadow(renderer,object,camera,light,geometry,depth){
+  depth.map=null
+}
+
 // Broad changes of view should not keep the previous cabin's 4K sheets
 // in graphics memory. Dispose only textures without a single live user.
 // Small common signs remain hot for seat-to-seat and aisle navigation.
 export function trimArtwork(lib,model,preview){
-  if(preview||!lib.textures.size||window.LIGHT_TUNE?.recycle===false)return
-  const unused=new Set(lib.textures.values())
+  if(!lib.textures.size)return
+  const unused=preview||window.LIGHT_TUNE?.recycle===false?null:new Set(lib.textures.values())
   for(const g of [model,lib.stage.horizon]){
     if(!g)continue
     for(const obj of g.children){
       const mat=obj.material
+      if(obj.castShadow&&mat.map&&!mat.alphaTest&&!mat.alphaToCoverage&&!obj.customDepthMaterial&&
+         obj.onBeforeShadow===T.Object3D.prototype.onBeforeShadow)obj.onBeforeShadow=solidShadow
+      if(!unused)continue
       if(Array.isArray(mat))for(const m of mat)unused.delete(m.map)
       else unused.delete(mat.map)
     }
   }
+  if(!unused)return
   const done=new Set(),retain=[]
   for(const map of lib.textures.values()){
     const entry=owned.get(map)

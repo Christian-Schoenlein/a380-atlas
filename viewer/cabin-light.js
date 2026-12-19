@@ -79,12 +79,26 @@ const apply=(windowPane,partition)=>`
     CabinSample room=interiorAt(biasPoint);`}
     vec3 flux=room.mean*cabinGain;
     vec3 e=flux*lobe(room,worldN);
+    // Moulded passenger window surrounds receive a broad strip of direct
+    // light. Resolve its colour and direction from the current sky rig,
+    // tapering across the lip and excluding the unlit side of the hull.
+    #if NUM_DIR_LIGHTS > 0
+    if(cabinPart>1.5){
+      vec3 incoming=normalize(vec3(vec4(directionalLights[0].direction,0.)*viewMatrix));
+      vec3 axis=normalize(vec3(0.,sign(vSurface.y),vSurface.z>7.8?.52:-.055));
+      float side=smoothstep(.04,.44,dot(axis,incoming));
+      float rim=1.-smoothstep(.59,.955,abs(dot(worldN,axis)));
+      float sun=side*max(0.,dot(incoming,worldN));
+      vec3 through=directionalLights[0].color*RECIPROCAL_PI*sun;
+      e+=rim*((.43-.21*max(0.,incoming.z))*through+.19*flux);
+    }
+    #endif
     float roomAO=mix(1.,ambient,.51);
     vec4 lamps=vec4(0.);
     float tracked=0.;
     int lampPage=-1;
     if(${windowPane?'false':'nearParameters.w>.0'}){
-      vec4 detailed=nearIrradiance(vSurface,worldN,lamps,lampPage);
+      vec4 detailed=nearIrradiance(vSurface,worldN,e/max(.001,cabinGain),lamps,lampPage);
       tracked=detailed.a;
       e=mix(e,detailed.rgb*cabinGain,detailed.a);
       roomAO=mix(roomAO,mix(1.,ambient,.055),detailed.a);
@@ -199,9 +213,9 @@ export class CabinLight {
       u.entryGain.value.set([door.size.x*.47,door.size.z*.47,k==='C3'?1.24:.69,k==='C3'?1:0],i)
     }
   }
-  install(shader,enabled,windowPane=false,partition=false){
+  install(shader,enabled,windowPane=false,partition=false,reveal=false){
     Object.assign(shader.uniforms,this.u,{
-      cabinPart:{value:enabled?1:0},
+      cabinPart:{value:enabled?(reveal?2:1):0},
       cabinFixtures:{value:options.fixtures??.85},
       ltcCabinA:{value:T.UniformsLib.LTC_HALF_1},ltcCabinB:{value:T.UniformsLib.LTC_HALF_2}
     })

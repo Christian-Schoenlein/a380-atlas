@@ -29,7 +29,7 @@ export const contactDecl=`
     else if(best.y<best.w&&power>best.y)best.xy=vec2(id,power);
     else if(power>best.w)best.zw=vec2(id,power);
   }
-  vec4 nearIrradiance(vec3 point,vec3 face,out vec4 lamps,out int page){
+  vec4 nearIrradiance(vec3 point,vec3 face,vec3 roomLight,out vec4 lamps,out int page){
     lamps=vec4(0.);page=-1;
     float reach=1.-smoothstep(2.16,2.995,abs(cameraPosition.x-point.x));
     if(nearParameters.w==0.||reach<=.001||abs(point.y)>3.56||point.x<0.||point.x>=60.)return vec4(0.);
@@ -60,7 +60,15 @@ export const contactDecl=`
     if(any(lessThan(ij,ivec2(0)))||any(greaterThanEqual(ij,sz.xy-1)))return vec4(0.);
     vec2 t=fract(grid);
     int start=column+ij.y*sz.x+ij.x;
-    vec4 weighted=vec4(0.);
+    // The sample lattice can extend just under an adjoining panel.
+    // Its last row is then in deep shadow, even on a bright wall. Keep
+    // both estimates until we know whether this footprint also contains
+    // a well-lit, coplanar neighbour. A shadow shared by the four taps
+    // (e.g. the underside of an open bin) must stay dark.
+    const vec3 luma=vec3(.2126,.7152,.0722);
+    float scale=1./max(.00001,dot(roomLight,luma));
+    float support=0.;
+    vec4 weighted=vec4(0.),visible=vec4(0.);
     for(int k=0;k<4;k++){
       ivec2 stepIJ=ivec2(k&1,k>>1);
       vec2 off=(vec2(stepIJ)-t)*pitch;
@@ -105,9 +113,15 @@ export const contactDecl=`
       uvec2 lights=(item&1)==0?pair.xy:pair.zw;
       addFixture(lamps,lights.x,fraction*weight);
       addFixture(lamps,lights.y,fraction*weight);
-      weighted+=vec4(e,1.)*(fraction*weight);
+      float w=fraction*weight;
+      float relative=dot(e,luma)*scale;
+      support=max(support,min(1.,10.*w)*relative);
+      vec4 contribution=vec4(e,1.)*w;
+      weighted+=contribution;
+      visible+=contribution*smoothstep(.067,.275,relative);
     }
     lamps.yw*=nearParameters.w*reach*min(1.38,1./max(.001,weighted.a));
+    weighted=mix(weighted,visible,smoothstep(.22,.45,support));
     return vec4(weighted.rgb/max(.0001,weighted.a),smoothstep(.02,.85,weighted.a)*nearParameters.w*reach);
   }
 `

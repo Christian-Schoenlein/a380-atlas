@@ -73,11 +73,12 @@ export const library=[
 export const directory={highlights,cabin,systems,library}
 export const labels={highlights:'Explore',cabin:'Inside',systems:'Engineering',library:'Library'}
 export function selectedArea({code,x,z,y}){
+  const cargo=x>=49.6?['Baggage','model/01-63']:x>=31.7?['Aft hold','model/01-62']:['Forward hold','model/01-61']
   const routes={
     nose:['Nose gear','model/01-64'],fin:['Vertical tail','model/16-01'],rad:['Weather radar','model/13-02'],
     av:['Avionics','model/13-01'],flight:['Flight deck','model/25-15'],pilot:['Crew berth','model/01-55'],
     stairs:['Forward stairs','model/01-17'],spiral:['Rear stairs','model/01-35'],crew:['Crew rest','model/01-59'],
-    water:['Cabin systems','model/23-01'],aerial:['Airframe','model/08-01'],hold:['Cargo hold','model/01-61'],
+    water:['Cabin systems','model/23-01'],aerial:['Airframe','model/08-01'],hold:cargo,
     power:['Auxiliary power','model/15-02'],cool:['Cooling','model/17-01'],box:['Wing box','model/14-01'],
     bulk:['Tail bay','model/15-01'],exh:['Auxiliary power','model/15-02']
   }
@@ -89,7 +90,7 @@ export function selectedArea({code,x,z,y}){
   if(/^[bw][tb][LR]$/.test(code))return ['Landing gear','model/44-01']
   if(x>60)return ['Tail bay','model/15-01']
   if(x<5.2)return z>5?['Flight deck','model/25-15']:['Avionics','model/13-01']
-  if(code.startsWith('LD')||z<5.1)return ['Cargo hold','model/01-61']
+  if(code.startsWith('LD')||z<5.1)return cargo
   if(z>7.84)return x<15?['First Class','model/24-17']:x<43?['Business Class','model/24-18']:['Upper deck','model/05-01']
   return x<18?['Premium Economy','model/01-47']:['Economy','model/24-19']
 }

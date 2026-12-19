@@ -26,7 +26,10 @@ export async function artwork(blob,signal,channel=-1,large=true,resizeWidth=0){
   signal?.throwIfAborted()
   if(decoded){
     const {width,height,pixels}=decoded
-    const map=new T.DataTexture(pixels,width,height,channel<0?T.RGBAFormat:T.RedFormat)
+    // A cached worker from the previous release can return all four
+    // channels. The shader still reads RG in that case.
+    const count=pixels.length/(width*height)
+    const map=new T.DataTexture(pixels,width,height,count===2?T.RGFormat:count===1?T.RedFormat:T.RGBAFormat)
     map.magFilter=T.LinearFilter
     map.minFilter=T.LinearMipmapLinearFilter
     map.generateMipmaps=true

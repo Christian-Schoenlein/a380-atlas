@@ -15,7 +15,14 @@ async function prepare({blob,channel,resizeWidth}){
     const bytes=ctx.getImageData(0,0,width,height).data
     canvas.width=canvas.height=1
     let pixels=new Uint8Array(bytes.buffer)
-    if(channel>=0){
+    if(channel===-2){
+      // A local map has a classification mask in R and fine detail in G.
+      pixels=new Uint8Array(width*height*2)
+      for(let i=0,j=0;i<pixels.length;i+=2,j+=4){
+        pixels[i]=bytes[j]
+        pixels[i+1]=bytes[j+1]
+      }
+    }else if(channel>=0){
       pixels=new Uint8Array(width*height)
       for(let i=0,j=channel;i<pixels.length;i++,j+=4)pixels[i]=bytes[j]
     }

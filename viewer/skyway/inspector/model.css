@@ -244,17 +244,48 @@ body.sky:is(.waiting,.refocusing) #stage{pointer-events:none}
 }
 
 /* The museum view stays available under the same bookmark as before. */
-body.sky .flyDeck{
+body.sky :is(.flyDeck,.walkHold){
  position:fixed;left:50%;top:var(--high);transform:translateX(-50%);z-index:16;
  height:44px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap;
  padding:0 19px;border-radius:24px;border:1px solid #fff9;background:var(--white);
  color:var(--shade);box-shadow:0 3px 20px #03142b29;font:600 14px/1.1 var(--font);letter-spacing:-.025em
 }
-body.sky .flyDeck svg{width:18px;height:18px}
-body.sky .flyDeck:hover{background:#e2efff}
-body.sky:is(.waiting,.clean,.reading,.walking,.moving,.operating,.refocusing) .flyDeck,
-body.sky:has(#film:not([hidden]),dialog[open]) .flyDeck,body.sky .flyDeck[hidden],
+body.sky :is(.flyDeck,.walkHold) svg{width:18px;height:18px}
+body.sky :is(.flyDeck,.walkHold):hover{background:#e2efff}
+body.sky.measuring .walkHold,body.sky:has(#section:not([hidden])) .walkHold,
+body.sky:is(.waiting,.clean,.reading,.walking,.moving,.operating,.refocusing) :is(.flyDeck,.walkHold),
+body.sky:has(#film:not([hidden]),dialog[open]) :is(.flyDeck,.walkHold),body.sky :is(.flyDeck,.walkHold)[hidden],
 body.sky.operating :is(.chrome,#show,#navigation,#pin,#wash){display:none!important}
 @media (max-height:520px),(max-width:560px){
- body.sky .flyDeck{height:40px;padding:0 14px;font-size:13px;gap:6px;top:calc(12px + var(--cap))}
+ body.sky :is(.flyDeck,.walkHold){height:40px;padding:0 14px;font-size:13px;gap:6px;top:calc(12px + var(--cap))}
+}
+
+body.sky.inHold :is(#conditions,#walkTools){display:none}
+body.sky.inHold #walkHelp{top:calc(var(--high) + 6px)}
+body.sky.inHold #walkPad{bottom:var(--low)}
+body.sky .holdDock{
+ position:absolute;bottom:var(--low);left:50%;transform:translateX(-50%);
+ display:flex;align-items:center;gap:8px;pointer-events:auto;font:550 14px/1 var(--font);white-space:nowrap
+}
+body.sky .holdBays,body.sky .holdDock>button{
+ display:flex;align-items:center;gap:1px;color:var(--white);border-radius:28px;padding:4px;
+ background:var(--frost);backdrop-filter:blur(22px) saturate(1.16);-webkit-backdrop-filter:blur(22px) saturate(1.16);
+ border:var(--rim);box-shadow:0 4px 20px #02102311
+}
+body.sky .holdDock button{height:42px;padding:0 17px;border-radius:22px;font:inherit;letter-spacing:-.02em}
+body.sky .holdDock>button{height:52px;padding:0 21px}
+body.sky .holdBays button[aria-pressed=true]{color:var(--shade);background:var(--white)}
+body.sky .holdBays button[aria-pressed=false]:hover{background:#ffffff19}
+@media(max-width:750px){
+ body.sky.inHold #walkPad{bottom:calc(var(--low) + 70px)}
+ body.sky.inHold #walkHelp{top:calc(var(--high) + 56px)}
+ body.sky .holdDock{gap:5px;font-size:13px}
+ body.sky .holdDock button{padding:0 11px}
+}
+@media(max-width:380px){
+ body.sky .holdDock button{padding:0 8px}
+ body.sky .holdDock{font-size:12px}
+}
+@media(max-height:500px) and (min-width:560px){
+ body.sky.inHold #walkPad{bottom:var(--low)}
 }

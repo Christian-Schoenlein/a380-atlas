@@ -38,6 +38,7 @@ export function interior(stage){
     },
     presented(state){
       this.compact=!!state.interior
+      this.bay?.walk?.visibility()
       if(this.pending&&!this.compact){
         const action=this.pending
         this.set(false)

@@ -30,6 +30,7 @@ const labels = new Map([
   ['Upper deck','Oberdeck'], ['Forward stairs','Vordere Treppe'], ['Rear stairs','Hintere Treppe'],
   ['Galley','Bordküche'], ['Washroom','Waschraum'], ['Crew rest','Ruheraum der Crew'],
   ['Cargo hold','Frachtraum'], ['Open panels','Offene Wartungsklappen'], ['Moving parts','Bewegliche Teile'],
+  ['Forward hold','Vorderer Frachtraum'], ['Aft hold','Hinterer Frachtraum'], ['Baggage','Gepäck'],
   ['Three shafts','Drei Wellen'], ['Landing gear','Fahrwerk'], ['Airframe','Flugzeugzelle'],
   ['Wing','Tragfläche'], ['Wing box','Flügelkasten'], ['Avionics','Avionik'], ['Tail bay','Heckraum'],
   ['Empennage','Leitwerk'], ['Cabin systems','Kabinentechnik'], ['Cooling','Kühlung'], ['Climb','Steigflug'],

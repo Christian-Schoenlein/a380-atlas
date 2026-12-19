@@ -176,7 +176,7 @@ vec3 stormLight(vec3 ray,vec3 front){
 }
 vec3 sunlit(vec3 ray,float travel,vec3 air){
   float height=max(.0,-ray.z-.038);
-  vec3 d=normalize(ray+vec3(-travel,.026*travel,0.)*height);
+  vec3 d=normalize(ray+vec3(-travel,0.,0.)*height);
   vec2 st=coordsFor(d);
   vec3 base=vec3(0.);
   if(climate.y<.9999){
@@ -191,7 +191,7 @@ vec3 sunlit(vec3 ray,float travel,vec3 air){
   }
   if(climate.y>.0001){
     // High towers drift against the moving undercast even above the horizon.
-    vec3 q=normalize(d+vec3(-1.,.115,0.)*(.064*travel));
+    vec3 q=normalize(d+vec3(-1.,0.,0.)*(.064*travel));
     vec3 storm=stormLight(ray,sampleLayer(anvil,coordsFor(q)));
     base=mix(base,storm,climate.y);
   }

@@ -26,6 +26,15 @@ Licence Ouverte / Open Licence 2.0
 https://www.data.gouv.fr/datasets/bd-ortho-r
 https://www.etalab.gouv.fr/wp-content/uploads/2018/11/open-licence.pdf
 
+Chamonix valley buildings derived from IGN, BD TOPO®, layer Bâtiment.
+Extracted 19 December 2026 via the Géoplateforme WFS and simplified to
+oriented footprints and heights. Roof pitches, finishes, lighting and
+missing heights are illustrative. To repeat the extraction with the
+current survey, run scripts/skyway/sky_chalets.py.
+Licence Ouverte / Open Licence 2.0
+https://www.data.gouv.fr/datasets/bd-topo-r
+https://www.etalab.gouv.fr/wp-content/uploads/2018/11/open-licence.pdf
+
 New York Harbor and northern New Jersey
 
 Contains modified Copernicus Sentinel data (2024).
@@ -42,12 +51,25 @@ Aerial detail from USDA-FPAC-BC Aerial Photography Field Office, National
 Agriculture Imagery Program (NAIP), New Jersey and New York, 2019.
 Accessed via Microsoft Planetary Computer. The viewer uses local contrast
 from 35 aerial image overviews to resolve smaller features beneath the plane.
+Red and near-infrared bands distinguish trees from roofs and pavement.
 https://planetarycomputer.microsoft.com/dataset/naip
 
 Road geometry from U.S. Census Bureau, 2025 TIGER/Line Shapefiles,
 All Roads, 28 county and county-equivalent files. A380 Atlas classified
-roads and simulated lamps along the projected paths.
+roads, sampled the paths and simulated pavement, traffic and lamps.
+Road widths, markings and vehicle spacing are illustrative.
 https://www.census.gov/geographies/mapping-files/2025/geo/tiger-line-file.html
+
+New Jersey buildings adapted from USA Structures, Oak Ridge National
+Laboratory (ORNL) and Federal Emergency Management Agency (FEMA)
+Geospatial Response Office. Accessed 19 December 2026 via the layer
+published by Esri_US_Federal_Data. A380 Atlas simplified the outlines,
+fit building wings and roofs, rounded heights and estimated missing
+heights. Materials and light patterns are illustrative.
+https://www.arcgis.com/home/item.html?id=0ec8512ad21e4bb987d7e848d14e7e24
+https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/USA_Structures_View/FeatureServer/0
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
 
 Airport runway endpoints from OurAirports (public domain).
 https://ourairports.com/data/

@@ -8,8 +8,15 @@ vec3 prism(float a){
 vec3 sunshower(vec3 d,vec3 prev){
   // Looking away from the sun, towards the receding rain curtain.
   float t=ages.y;
-  vec3 layer=normalize(d+vec3(-.031*sin(time*.096),0.,0.));
+  float run=fract(time/44.+.5)-.5;
+  float pan=smoothstep(.207,.5,abs(run));
+  vec3 wind=vec3(.107,0.,0.);
+  vec3 layer=normalize(d-wind*run);
   vec3 cloud=sampleLayer(anvil,coordsFor(layer));
+  if(pan>.0001){
+    vec3 incoming=normalize(d-wind*(run-.5*sign(run)));
+    cloud=mix(cloud,sampleLayer(anvil,coordsFor(incoming)),pan);
+  }
   float lit=dot(cloud,vec3(.265,.64,.095));
   float sway=dot(normalize(d.xy+1e-8),vec2(.658,.753));
   vec3 storm=vec3(.072,.113,.163)+cloud*vec3(.616,.765,.903);
@@ -17,7 +24,7 @@ vec3 sunshower(vec3 d,vec3 prev){
   vec3 base=mix(storm,prev,.087+.19*smoothstep(.22,.62,d.z));
   base=mix(base,vec3(.537,.626,.76),(.026+.164*water));
   // Rain fades into the lower deck, with mica-like specular hits at the break.
-  float cell=textureLod(vapor,layer*vec3(.085,.089,.164)+vec3(.2,.76,.19),0.).x;
+  float cell=textureLod(vapor,d*vec3(.085,.089,.164)+vec3(.2,.76,.19),0.).x;
   float floorLight=smoothstep(.07,.24,-d.z+cell*.101);
   vec3 deck=mix(vec3(.147,.184,.284),prev*vec3(1.065,.97,.894),.35+.64*smoothstep(.314,.774,cell));
   base=mix(base,deck,.86*floorLight);

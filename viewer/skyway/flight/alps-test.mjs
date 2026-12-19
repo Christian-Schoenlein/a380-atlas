@@ -1,0 +1,91 @@
+// Run against a TEST=1 build, including WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3.
+import assert from 'node:assert/strict'
+import {test,home} from '../qa.mjs'
+
+await test(async({page,device})=>{
+  await page.emulateMedia({reducedMotion:'reduce'})
+  const take=async(mode,route,tag)=>{
+    await page.goto(home+'?alpine='+tag+'#'+route,{waitUntil:'domcontentloaded'})
+    await page.waitForFunction(mode=>document.body.dataset.ready===mode&&
+      !document.body.hasAttribute('aria-busy')&&window.flightQA?.player?.stage.clock.views.alpine===1,mode)
+  }
+
+  // An incomplete optional survey must never hold up the mountains.
+  const lots='**/air/chalets.bin*'
+  const response=page.waitForResponse(r=>r.url().includes('chalets.bin'))
+  await page.route(lots,r=>r.fulfill({contentType:'application/octet-stream',body:'truncated'}))
+  await take('flight','flight/alpenglow','fallback')
+  await response
+  await page.unroute(lots)
+  assert.ok(await page.evaluate(()=>flightQA.player.stage.subject.parent.children.some(
+    o=>o.visible&&o.renderOrder===10001&&o.material.uniforms.villages.value===0)))
+  await device()
+
+  const routes=['flight/alpenglow','window/alpenglow/w91','window/alpenglow/w167']
+  for(const [i,route] of routes.entries()){
+    await take(route.split('/')[0],route,i)
+    await page.waitForFunction(()=>flightQA.player.stage.subject.parent.children.some(
+      o=>o.renderOrder===10001&&o.material.uniforms.villages.value===1))
+    const result=await page.evaluate(async i=>{
+      const player=flightQA.player
+      const {renderer,camera,subject,clock}=player.stage,scene=subject.parent
+      const ridge=clock.views.ridge
+      const u=scene.children.find(o=>o.renderOrder===10001).material.uniforms
+      const paused=ridge.seconds,angle=u.eyeGeo.value.w
+      // Changing only the camera must not rotate the chart under the wing.
+      player.manipulate(i?.08:.52/4.25,i?.04:.96/3.48)
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+      const frozen=paused===ridge.seconds
+      const heading=ridge.heading,seat={x:ridge.station}
+      const seek=t=>{
+        ridge.seconds=t
+        clock.capture(t,1,0,heading,seat)
+        return u.eyeGeo.value.toArray()
+      }
+      if(!i)clock.capture(0,1,0,3.905,seat)
+      const turn=u.eyeGeo.value.w
+      const samples=[0,7,18,29,53,71,104,151,192,197.15,197.22,226,255,309,357,395,411]
+      const path=samples.map(t=>[t,...seek(t)])
+      const gl=renderer.getContext()
+      let difference=0,holes=0
+      if(!i){
+        // Cross the join in two closely spaced frames. An incorrect
+        // origin, material phase or culling box would cause a jump.
+        for(const o of scene.children)if(!o.material?.uniforms?.terrain)o.visible=false
+        renderer.setClearColor(0x00ff00,1)
+        const w=gl.drawingBufferWidth,h=Math.floor(gl.drawingBufferHeight*.60)
+        const frame=t=>{
+          seek(t)
+          renderer.render(scene,camera)
+          const data=new Uint8Array(w*h*4)
+          gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,data)
+          return data
+        }
+        const a=frame(28/.142-.00001),b=frame(28/.142+.00001)
+        for(let j=0;j<a.length;j+=4){
+          difference+=Math.abs(a[j]-b[j])+Math.abs(a[j+1]-b[j+1])+Math.abs(a[j+2]-b[j+2])
+          if(a[j+1]>Math.max(a[j],a[j+2])+24||b[j+1]>Math.max(b[j],b[j+2])+24)holes++
+        }
+        difference/=w*h*3
+      }
+      return {angle,turn,frozen,path,holes,difference,gl:gl.getError(),side:ridge.windowSide}
+    },i)
+    assert.equal(result.gl,0)
+    assert.equal(result.side,[0,-1,1][i])
+    assert.ok(result.frozen,'Reduced motion advanced the chart')
+    assert.equal(result.turn,result.angle,'Crossing the tail flipped the exterior bearing')
+    if(!i){
+      assert.equal(result.holes,0,'Gap at chart boundary')
+      assert.ok(result.difference<.45,'Abrupt frame change at chart boundary')
+      console.log('Join gap pixels',result.holes,'mean RGB delta',result.difference.toFixed(3))
+    }
+    for(const [t,x,y,z,a] of result.path){
+      const offset=x+.142*t
+      assert.ok(Math.abs(offset-56*Math.round(offset/56))<.00001,'Incorrect forward movement')
+      assert.equal(y,0,'Lateral drift')
+      assert.equal(z,5.25)
+      assert.equal(a,result.angle,'Orbit changed the course')
+    }
+    console.log(route,result.path.length,'positions through 411 s, stable course')
+  }
+})

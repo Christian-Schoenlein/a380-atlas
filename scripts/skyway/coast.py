@@ -1,4 +1,4 @@
-"""Rebuild six New York scenery files. Sources and credits in docs/Terrain.txt.
+"""Rebuild New York Harbor and New Jersey scenery. Sources and credits in docs/Terrain.txt.
 
 Requires Python 3.11+, numpy, opencv-python-headless, pyproj, rasterio, pillow,
 pyshp 3+, shapely 2.1+, curl and a C++17 compiler. The downloads are cached.
@@ -21,7 +21,9 @@ import numpy as np
 import rasterio
 import shapefile
 import shapely
+from coast_homes import survey
 from coast_sources import sources
+from coast_trees import check, tree_cover
 from PIL import Image
 from pyproj import Transformer
 from shapely.geometry import shape
@@ -307,6 +309,14 @@ def lights(rgb, wet, roads):
     grid += np.exp(-((e + 1.3) ** 2 + (n + 0.74) ** 2) * 0.79)
     windows = (urban * 0.185 + industry * 0.71) * rand() ** 3.8
     energy = (windows + bulbs) * (0.8 + 0.41 * grid) + grid * urban * rand() ** 3 * 0.62
+    # Between the close-up and Manhattan, a texel can span a road but
+    # only a fraction of a lamp interval. Keep the missed intervals dark,
+    # particularly where the turnpike crosses the open marshes.
+    west = np.clip((-e - 2.45) / 4.65, 0, 1)
+    gap = np.clip((per_lamp - 0.41) * 1.66, 0.064, 1)
+    street = np.minimum(bulbs * (0.53 + 0.07 * built) * gap, 1.34)
+    homes = np.minimum(urban, 0.86) * np.random.default_rng(69249).random((w, w), dtype="f") ** 4.35 * 0.52
+    energy += west * (street - bulbs + homes)
     energy *= attenuation
     # Small pools of scattered light, a handful of boats at anchor.
     energy += 0.134 * blur(energy, 1.2) + 0.052 * blur(energy, 6.0)
@@ -387,6 +397,7 @@ def township(data, keys, dest, size=3840):
     grid = RADIUS * np.tan(((np.arange(2 * size) + 0.5) / (2 * size) - 0.5) * ANGLE)
     coords = grid + LOOK[0], LOOK[1] - grid
     mosaic = np.zeros((2 * size, 2 * size), "uint8")
+    vegetation = np.zeros_like(mosaic)
     for key in keys:
         with np.load(data / (key + ".npz")) as file:
             left, bottom, right, top = file["bounds"]
@@ -401,6 +412,8 @@ def township(data, keys, dest, size=3840):
         part = cv.remap(im, *uv, cv.INTER_CUBIC)
         valid = part > 3
         mosaic[k:l, i:j][valid] = part[valid]
+        if (data / (key + ".ndvi")).exists():
+            vegetation[k:l, i:j][valid] = tree_cover(data, key, im, uv)[valid]
     avg = cv.resize(mosaic, (size, size), interpolation=cv.INTER_AREA)
     cells = grid[::2].astype("f")
     radial = np.sqrt(cells[None, :] ** 2 + cells[:, None] ** 2)
@@ -421,20 +434,43 @@ def township(data, keys, dest, size=3840):
     strength *= np.clip((lowpass(4.5) - 8.0) * 0.039, 0.0, 1.0)
     detail = np.clip(128.5 + detail * 1.22 * strength, 0, 255).astype("B")
 
-    detail = cv.resize(detail, (3328, 3328), interpolation=cv.INTER_AREA)
-    Image.fromarray(detail).save(dest / "approach.webp", quality=59, method=4)
-    return avg
+    # The green channel carries the high-frequency detail through chroma
+    # subsampling. Vegetation (red) can be filtered at a wider footprint.
+    cover = cv.resize(vegetation, (size, size), interpolation=cv.INTER_AREA)
+    cover = np.uint8(cover * np.clip((9500.0 - radial) / 1100, 0, 1))
+    pack = cv.merge([cover, detail, detail])
+    pack = cv.resize(pack, (3328, 3328), interpolation=cv.INTER_AREA)
+    Image.fromarray(pack).save(dest / "canopy.webp", quality=62, method=5)
+    return avg, cover
 
 
-def streetlights(buckets, overview, dest, size=3072):
-    # Keep the lamp coordinates in metres until final projection. Angle
-    # rather than physical length determines the footprint on the atlas.
+def streetlights(data, buckets, overview, cover, homes, dest, size=3584):
+    """Project individual sources. Don't trace paths as luminous lines."""
     rng = np.random.default_rng(69249)
     field = np.zeros((size, size), "f")
-    lines = np.zeros((size, size), "uint8")
+    colours = np.zeros_like(field)
+    trees = cv.resize(cover, (size, size), interpolation=cv.INTER_AREA) / 255.0
+    residential = cv.resize(rng.random((64, 64), dtype="f"), (size, size), interpolation=cv.INTER_CUBIC)
+    lamp_type = cv.resize(rng.random((114, 114), dtype="f"), (size, size), interpolation=cv.INTER_CUBIC)
+
+    def locate(pts):
+        uv = (np.arctan(pts / RADIUS) / ANGLE * [1, -1] + 0.5) * size - 0.5
+        uv = np.clip(uv, 0.0, size - 1.0001)
+        return uv, tuple(np.rint(uv[:, ::-1]).astype("i").T)
+
+    def illuminate(uv, level, white):
+        base = uv.astype("i")
+        t = uv - base
+        for du in (0, 1):
+            for dv in (0, 1):
+                power = level * (1 - abs(t[:, 0] - du)) * (1 - abs(t[:, 1] - dv))
+                coords = (base[:, 1] + dv, base[:, 0] + du)
+                np.add.at(field, coords, power)
+                np.add.at(colours, coords, power * white)
+
     for k in range(1, 5):
-        intensity = (0.53, 0.61, 0.90, 1.25)[k - 1]
-        spacing = (48.0, 38.0, 32.0, 28.0)[k - 1]
+        intensity = (0.395, 0.49, 0.81, 0.96)[k - 1]
+        spacing = (53.0, 55.0, 42.0, 46.0)[k - 1]
         parts = buckets[k]
         start = np.vstack([v[:-1] for v in parts]).astype("f") / 16
         end = np.vstack([v[1:] for v in parts]).astype("f") / 16
@@ -442,53 +478,69 @@ def streetlights(buckets, overview, dest, size=3072):
         length = np.linalg.norm(vec, axis=1)
         lengths = np.cumsum(length, dtype="d")
         count = int(lengths[-1] / spacing)
-        offsets = np.arange(count) * spacing + rng.uniform(0, spacing * 0.47, count)
+        offsets = np.arange(count) * spacing + rng.uniform(0, spacing * 0.43, count)
         ix = np.searchsorted(lengths, offsets)
         unit = vec[ix] / np.maximum(0.001, length[ix])[:, None]
-        side = (np.where(rng.random(count) < 0.5, -1.0, 1.0) * (2 + 0.92 * k))[:, None]
+        side = (np.where(rng.random(count) < 0.5, -1.0, 1.0) * (3 + 0.98 * k))[:, None]
         pts = end[ix] - unit * (lengths[ix] - offsets)[:, None] + side * unit[:, ::-1] * [1, -1]
-        uv = (np.arctan(pts / RADIUS) / ANGLE * [1, -1] + 0.5) * size - 0.5
-        a = rng.uniform(0.36, 1.65, count) * intensity
-        # A small secondary glow from shop fronts and porches.
-        b = pts + rng.normal(0, 16, pts.shape)
-        extra = (np.arctan(b / RADIUS) / ANGLE * [1, -1] + 0.5) * size - 0.5
-
-        def deposit(coords, light):
-            coords = np.clip(coords, 0.0, size - 1.0001)
-            lo = coords.astype("i")
-            frac = coords - lo
-            for du in (0, 1):
-                for dv in (0, 1):
-                    power = light * (1.0 - abs(frac[:, 0] - du)) * (1.0 - abs(frac[:, 1] - dv))
-                    np.add.at(field, (lo[:, 1] + dv, lo[:, 0] + du), power)
-
-        deposit(uv, a)
-        deposit(extra, a * 0.37 * rng.random(count))
+        uv, pick = locate(pts)
+        district = np.clip(residential[pick], 0, 1)
+        duty = (0.22, 0.28, 0.51, 0.67)[k - 1] + district * (0.71 - 0.092 * k)
+        level = (rng.random(count) < duty) * (0.42 + 1.62 * rng.random(count) ** 2)
+        level *= 1 - trees[pick] * 0.81
+        white = np.clip((lamp_type[pick] - 0.39) * 1.31 + rng.normal(0, 0.12, count), 0, 1)
+        illuminate(uv, level * intensity, white)
         print(k, len(parts), count, flush=True)
-        for part in parts:
-            points = (np.arctan(part / (16.0 * RADIUS)) / ANGLE * [1, -1] + 0.5) * size - 0.5
-            cv.polylines(
-                lines,
-                [np.rint(points * 16).astype("i")],
-                False,
-                int(82 * intensity),
-                1,
-                cv.LINE_AA,
-                shift=4,
-            )
+
+    # Restore the three Newark runways on the local light map. Their
+    # edge lights use discrete positions rather than solid glowing lines.
+    for row in csv.DictReader((data / "runways.csv").read_text().splitlines()):
+        if row["airport_ident"] != "KEWR" or row["closed"] == "1" or row["lighted"] != "1":
+            continue
+        def end(side):
+            return np.array(utm.transform(float(row[side + "_longitude_deg"]),
+                                          float(row[side + "_latitude_deg"]))) - LOOK
+
+        a, b = end("le"), end("he")
+        direction = (b-a) / np.linalg.norm(b-a)
+        edge = direction[::-1] * [1, -1] * (float(row["width_ft"]) * 0.1524)
+        line = np.linspace(a, b, 1 + round(np.linalg.norm(b-a) / 58))
+        for sign in (-1, 1):
+            illuminate(locate(line + sign * edge)[0], 1.16, 0.81)
+        for sign, p in ((-1, a), (1, b)):
+            approach = p + sign * np.arange(30, 416, 30)[:, None] * direction
+            illuminate(locate(approach)[0], 1.45, 0.55)
+
+    # A porch or a small shop front, well off the street centreline.
+    # Preserve darkness on most parcels. A few industrial yards are bright.
+    x, y, a, b, angle, _, pitched = homes.T
+    normal = np.stack([np.cos(np.deg2rad(angle)), np.sin(np.deg2rad(angle))], 1)
+    chosen = np.where(rng.random(len(homes)) > 0.5, 1, -1)
+    pts = np.stack([x, y], 1) + normal * (chosen * (a / 2 + 2.4))[:, None]
+    uv, pick = locate(pts)
+    yard = np.clip((a * b - 235) / 830, 0, 1)
+    bright = (0.069 + 0.456 * rng.random(len(pts))**3) * (1 + 1.94 * yard)
+    level = (rng.random(len(pts)) < 0.47 + 0.37 * yard) * bright
+    level *= 1 - trees[pick] * 0.74
+    white = np.clip(rng.random(len(pts))**2 * 0.59 + 0.405 * (1 - pitched), 0, 1)
+    illuminate(uv, level, white)
+
     built = cv.resize(overview, (size, size), interpolation=cv.INTER_AREA).astype("f")
     roofs = np.clip((built - 119) / 104, 0, 1)
-    rng = np.random.default_rng(428)
-    energy = 1.96 * field + 0.45 * blur(field, 0.89) + 0.30 * blur(field, 2.4)
-    energy += (lines.astype("f") / 255) * (0.74 + 1.0 * rng.random(field.shape, dtype="f"))
-    energy += np.power(roofs, 0.89) * rng.random(field.shape, dtype="f") ** 4.35 * 0.92
+    yard = roofs * rng.random(field.shape, dtype="f") ** 5.1 * 0.58
+    field += yard
+    colours += yard * 0.566
+    # A narrow core in each lamp, with the wider spill falling on the
+    # other side of a road or reflecting from the cloud ceiling.
+    energy = 1.86 * field + 0.77 * blur(field, 0.78) + 0.41 * blur(field, 2.0)
     axis = RADIUS * np.tan(((np.arange(size, dtype="f") + 0.5) / size - 0.5) * ANGLE)
     reach = np.hypot(axis[None, :], axis[:, None])
     energy *= np.clip((16100.0 - reach) / 2100.0, 0.0, 1.0)
-    energy /= 1.0 + reach**2 / 69000000
-    output = np.uint8(np.clip(255 * np.log1p(energy * 4.2) / 1.82 + 0.5, 0, 255))
-
-    Image.fromarray(output).save(dest / "lamps.webp", quality=65, method=5)
+    energy /= 1.0 + reach**2 / 76000000
+    power = np.uint8(np.clip(255 * np.log1p(energy * 4.2) / 1.82 + 0.5, 0, 255))
+    white = (blur(colours, 1.64) + 0.014) / (blur(field, 1.64) + 0.046)
+    hue = np.uint8(np.clip(white * 255 + 0.5, 0, 255))
+    Image.fromarray(cv.merge([hue, power, power])).save(dest / "porches.webp", quality=73, method=5)
 
 
 def cloud_deck(dest, threads):
@@ -536,8 +588,10 @@ def main():
     relief(data, rgb, wet, dest)
     roads, local = network(data, paths)
     Image.fromarray(lights(rgb, wet, roads)).save(dest / "streets.webp", quality=72, method=5)
-    overview = township(data, keys, dest)
-    streetlights(local, overview, dest)
+    check(data, keys)
+    homes = survey(args.cache / "districts", dest)
+    overview, cover = township(data, keys, dest)
+    streetlights(data, local, overview, cover, homes, dest)
     cloud_deck(dest, args.threads)
 
 

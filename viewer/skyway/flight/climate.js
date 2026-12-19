@@ -4,6 +4,8 @@ import {skyMaterial} from './sky.js'
 import {leaders,stormCell} from './lightning.js'
 import {crystals,windowGlow} from './precipitation.js'
 import {cloudBank} from './cloud-bank.js'
+import {traffic} from './traffic.js'
+import {boroughs} from './boroughs.js'
 import {skyline} from './skyline.js'
 import {scenes} from './sky-scenes.js'
 
@@ -61,7 +63,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     solar:{value:new T.Vector4()},cloudFill:{value:new V()},cloudBeam:{value:new V()},
     veilColor:{value:new V()},sidereal:{value:0},morning:{value:0},probe:{value:false},leader:{value:0},discharge:{value:new V()},
     scattered:{value:earth},transport:{value:earth},midnight:{value:earth},anvil:{value:earth},
-    leaders:{value:null},chart:{value:new T.Vector4()},survey:{value:new V()},
+    leaders:{value:null},chart:{value:new T.Vector4()},survey:{value:new V()},structures:{value:new V()},
     alpine:{value:earth},chamonix:{value:earth},harbour:{value:earth},streets:{value:earth},overcast:{value:earth},
     suburbs:{value:earth},lamps:{value:earth},approach:{value:earth},localMaps:{value:new T.Vector2()}
   }
@@ -70,7 +72,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
   let cloud=0,polar=0,cloudAge=0,auroraAge=0,windowSide=0,windowTime=0,bank,occupied=0
   let lastMinute,lastStorm,lastSide,lastTravel
   const lastSky=new V(),lastAge=new V()
-  let moving=false,elapsed=0
+  let moving=false,elapsed=0,departure
   const cache=new Set()
   let upload=Promise.resolve(),decode=Promise.resolve()
   async function load(name,field,ground=false){
@@ -81,7 +83,8 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     if(!res.ok)throw Error('Missing sky '+name)
     const blob=await res.blob()
     // Keep at most one full 4K bitmap and its conversion canvas in flight.
-    const job=decode.then(()=>artwork(blob,limit,['streets','suburbs','lamps','chamonix'].includes(field)?0:-1,true,width))
+    const channel=field==='suburbs'||field==='lamps'?-2:field==='streets'||field==='chamonix'?0:-1
+    const job=decode.then(()=>artwork(blob,limit,channel,true,width))
     decode=job.then(()=>{},()=>{})
     const img=await job
     if(ground){
@@ -99,37 +102,57 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     uniforms[field].value=img
     cache.add(field)
   }
-  const requests=new Set()
-  const fade={harbour:0,streets:0,suburbs:0,lamps:0,alpine:0,chamonix:0}
+  const requests=new Map()
+  const fade={harbour:0,streets:0,suburbs:0,lamps:0,alpine:0,chamonix:0,skyline:0,boroughs:0,traffic:0}
   const layers=Object.keys(fade)
-  let blocks
+  let blocks,town,cars
+  function available(layer){
+    if(layer==='harbour')return cache.has('harbour')&&cache.has('overcast')
+    if(layer==='skyline')return blocks
+    if(layer==='boroughs')return town
+    if(layer==='traffic')return cars
+    return cache.has(layer)
+  }
   // These are optional refinements. Keep the four independent panoramic
   // skies playable as they arrive, even offline or with a partial cache.
   function request(field,job){
-    if(disposed||requests.has(field)||cache.has(field))return
-    requests.add(field)
-    job().then(()=>{
+    if(disposed||cache.has(field))return
+    if(requests.has(field))return requests.get(field)
+    const task=job().then(()=>{
       if(disposed||signal.aborted)return
       lastSide=null
       redraw()
     }).catch(()=>{}).finally(()=>requests.delete(field))
+    requests.set(field,task)
+    return task
   }
-  function landscape(minute,cycle){
-    request('overcast',()=>load('cloud-deck','overcast'))
-    request('harbour',()=>load('harbour','harbour',true))
-    if(!blocks)request('skyline',async()=>{
+  function landscape(minute,cycle,tasks){
+    const need=(name,job)=>tasks.push(request(name,job))
+    need('overcast',()=>load('cloud-deck','overcast'))
+    need('harbour',()=>load('harbour','harbour',true))
+    if(!blocks)need('skyline',async()=>{
       const city=await skyline({base,signal,uniforms,link,scene})
       if(disposed||signal.aborted){city.dispose();return}
       blocks=city
+    })
+    if(!town)need('boroughs',async()=>{
+      const streets=await boroughs({base,signal,uniforms,link,scene,camera,touch})
+      if(disposed||signal.aborted){streets.dispose();return}
+      town=streets
+    })
+    if(!cars)need('traffic',async()=>{
+      const vehicles=await traffic({base,signal,uniforms,link,scene,renderer})
+      if(disposed||signal.aborted){vehicles.dispose();return}
+      cars=vehicles
     })
     // A night-time visitor doesn't download the daylight close-up.
     // The solar clock prefetches both layers before the terminator.
     const noon=Math.abs(minute-720)
     if(cycle||noon>303){
-      request('streets',()=>load('streets','streets',true))
-      request('lamps',()=>load('lamps','lamps',true))
+      need('streets',()=>load('streets','streets',true))
+      need('lamps',()=>load('porches','lamps',true))
     }
-    if(cycle||noon<360)request('suburbs',()=>load('approach','suburbs',true))
+    if(cycle||noon<360)need('suburbs',()=>load('canopy','suburbs',true))
   }
   async function compile(){
     await nextFrame()
@@ -181,7 +204,6 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
         redraw()
         return
       }
-      if(requested)change(...requested)
       if(!requested)report?.({loading:false})
       redraw()
     })
@@ -190,11 +212,10 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
   // Mont Blanc needs a separate elevation mesh. Keep
   // the current sky alive until the terrain and both shaders are ready.
   function relief(){
-    if(terrain)return
-    report?.({loading:true})
+    if(terrain)return terrain
     terrain=import('./alps.js').then(({loadAlps})=>{
       signal.throwIfAborted()
-      return loadAlps({base,signal,renderer,link,touch,scene,camera,vapor:sky.uniforms.vapor.value,
+      return loadAlps({base,signal,renderer,link,redraw,touch,scene,camera,vapor:sky.uniforms.vapor.value,
         coverMap:uniforms.alpine,detailMap:uniforms.chamonix})
     }).then(chart=>{
       if(disposed||signal.aborted){chart.dispose();return}
@@ -203,42 +224,63 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
       if(!disposed&&!signal.aborted)console.warn('Mont Blanc:',error)
     }).finally(()=>{
       terrain=null
-      if(disposed||signal.aborted||!requested)return
-      const next=requested
+    })
+    return terrain
+  }
+  // Start the charts in parallel with the sky shader. Present one complete
+  // frame on refresh and leave the previous scene on screen during a scrub.
+  // A stale request can fill the cache but can never switch the sky.
+  let settling
+  function change(state,seconds=0){
+    clearTimeout(settling)
+    const previous=requested
+    requested=null
+    const essential=[],optional=[]
+    if(state.active){
+      if(!ready)essential.push(prepare())
+      if(state.effect==='alpenglow'){
+        if(!alps)essential.push(relief())
+        optional.push(request('alpine',()=>load('alpine','alpine',true)),
+          request('chamonix',()=>load('chamonix','chamonix',true)))
+      }else if(!['storm','eclipse'].includes(state.effect)){
+        landscape(state.minute,state.cycle,optional)
+      }
+    }
+    const waiting=optional.filter(Boolean)
+    if(!essential.length&&!waiting.length){
+      if(previous||terrainError)report?.({loading:false})
+      if(ready)activate(state,seconds)
+      return
+    }
+    const cold=!ready&&!seconds
+    const token=requested={}
+    report?.({loading:true})
+    // Missing or unusually slow optional data should still leave a usable
+    // panorama. Any late layer gets the ordinary animated introduction.
+    const softLimit=waiting.length?new Promise(resolve=>{
+      // A shared deep link is still behind the initial gate. An in-place
+      // change keeps the previous sky and should respond more quickly.
+      settling=setTimeout(resolve,cold?8000:2850)
+      Promise.all(waiting).then(resolve)
+    }):null
+    Promise.all([...essential,softLimit]).then(()=>{
+      if(requested!==token||disposed||signal.aborted||!ready)return
+      clearTimeout(settling)
       requested=null
-      terrainError=!alps
+      terrainError=state.effect==='alpenglow'&&!alps
       report?.({loading:false,error:terrainError})
-      if(alps)activate(...next)
+      if(!terrainError){
+        activate(state,seconds)
+      }
       redraw()
     })
   }
-  function change(state,seconds=0){
-    if(!ready){
-      requested=state.active?[state,seconds]:null
-      if(requested)prepare()
-      return
-    }
-    // The DEM is sufficient to open the scene. The two optional surface
-    // maps join it independently, so poor reception cannot stall the view.
-    if(state.active&&state.effect==='alpenglow'){
-      request('alpine',()=>load('alpine','alpine',true))
-      request('chamonix',()=>load('chamonix','chamonix',true))
-      if(!alps){
-        requested=[state,seconds]
-        relief()
-        return
-      }
-    }
-    activate(state,seconds)
-  }
   function activate(state,seconds){
     const {active,cycle,minute:target,effect}=state
-    if(terrainError||terrain&&requested){
-      terrainError=false
-      report?.({loading:false})
+    terrainError=false
+    for(const layer of layers){
+      if(available(layer))fade[layer]=1
     }
-    requested=null
-    if(active&&!['storm','alpenglow','eclipse'].includes(effect))landscape(target,cycle)
     views.change(state)
     running=active&&cycle
     if(effect==='clouds'&&!cloud&&transition?.cloud!==1)cloudAge=0
@@ -301,10 +343,13 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     sky.sky.material=alpha?material:ambient
     skin.atmosphere.value=earth
     if(!alpha){
+      departure=undefined
       effects.set(0,0,0,0)
       skin.bank.value.z=0
       views.reset()
       blocks?.update()
+      town?.update()
+      cars?.update()
       alps?.update(views.ridge)
       light.sun.copy(original)
       windows.mesh.visible=ice.mesh.visible=false
@@ -316,8 +361,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     }
     const stride=reduced.matches||!playing?1:dt/.74
     for(const layer of layers){
-      if(fade[layer]===1||!cache.has(layer))continue
-      if(layer==='harbour'&&!cache.has('overcast'))continue
+      if(fade[layer]===1||!available(layer))continue
       fade[layer]=Math.min(1,fade[layer]+stride)
       moving=true
     }
@@ -405,9 +449,16 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     }
     const courseAngle=windowSide?-(1.14-(seat?.bearing||0))*windowSide:.615*side
     const a=courseAngle+.086
-    const t=time*.039
-    uniforms.chart.value.set(-23.3-3.1*Math.sin(t),-1.6+2.7*(1.-Math.cos(t)),Math.cos(a),Math.sin(a))
+    // The map axes are east/north, but the aircraft travels along local
+    // -X. Project displacement through exactly the same basis as the
+    // buildings. Rejoin the finite survey under the solid cloud deck.
     const falloff=(1.-views.alpine)*(1.-storm)*(1.-views.eclipse)
+    if(!falloff)departure=undefined
+    const age=falloff?time-(departure??=time):0
+    const distance=((age+100)%200-100)*.086
+    const east=Math.cos(a),north=Math.sin(a)
+    uniforms.chart.value.set(-23.3-distance*east,-1.6-distance*north,east,north)
+    const land=1-ease(Math.abs(distance),7.72,8.56)
     const lights=ease(fade.streets,0,1)
     // The daylight aerial survey and the individual night lamps share a
     // texture unit. At the handoff the wider area chart is fully visible.
@@ -416,8 +467,11 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     uniforms.approach.value=(detail<0?uniforms.lamps:uniforms.suburbs).value
     uniforms.localMaps.value.set(lights,detail)
     const weight=ease(fade.harbour,0,1)*mix(1,lights,weather.z)
-    uniforms.survey.value.set(6.32,weight*falloff,camera.near)
+    uniforms.survey.value.set(6.32,weight*falloff*land,camera.near)
+    uniforms.structures.value.set(ease(fade.skyline,0,1),ease(fade.boroughs,0,1),ease(fade.traffic,0,1))
     blocks?.update()
+    town?.update()
+    cars?.update()
     cycle(elapsed,storm,!reduced.matches,camera,uniforms)
     // Both sides of a focus pull draw at the same instant.
     elapsed=0
@@ -471,6 +525,7 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
   }
   function dispose(){
     disposed=true
+    clearTimeout(settling)
     for(const field of cache)uniforms[field].value.dispose()
     uniforms.leaders.value?.dispose()
     ice?.dispose()
@@ -478,6 +533,8 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     bank?.dispose()
     alps?.dispose()
     blocks?.dispose()
+    town?.dispose()
+    cars?.dispose()
     sky.sky.material=ambient
     material?.dispose()
     probe?.dispose()

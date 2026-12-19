@@ -1,4 +1,4 @@
-import {clock,remaining} from './panel.js'
+import {clock,remaining,languages} from './panel.js'
 import {renderMap} from './map/index.js'
 import {catalogue} from './catalogue.js'
 
@@ -69,6 +69,44 @@ function still(canvas){
   }
   return url
 }
+// Match the control panel as it folds back into the 16:9 seat display.
+// Keep just the setting name and values in the existing per-seat state.
+function settings(c,state,t,text,flight){
+  const key=state.popup
+  const h=key==='language'?255:key==='clock'?216:109
+  const y=Math.round((432-h)/2),ink='#071c36'
+  c.fillStyle='#00102487'
+  c.fillRect(0,0,768,432)
+  c.fillStyle='#f4f7fb'
+  c.fillRect(220,y,328,h)
+  text(t(key),239,y+30,15,600,ink)
+  text('×',519,y+31,21,400,ink)
+  if(key==='volume'||key==='brightness'){
+    const v=state[key],min=key==='volume'?0:20,x=217*(v-min)/(100-min)
+    c.fillStyle='#a5afbd'
+    c.fillRect(240,y+69,217,5)
+    c.fillStyle='#eaa000'
+    c.fillRect(240,y+69,x,5)
+    c.beginPath()
+    c.arc(240+x,y+71,7,0,Math.PI*2)
+    c.fill()
+    text(v+'%',528,y+76,14,500,ink,'right')
+    return
+  }
+  const u=flight.utc
+  const items=key==='language'?Object.entries(languages):
+    [[clock(u-4*3600),'Boston'],[clock(u),'UTC'],[clock(u+7200),t('city')],
+     [clock(u+7200+flight.remaining),t('arrival')+' · MUC']]
+  items.forEach(([value,label],i)=>{
+    const top=y+48+39*i
+    const selected=key==='language'&&value===state.lang
+    c.fillStyle=selected?'#ffb900':'#d6dbe2'
+    c.fillRect(239,top,290,selected?39:1)
+    text(label,248,top+24,13,500,ink)
+    if(selected||key==='clock')text(selected?'✓':value,518,top+24,14,600,ink,'right')
+  })
+}
+
 // Reduced display artwork for the actual four-vertex pane in the cabin.
 // The cameras, films, albums and chart stay at the passenger's last view.
 // Avoid recording the WebGL framebuffer continuously.
@@ -118,6 +156,7 @@ export function preview({view,video,program,state,t,art,clockwork,frame,rows}){
     text(t('myMusic')+'         '+t('myVideos'),384,419,16,500,'white','center')
     text(clock(clockwork.utc)+' UTC',738,419,15,500,'white','right')
   }
+  if(state.popup)settings(c,state,t,text,clockwork)
   c.fillStyle='rgba(0,0,0,'+(1-state.brightness/100)+')'
   c.fillRect(0,0,768,432)
   return still(a)

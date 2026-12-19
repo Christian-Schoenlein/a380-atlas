@@ -1,4 +1,8 @@
 import * as T from 'three'
+import {apronArt} from './airfield-art.js'
+import {turnaround,tractor,shuttle,carts} from './airfield-service.js'
+import {airliner} from './airfield-jet.js'
+import {scenery,tile,ray,shadow,train,shelter} from './airfield-mesh.js'
 
 // A fictional Frankfurt stand for the parked flight deck, in the aircraft's
 // Z-up frame. The view looks down -X. Keep the existing twilight sky, sun
@@ -6,103 +10,101 @@ import * as T from 'three'
 const tau=2*Math.PI
 const stacks=[[-33,-39],[-31,-39],[-62,-11],[-64,-11],[-58,-27],[-57,69]]
 const bus=[-59,37]
-const masts=[[-69,-37,11.9],[-75,-17,9.25],[-74,32,12.4],[-49,78,15.1],[-40,-79,14.4]]
-const gates=[17,49,74,95]
+const masts=[[-69,-37,11.9],[-80,-7.72,10.45],[-73,39,12.4],[-49,78,15.1],[-40,-79,14.4]]
+const gates=[18.65,49,74,95]
 // Shift the non-intersecting background into a shallower depth interval.
 // The flight deck's 6 mm near clip would otherwise cause z-fighting on
 // the gate details at ~100 m. Scale XYZ together to preserve perspective.
 const depthScale='.31'
 // Nose position, yaw and apparent size of the parked short-haul jets.
-const aircraft=[[-94,-12,-1.03,.96,0x21395e],[-86,13.87,.29,.88,0x142954],[-84,70,.06,.91,0x934846]]
+const aircraft=[[-20,-96,-.13,.77,0x21395e],[-94,-12,-1.03,.96,0x21395e],[-86,13.87,.29,.88,0x142954],[-84,70,.06,.91,0x934846]]
 const end=`
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 `
 const haze=`
+  uniform sampler2D shade,grain;
+  const vec2 ray=vec2(${ray[0]},${ray[1]});
+  const vec3 sun=normalize(vec3(-ray,1.));
+  const vec2 origin=vec2(${shadow.x}.,${shadow.y}.);
+  const float span=${shadow.span}.;
+  const float texel=1./${shadow.size}.;
   vec3 air(vec3 rgb,vec3 p){
     vec2 delta=p.xy-cameraPosition.xy;
     float d=length(delta);
-    float glow=pow(max(0.,dot(delta/max(.1,d),vec2(-.824,-.567))),12.);
-    float veil=smoothstep(0.,190.,d);
-    return mix(rgb,vec3(.52,.46,.475)+glow*vec3(.57,.33,.19),.19*veil);
+    float glow=pow(max(0.,dot(delta/max(.1,d),normalize(sun.xy))),9.);
+    float veil=smoothstep(0.,194.,d);
+    return mix(rgb,vec3(.39,.425,.51)+glow*vec3(.77,.37,.135),.175*veil);
+  }
+  float light(vec3 p,float bias,float spread){
+    vec2 st=(p.xy+origin+ray*p.z)/span;
+    vec2 a=vec2(.78,.32)*spread*texel,b=vec2(-a.y,a.x);
+    vec4 blockers=vec4(texture2D(shade,st+a).r,texture2D(shade,st-a).r,
+                       texture2D(shade,st+b).r,texture2D(shade,st-b).r);
+    return 1.-dot(vec4(.25),smoothstep(vec4(.0),vec4(.36),blockers*(255./12.)-p.z-bias));
   }
 `
 
-// Project low sunlight and contact shadows onto a small apron light map.
-// The baggage train has its own moving shadow in the surface shader.
-function shelter(){
-  const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=1024
-  const g=canvas.getContext('2d',{alpha:false})
-  g.fillStyle='white'
-  g.fillRect(0,0,1024,1024)
-  g.setTransform(5,0,0,5,706,512)
-  const shape=(points,colour)=>{
-    g.fillStyle=colour
-    g.beginPath()
-    for(const p of points)g.lineTo(...p)
-    g.closePath()
-    g.fill()
-  }
-  function shade(x,y,l,w,h,z=0){
-    const a=x-l/2+z*4,b=a+l,c=y-w/2+z*2.7,d=c+w,u=h*4,v=h*2.7
-    shape([[a,c],[b,c],[b+u,c+v],[b+u,d+v],[a+u,d+v],[a,d]],'#a2b9de')
-    if(z===0){
-      g.fillStyle='#414969'
-      g.fillRect(a-.15,c-.15,l+.3,w+.3)
-    }
-  }
-  shade(-106,55,17,89,10)
-  shade(-127,-8,3.8,4.9,3.07)
-  shade(-127,-8,1.8,1.8,12.5)
-  for(const [x,y,h] of masts)shade(x,y,.23,.23,h)
-  for(const y of gates){
-    shade(-91,y,15,2.6,2.7,4.1)
-    shade(-82,y,1.9,2.5,4)
-    shade(-82,y,4,3.8,3.3,3.9)
-  }
-  for(const [x,y] of stacks)shade(x,y-2.85,1.62,8.2,1.89)
-  shade(...bus,2.77,12.58,3.3)
-  for(const [x,y,a,size] of aircraft){
-    g.save()
-    g.translate(x,y)
-    g.scale(size,size)
-    g.rotate(a)
-    const dx=4*Math.cos(a)+2.7*Math.sin(a),dy=2.7*Math.cos(a)-4*Math.sin(a)
-    const shadow=(path,z)=>shape(path.map(([x,y])=>[x+dx*z,y+dy*z]),'#92a8ce')
-    for(const s of [-1,1]){
-      shadow([[11,0],[20.1,s*16],[21.4,s*16],[18,0]],3.4)
-      shadow([[26,0],[33,s*5.7],[34,s*5.7],[31,0]],4.29)
-      shape([[9,s*1.5],[21,s*2],[27,s*.6],[12,0]],'#8195b9')
-    }
-    shadow([[0,0],[4,-2],[26,-2],[35,0],[26,2],[4,2]],3.6)
-    shape([[25+dx*4,dy*4],[32+dx*11,dy*11],[34+dx*11,dy*11],[33+dx*4,dy*4]],'#a2b9de')
-    for(const [u,v] of [[4.8,0],[15,3.2],[15,-3.2]])shade(u,v,.85,.77,1.8)
-    g.restore()
-  }
-  // Keep the outside of the projected map clean when the view wraps around.
-  g.resetTransform()
-  g.strokeStyle='white'
-  g.lineWidth=8
-  g.strokeRect(0,0,1024,1024)
-  const texture=new T.CanvasTexture(canvas)
-  texture.flipY=false
-  return texture
+function paint(uniforms){
+  return new T.ShaderMaterial({
+    uniforms,side:T.DoubleSide,
+    vertexShader:`
+      attribute vec4 finish;
+      varying vec4 coat;
+      varying vec3 site,n;
+      varying vec2 art;
+      void main(){
+        vec4 p=modelMatrix*vec4(position,1.);
+        site=p.xyz;
+        coat=finish;
+        n=normal;
+        art=uv;
+        gl_Position=projectionMatrix*vec4((viewMatrix*p).xyz*${depthScale},1.);
+      }`,
+    fragmentShader:haze+`
+      uniform sampler2D signs;
+      varying vec4 coat;
+      varying vec3 site,n;
+      varying vec2 art;
+      void main(){
+        vec4 detail=art.x<0.?vec4(1.):texture2D(signs,art);
+        vec3 base=coat.rgb*detail.rgb;
+        vec3 v=normalize(cameraPosition-site);
+        vec3 normal=normalize(n);
+        if(dot(normal,v)<0.)normal=-normal;
+        float diffuse=max(0.,dot(normal,sun));
+        float glare=pow(1.-clamp(dot(normal,v),.0,1.),3.);
+        vec3 reflection=reflect(-v,normal);
+        float sky=smoothstep(-.18,.083,reflection.z);
+        vec3 colour;
+        if(coat.a<0.){
+          if(detail.a<.43)discard;
+          colour=base*vec3(.76,.83,.98)/mix(.56,1.,detail.a);
+        }else if(coat.a>1.){
+          colour=base;
+        }else{
+          float wrap=smoothstep(-.73,.79,normal.z);
+          vec3 ambient=mix(vec3(.085,.105,.139),vec3(.583,.735,.98),wrap);
+          float wear=texture2D(grain,(site.xy+site.z*vec2(.71,.61))/8.3).r;
+          base*=.917+wear*.15;
+          float open=smoothstep(-.37,2.1,site.z);
+          float sunlit=light(site,.18,.72);
+          vec3 key=vec3(2.16,1.15,.505)*sunlit;
+          colour=base*(ambient*(.39+.61*open)+key*diffuse);
+          float highlight=pow(max(0.,dot(reflection,sun)),81.);
+          vec3 mirror=mix(vec3(.065,.072,.088),vec3(.39,.54,.79),sky);
+          colour+=coat.a*(mirror*(.046+.73*glare)+key*(.105+1.27*glare)*highlight);
+        }
+        gl_FragColor=vec4(air(colour,site),1.);
+      `+end+`}`
+  })
 }
 
-// A single filtered noise channel, shared by the glaze and weathering of
-// each slab. All line widths are in metres, with a pixel footprint at range.
-function concrete(random,uniforms){
-  const values=new Uint8Array(128*128)
-  for(let i=0;i<values.length;i++)values[i]=random()*256
-  const grain=new T.DataTexture(values,128,128,T.RedFormat)
-  grain.generateMipmaps=true
-  grain.wrapS=grain.wrapT=T.RepeatWrapping
-  grain.magFilter=T.LinearFilter
-  grain.minFilter=T.LinearMipmapLinearFilter
-  grain.needsUpdate=true
+// Distances and line widths are in metres. Integrate thin stripes over
+// their pixel footprint to keep the paint stable at grazing angles.
+function concrete(uniforms){
   const ground=new T.Mesh(new T.PlaneGeometry(372,372),new T.ShaderMaterial({
-    uniforms:{...uniforms,grain:{value:grain},shade:{value:shelter()}},
+    uniforms,
     vertexShader:`
       varying vec3 site;
       void main(){
@@ -110,12 +112,33 @@ function concrete(random,uniforms){
         gl_Position=projectionMatrix*vec4((modelViewMatrix*vec4(position,1.)).xyz*${depthScale},1.);
       }`,
     fragmentShader:haze+`
-      uniform sampler2D grain,shade;
       uniform float lamp,warning,traffic,nav;
+      uniform sampler2D convoy;
+      // Interpolate coverage after the depth comparison. A metre-tall
+      // occluder and the edge of a tyre then get the same soft outline.
+      float coverage(sampler2D depth,vec2 uv,float size){
+        vec2 uvPx=uv*size-.5;
+        vec2 corner=(floor(uvPx)+.5)/size;
+        vec2 dx=vec2(1./size,0.);
+        vec4 z=vec4(texture2D(depth,corner).r,texture2D(depth,corner+dx).r,
+                    texture2D(depth,corner+dx.yx).r,texture2D(depth,corner+dx.xx).r);
+        vec4 occlusion=smoothstep(vec4(.0),vec4(.0145),z);
+        vec2 w=fract(uvPx);
+        return mix(mix(occlusion.x,occlusion.y,w.x),mix(occlusion.z,occlusion.w,w.x),w.y);
+      }
       varying vec3 site;
       float line(float d,float w){
         float px=max(.0001,fwidth(d));
         return clamp((d+w)/px+.5,0.,1.)-clamp((d-w)/px+.5,0.,1.);
+      }
+      float dashed(float d,float pitch,float halfWidth){
+        float edge=abs(fract(d/pitch)-.5)*pitch;
+        float px=max(.001,fwidth(d));
+        float shape=1.-smoothstep(halfWidth-px*.5,halfWidth+px*.5,edge);
+        return mix(shape,2.*halfWidth/pitch,smoothstep(.22,.62,px/pitch));
+      }
+      float tire(float d,float weight){
+        return weight*(1.-smoothstep(.0,.54,abs(d)));
       }
       void main(){
         vec2 p=site.xy;
@@ -123,39 +146,71 @@ function concrete(random,uniforms){
         vec2 q=(p+vec2(.57,2.1))/6.125;
         float lot=textureLod(grain,(floor(q)+.5)/128.,0.).r;
         vec2 seam=(fract(q+.5)-.5)*6.125;
-        vec2 footprint=fwidth(p);
+        vec2 footprint=max(fwidth(p),vec2(.0001));
         vec2 gap=clamp((seam+.013)/footprint+.5,0.,1.)-clamp((seam-.013)/footprint+.5,0.,1.);
         float dirt=texture2D(grain,p/87.).r-.5;
         float sand=texture2D(grain,p/14.).r-.5;
-        float concrete=.89+.22*lot+.19*dirt+.21*sand-.74*max(gap.x,gap.y);
+        float weather=texture2D(grain,p/354.).r-.5;
+        float aggregate=texture2D(grain,p/4.).r-.5;
+        float concrete=.88+.26*lot+.26*dirt+.23*sand+.37*weather+.22*aggregate-.67*max(gap.x,gap.y);
         float lane=x+46.;
-        float road=1.-smoothstep(4.05,4.35,abs(lane));
-        vec3 c=mix(vec3(.154,.15,.152)*concrete,vec3(.056,.067,.083),road);
-        float paint=.92+.13*sand+.16*dirt;
-        vec3 white=vec3(.76,.727,.67)*paint;
+        float road=1.-smoothstep(3.96,4.1,abs(lane));
+        vec3 c=mix(vec3(.193,.187,.178)*concrete,vec3(.055,.058,.068)*(.95+.22*dirt+.3*sand),road);
+        float paint=.72+.27*sand+.37*dirt+.36*aggregate;
+        vec3 white=vec3(.71,.718,.68)*paint;
         float border=line(abs(lane)-3.98,.09);
-        border+=line(lane,.075)*step(1.7,mod(y,4.2));
-        border+=line(x+22.1,.07)*step(1.,mod(y,2.2));
+        border+=line(lane,.075)*dashed(y,4.2,1.21);
+        border+=line(x+22.1,.07)*dashed(y,2.2,.69);
+        border+=line(abs(lane)-4.5,.065)*dashed(y,1.7,.35);
+        // Zebra crossings, red equipment limits and stand hatching.
+        border+=line(lane,3.8)*line(abs(y)-28.,1.61)*dashed(x,.97,.22);
+        border+=line(abs(y)-14.,.067)*line(x+60.,4.75);
         c=mix(c,white,min(border,1.));
-        c=mix(c,vec3(.48,.079,.04)*paint,max(line(abs(y)-39.,.105),line(x+25.8,.10)));
+        float hatch=line(x+28.,2.2)*dashed(x+y,1.61,.097);
+        float red=max(hatch,max(line(abs(y)-39.,.105),line(abs(x+28.)-2.21,.10)));
+        c=mix(c,vec3(.34,.056,.03)*paint,red);
         float lead=length(vec2(min(x+55.,0.),min(y-17.,0.)))-17.;
         if(y>17.)lead=x+72.;
-        c=mix(c,vec3(.04,.04,.05),line(lead,.185));
-        c=mix(c,vec3(.87,.487,.043)*paint,line(lead,.103));
+        float apron=abs(abs(y)-76.)-12.;
+        float center=max(line(lead,.185),line(apron,.16)*line(x+2.,39.));
+        c=mix(c,vec3(.028,.03,.042),center);
+        float gold=max(line(lead,.103),line(apron,.084)*line(x+2.,39.));
+        gold+=line(abs(lead)-2.4,.082)*dashed(x+y,3.1,.26);
+        gold+=line(x+72.,.83)*line(y-42.,.1);
+        c=mix(c,vec3(.9,.48,.032)*paint,min(gold,1.));
         float verge=smoothstep(110.,110.7,abs(y));
-        c=mix(c,vec3(.052,.085,.064)*(.9+.13*sand+.25*dirt),verge);
+        c=mix(c,vec3(.063,.076,.044)*(.92+.25*sand+.71*dirt),verge);
+        // Broad tyre arcs, soot around stand stops, drainage runs and
+        // repair patches break up the tarmac without subpixel geometry.
+        float run=line(abs(lane)-4.96,.14)*line(y,53.);
+        c=mix(c,vec3(.026,.031,.039)*(.8+.24*dashed(y,.26,.055)),run);
+        float tread=abs(abs(lane)-1.78);
+        float marks=tire(lead,.21)+tire(abs(lead)-3.55,.29)+tire(abs(lead)-3.96,.21);
+        marks+=tire(tread-.71,.24)+tire(tread-.96,.17);
+        float skid=length((p+vec2(67.,-21.))*vec2(.54,1.));
+        float inlet=tire(abs(skid-3.4)-.46,.21);
+        float grime=1.-smoothstep(.1,6.1,skid+weather*1.41);
+        float streaks=texture2D(grain,p/vec2(61.,8.)).r;
+        c*=1.-(marks+inlet)*(.72+.37*dirt+.28*weather+.22*sand+.19*streaks);
+        c*=1.-grime*(.37+.25*dirt+.27*streaks);
+        // Plane-shaped shadows and diffuse contact at wheels and posts.
+        vec2 st=(p+origin)/span;
+        vec2 a=vec2(.74,1.91)*texel,b=vec2(-a.y,a.x);
+        float contact=texture2D(shade,st).g*.29;
+        contact+=.153*(texture2D(shade,st+a).g+texture2D(shade,st-a).g+
+                       texture2D(shade,st+b).g+texture2D(shade,st-b).g);
+        float sunlit=1.-coverage(shade,st,1./texel);
+        vec2 convoyUV=(vec2(x,y-traffic)+vec2(${train.x}.,${train.y}.))/${train.span}.;
+        if(all(lessThan(abs(convoyUV-.5),vec2(.5)))){
+          contact=max(contact,.91*texture2D(convoy,convoyUV).g);
+          sunlit*=1.-coverage(convoy,convoyUV,${train.size}.);
+        }
         vec3 v=normalize(site-cameraPosition);
-        float solar=pow(max(0.,dot(v.xy,vec2(-.824,-.567))),18.);
-        float marks=abs(abs(lane-1.42)-.64);
-        c*=1.-.26*line(marks,.14)*paint;
-        vec3 shadeColour=texture2D(shade,(p*5.+vec2(706.,512.))/1024.).rgb;
-        c+=vec3(.88,.43,.183)*(.34+.36*dirt+.17*sand)*solar;
-        c+=vec3(.06,.046,.054)*smoothstep(12.,165.,length(p));
-        c*=shadeColour*shadeColour;
-        vec2 skid=vec2(lane-1.42,(y-traffic+2.6)*.24);
-        float under=length(max(abs(vec2(lane-1.42,y-traffic+4.))-vec2(.72,5.55),0.));
-        c*=1.-.78*(1.-smoothstep(.03,.61,under));
-        c*=1.-vec3(.47,.37,.22)*(1.-smoothstep(.88,1.4,length((skid-vec2(3.9,-.35))*vec2(.23,.66))));
+        float solar=pow(max(0.,dot(v.xy,normalize(sun.xy))),17.);
+        vec3 reflection=vec3(.86,.43,.18)*(.37+.39*dirt+.21*sand+.37*weather+.087*streaks)*solar;
+        c*=max(.052,1.-1.19*contact);
+        c*=vec3(.44,.55,.749)+sunlit*vec3(.73,.41,.19);
+        c+=sunlit*reflection+vec3(.049,.054,.072)*smoothstep(16.,169.,length(p))*(1.-contact);
         float beams=length(vec2((x+44.)*.39,abs(y)-9.));
         c+=lamp*vec3(.47,.37,.229)*(1.-smoothstep(1.,13.,beams));
         c+=warning*vec3(.11,.005,.002)*(1.-smoothstep(0.,64.,length(p)));
@@ -168,102 +223,57 @@ function concrete(random,uniforms){
   return ground
 }
 
-// Batch the metalwork and the moving tug separately. Vertex colours bake
-// the warm western light and the cool underside of the terminal overhang.
-function scenery(material){
-  const positions=[],colours=[],rgb=new T.Color()
-  function quad(a,b,c,d,hex,k=1,bottom=1){
-    positions.push(...a,...b,...c,...d)
-    rgb.setHex(hex).multiplyScalar(k)
-    for(let i=0;i<4;i++){
-      const n=i<2?bottom:1
-      colours.push(rgb.r*n,rgb.g*n,rgb.b*n)
-    }
-  }
-  function box(x,y,z,l,w,h,tint,k=1){
-    const a=x-l/2,b=x+l/2,c=y-w/2,d=y+w/2,e=z+h
-    const base=[[b,c,z],[b,d,z],[a,d,z],[a,c,z]]
-    const top=base.map(([x,y])=>[x,y,e])
-    for(let i=0;i<4;i++){
-      const j=(i+1)%4
-      quad(base[i],base[j],top[j],top[i],tint,k*[.67,.82,1.14,1.28][i],.79)
-    }
-    quad(...top,tint,1.25*k)
-  }
-  function drum(x,y,z,r,h,R,hex,n=12){
-    const edge=(i,r,z)=>[x+r*Math.cos(i*tau/n),y+r*Math.sin(i*tau/n),z]
-    for(let i=0;i<n;i++){
-      const light=.84-.37*Math.cos((i+.5)*tau/n-.45)
-      quad(edge(i,r,z),edge(i+1,r,z),edge(i+1,R,z+h),edge(i,R,z+h),hex,light,.79)
-    }
-  }
-  // A pair seen from the apron, with a bright hub on the near side.
-  function wheels(x,y,r,width){
-    const edge=(j,w,R=r)=>[x+w,y+R*Math.cos(tau*j/10),r+R*Math.sin(tau*j/10)]
-    for(let i=0;i<10;i++){
-      const a=width/2
-      quad(edge(i,-a),edge(i+1,-a),edge(i+1,a),edge(i,a),0x171c23)
-      quad(edge(i,a),edge(i+1,a),edge(i+1,a,r*.45),edge(i,a,r*.45),0x242631)
-    }
-    for(let i=1;i<9;i+=2)quad(...[0,i,i+1,i+2].map(j=>edge(j,width/2,r*.45)),0x8190a0)
-  }
-  function mesh(name){
-    const g=new T.BufferGeometry(),indices=[]
-    for(let i=0;i<positions.length/3;i+=4)indices.push(i,i+1,i+2,i,i+2,i+3)
-    g.setIndex(indices)
-    g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-    g.setAttribute('color',new T.Float32BufferAttribute(colours,3))
-    const result=new T.Mesh(g,material)
-    result.name=name
-    return result
-  }
-  return {box,quad,drum,wheels,mesh}
-}
-
-// The virtual distance is compressed behind the ramp. Three separate
-// contours stand in for the wooded Taunus hills, treeline and perimeter.
-function skyline(m,random){
+// The last ring is far enough from the terminal to retain parallax.
+function skyline(m,random,glow){
   const {quad,box}=m
-  for(let i=0;i<3;i++){
-    const r=[174,163,156][i],n=i===2?960:420
-    let a,b
-    for(let j=0;j<=n;j++){
-      const u=j*tau/n,t=u+4*i
-      const x=-r*Math.cos(u),y=r*Math.sin(u)
-      const h=[11.6,8.48,5.6][i]+Math.sin(t*5)*1.6+Math.sin(t*15)*.64+Math.sin(t*51)*.31+random()*(i===2?1.15:.57)
-      const c=[x,y,-1],d=[x,y,h]
-      if(j)quad(a,c,d,b,[0xc5c1ca,0x9596a0,0x50615f][i],1.18,.85)
-      a=c;b=d
-    }
+  const n=96
+  for(let i=0;i<n;i++){
+    const pt=(j,z)=>[-178*Math.cos(j*tau/n),178*Math.sin(j*tau/n),z]
+    const tx=j=>4+j*2040/32
+    quad(pt(i,-1),pt(i+1,-1),pt(i+1,19),pt(i,19),0xffffff,.82,1,
+      tile(tx(i%32),856,tx(i%32+1),1018),-1)
   }
-  for(let i=0;i<21;i++){
-    const y=3.38*i-114,x=-93-random()*11
+  for(let i=0;i<20;i++){
+    const y=3.63*i-115,x=-100-random()*11
     const h=3+random()*5+(i===5||i===12||i===14?random()*9:0)
-    const w=1.3+random()*3.2
+    const w=2.1+random()*1.34
     box(x,y,0,4.35,w,h,i%2?0x778497:0x9ca5b0)
     for(let z=3;z<h-.18;z+=.74){
-      const a=x+2.21,b=y-w*.45,c=y+w*.45
-      quad([a,b,z],[a,c,z],[a,c,z+.39],[a,b,z+.39],0x384554)
-      quad([x-2,b+w*.96,z],[a,b+w*.96,z],[a,b+w*.96,z+.39],[x-2,b+w*.96,z+.39],0x465063)
+      const a=x+2.32,b=y-w*.45,c=y+w*.45
+      const glass=tile(1409,683,1778,763)
+      quad([a,b,z],[a,c,z],[a,c,z+.39],[a,b,z+.39],0xc7d7e5,1.3,1,glass)
+      const u=y+w*.56
+      quad([x-2,u,z],[a,u,z],[a,u,z+.39],[x-2,u,z+.39],0xceedee,1.37,1,glass)
     }
     box(x+.25,y+.11,h,1.91,w*.6,i%4===0?1.12:.45,0x768094)
-    if(i===5||i===14)box(x,y,h,.09,.09,2.1,0x646570)
+    if(i===5||i===14){
+      box(x,y,h,.09,.09,2.1,0x646570)
+      glow(x,y,h+2.15,.84,0xeb311b,1)
+    }
   }
-  // The perimeter fence and hangars break up the skyline at the low sun.
-  box(-84,-95,0,.33,91,2.84,0x646e75)
-  for(let i=0;i<27;i++)box(-83.75,-50-i*3.4,0,.12,.15,3.31,0x727888)
+  // Security fence below the low sun and the maintenance aprons behind it.
+  box(-84,-95,0,.33,91,1.22,0x646e75)
+  for(const z of [1.32,2.51])box(-84,-95,z,.093,91,.066,0x394550)
+  for(let i=0;i<27;i++)box(-83.75,-50-i*3.4,0,.12,.15,2.71,0x535f68)
   for(const [x,y,w,z] of [[-126,-67,22,6],[-128,-48,14,5],[-136,-19,20,6],[-138,2,21,5.2],[-135,34,41,7]]){
-    box(x,y,0,10,w,z,0xabb3bf)
-    box(x+5.06,y,0,.2,w*.81,z*.77,0x778696)
-    box(x+5.24,y,z*.45,.18,w*.8,.58,0x384551)
-    box(x+4,y,z,5,w+.94,.41,0x737882)
-    for(let i=-1;i<2;i++)box(x+1.6,y+i*w*.33,z,.91,1.55,.59,0x9099a4)
-    for(let i=-3;i<4;i++)box(x+5.37,y+i*w*.114,0,.17,.13,z*.77,0x86909b)
+    box(x,y,0,10,w,z,0xa4a8ae)
+    box(x+5.06,y,0,.2,w*.82,z*.84,0x607181)
+    box(x+4,y,z,5,w+.94,.41,0x535c67)
+    box(x+6.01,y,z-.18,.28,w,.12,0xcacbc5)
+    for(let i=-1;i<2;i++){
+      const a=x+5.34,b=y+i*w*.26
+      box(x+1.6,y+i*w*.33,z,.91,1.55,.59,0x9099a4)
+      quad([a,b-w*.123,.02],[a,b+w*.123,.02],[a,b+w*.123,z*.8],[a,b-w*.123,z*.8],
+        0xffffff,1.21,.68,tile(61,576,142,658),1.2)
+      box(x+5.52,b,z*.862,1.04,1.06,.091,0x39465a)
+      glow(x+5.63,b,z*.808,.64,0xf5c384)
+    }
+    for(let i=-3;i<4;i++)box(x+5.54,y+i*w*.14,0,.15,.13,z*.77,0x86909b)
   }
 }
 
 function tower(m,glow){
-  const {drum,box}=m
+  const {drum,box,rod,quad}=m
   const x=-127,y=-8
   box(x,y,0,3.8,4.9,3.07,0x8491a2)
   drum(x,y,0,.99,11.8,.82,0xd1c9bd)
@@ -271,9 +281,16 @@ function tower(m,glow){
   for(const [z,r,h,R,c] of [
     [11.36,.93,.92,1.89,0x57616f],[12.28,1.89,.31,1.97,0xe6e1d6],
     [12.59,1.95,.58,1.95,0x494e5b],[13.17,2.23,.17,2.23,0xe6ddce],
-    [13.34,1.66,1.37,2.35,0x35506a],[14.71,2.53,.28,2.53,0xdbd6c6],
-    [15,1.3,.44,1.02,0xa3a9ad],[15.44,.68,.31,.52,0xcacacc]
+    [14.71,2.53,.28,2.53,0xdbd6c6],[15,1.3,.44,1.02,0xa3a9ad],[15.44,.68,.31,.52,0xcacacc]
   ])drum(x,y,z,r,h,R,c,16)
+  const pt=(i,r,z)=>[x+r*Math.cos(i*tau/16),y+r*Math.sin(i*tau/16),z]
+  for(let j=0;j<16;j++){
+    const a=pt(j,1.66,13.34),b=pt(j,2.35,14.71)
+    quad(a,pt(j+1,1.66,13.34),pt(j+1,2.35,14.71),b,0xd1e8f3,1,.71,tile(1402,683,1445,779),.91)
+    rod(a,b,.071,0x213341)
+    rod(pt(j,2.23,13.75),pt(j+1,2.23,13.75),.035,0x444f57)
+    rod(pt(j,2.23,13.34),pt(j,2.23,13.75),.037,0x444f57)
+  }
   for(let i=0;i<11;i++){
     const a=tau*i/11
     box(x+Math.cos(a),y+Math.sin(a),15,.062,.062,i===0?2.16:.51+i%3*.45,0x454954)
@@ -283,194 +300,149 @@ function tower(m,glow){
 }
 
 function pier(m,glow,random){
-  const {box,quad}=m
+  const {box,quad,rod}=m
   const x=-98,y0=11,span=89
-  box(x-8.8,y0+span/2,0,16.9,span,11.2,0xa1a3a5)
-  box(x-.2,y0+span/2,.01,.41,span,3.43,0x363d4d)
+  box(x-8.8,y0+span/2,0,16.9,span,11.2,0x89949e)
+  const walls=[x,y0,0],far=y0+span
+  quad(walls,[x,far,0],[x,far,10.43],[x,y0,10.43],0xffffff,1.12,.73,tile(4,356,2044,665),1.2)
+  const west=y0-.17
+  quad([x-17.24,west,.11],[x,west,.11],[x,west,10.76],[x-17.24,west,10.76],
+    0xffe6cf,1.1,.84,tile(436,354,837,658),1.2)
   box(x+.26,y0+span/2,3.44,2.5,span+.18,.53,0x838991)
-  // Two stories of mullioned glazing and a deep roof overhang.
-  for(let j=0;j<68;j++){
+  for(let j=0;j<68;j+=8){
     const y=y0+j*1.3
-    for(let level=0;level<2;level++){
-      const z=4+level*3.1,lit=random()>.79
-      const tint=lit?(j%2?0xd4b284:0xc0ad9a):(j%3?0x54687e:0x5c7589)
-      quad([x,y,z],[x,y+1.3,z],[x,y+1.3,z+3.1],[x,y,z+3.1],tint,.65+.75*random(),.21)
-      if(lit)quad([x+.09,y,z+2.32],[x+.09,y+1.22,z+2.32],[x+.09,y+1.22,z+2.46],[x+.09,y,z+2.46],0xffca8e,1.94)
-    }
-    const w=j%4 ? .06 : .17
-    quad([x+.08,y,3.9],[x+.08,y+w,3.9],[x+.08,y+w,10.25],[x+.08,y,10.25],0xc1bcb9)
-    if(j%8===0){
-      box(x+1.8,y,.05,.41,.42,10.4,0xbeb9b0)
-      box(x+.66,y,10.43,6.58,.29,.45,0x64696d)
-      glow(x+1.93,y,9.78,.74,0xffd5a5)
-    }
+    box(x+1.8,y,.05,.27,.25,10.4,0xbeb9b0)
+    box(x+.66,y,10.43,6.58,.29,.45,0x64696d)
+    rod([x+1.84,y,7.61],[x+3.46,y,10.09],.231,0x909fa3)
+    rod([x+1.84,y,7.61],[x+1.84,y+1.66,10.09],.212,0x9da7a9)
+    box(x+2.05,y,.02,.28,.293,.48,0x3c4754)
+    glow(x+1.93,y,9.78,.74,0xffd5a5)
   }
-  for(const h of [6.9,9.92])box(x+.08,y0+span/2,h,.21,span,.29,0x687687)
-  for(const h of [4.85,8.34])box(x+.115,y0+span/2,h,.12,span,.095,0x333d4b)
+  for(const h of [6.9,9.92])box(x+.19,y0+span/2,h,.21,span,.21,0x687687)
+  for(const h of [4.85,8.34])box(x+.21,y0+span/2,h,.12,span,.095,0x333d4b)
   box(x-.48,y0+span/2,10.13,7.88,span+1.8,.45,0x4c5563)
   box(x-.35,y0+span/2,10.61,8.11,span+2.2,.69,0xbfc6cf)
+  box(x+3.79,y0+span/2,10.87,.14,span+2.2,.12,0x4f5665)
   for(let i=0;i<23;i++){
     const y=y0+.7+4*i
-    box(x-.5,y,11.27,8,.27,.11,0x6c707a)
-    if(i%3===0)box(x-2,y,11.29,1.21,3.5,random()*.52+.32,0xadada7)
+    box(x-.5,y,11.32,8,.27,.11,0x6c707a)
+    if(i%3===0){
+      const h=random()*.48+.51
+      box(x-2,y,11.29,1.21,3.5,h,0xadada7)
+      box(x-1.23,y,11.53,.23,3.14,h-.28,0x7d8485)
+      for(let j=0;j<3;j++)m.drum(x-2,y-1.2+j*1.2,11.29+h,.449,.14,.49,0x5d6570,8)
+    }
   }
-  // Passenger bridges, their bellows and the illuminated gate numbers.
+  // Passenger bridges with telescoping sleeves, glass, ribbed bellows
+  // and a lift column. The apron signs and warm departure boards stay lit.
   for(const [gate,y] of gates.entries()){
-    const h=4.1
-    box(x+8,y,h,15,2.6,2.68,0xabb6bf)
-    box(x+8,y+1.33,h+.87,14.9,.12,.87,0x3e5366)
-    box(x+8,y-1.33,h+.87,14.9,.12,.87,0x3e5366)
-    box(x+8,y,h+2.59,16,2.83,.24,0xd1cfca)
-    box(x+16,y,0,1.1,1.38,h,0x485564)
-    box(x+16,y,0,1.47,2.35,.67,0x303743)
-    box(x+16,y,h-.4,3.82,3.4,3.31,0xc4c4bf)
-    box(x+16.3,y-1.75,h-.32,2.79,.32,3.1,0x2d3740)
-    for(let i=0;i<6;i++)box(x+15.2+i*.47,y-1.91,h-.29,.17,.08,3.08,0x475361)
-    box(x+17.96,y,h+.87,.19,2.34,1.05,0x465d74)
-    glow(x+18,y+1.31,h+.13,.59,0xfea150)
+    const h=3.17
+    box(x+8,y,h,15,2.57,2.52,0xaab4bb)
+    for(const s of [-1,1]){
+      const flank=y+1.392*s
+      quad([x+.43,flank,h+.75],[x+15,flank,h+.75],[x+15,flank,h+2.13],[x+.43,flank,h+2.13],
+        0xe7f4ff,1.48,.65,tile(1401,684,2035,787),.85)
+      box(x+8,flank,h+.64,15,.063,.078,0x576576)
+      rod([x+13.8,y+s*.63,.49],[x+13.8,y+s*.63,h],.222,0x566774)
+    }
+    for(let j=0;j<3;j++)box(x+5+3*j,y,h-.051,.072,2.93,2.842,0x6a7582)
+    box(x+8,y,h+2.51,16,2.83,.24,0xd1cfca)
+    box(x+14.1,y,0,.7,1.12,h,0x485564)
+    box(x+14.1,y,0,1.48,2.37,.61,0x303743)
+    box(x+16,y,h-.21,3.81,3.4,3.03,0xb5b7b5)
+    const canopy=x+18.041
+    quad([canopy,y-1.52,h+.67],[canopy,y+1.52,h+.67],[canopy,y+1.52,h+2.27],[canopy,y-1.52,h+2.27],
+      0xcddeee,1.29,.74,tile(1404,679,1563,772),.85)
+    box(x+16.3,y-1.82,h-.24,2.79,.32,3.11,0x2d3740)
+    for(let i=0;i<7;i++)box(x+15.2+i*.39,y-2.02,h-.23,.139,.11,3.02,0x475361)
+    box(x+16,y,h+2.84,4.06,3.63,.092,0xc7c8c0)
+    box(x+16,y,h+2.982,1.12,1.33,.36,0x607583)
+    box(x+17.9,y+1.51,h,1.05,.78,.141,0x676f77)
+    box(x+18.21,y+1.192,h+.22,.093,.52,.17,0xe88e29)
+    glow(x+18.31,y+1.19,h+.3,.66,0xfea150)
     box(x+1,y+2,7.7,.28,2.03,1.33,0x1e2d4d)
-    for(const [digit,bits] of [0x66,[0x06,0x5b,0x4f,0x66][gate]].entries()){
-      const segments=[[0,2],[1,1],[1,-1],[0,-2],[-1,-1],[-1,1],[0,0]]
-      for(const [j,[u,v]] of segments.entries()){
-        if(!(bits&(1<<j)))continue
-        const a=x+1.2,b=y+1.63+digit*.74+u*.2,c=8.36+v*.204
-        const w=u ? .045 : .21,h=u ? .21 : .045
-        quad([a,b-w,c-h],[a,b+w,c-h],[a,b+w,c+h],[a,b-w,c+h],0xffc763,1.97)
-      }
-    }
-  }
-}
-
-function airliner(m,x,y,yaw,size,navy){
-  const c=Math.cos(yaw)*size,b=Math.sin(yaw)*size
-  const local=(u,v,h)=>[x+u*c-v*b,y+u*b+v*c,h*size]
-  const surface=(a,b,c,d,hex,k=1,shade=1)=>m.quad(local(...a),local(...b),local(...c),local(...d),hex,k,shade)
-  // Ring lofts, including the nacelle lip and recessed core.
-  function loft(y0,profile,n=16){
-    for(let i=0;i<n;i++){
-      const section=([x,z,r],j)=>[x,y0+r*Math.cos(j*tau/n),z+r*Math.sin(j*tau/n)]
-      const top=Math.sin((i+.5)*tau/n)
-      const light=.67+.48*top+.19*top*top
-      for(let j=1;j<profile.length;j++){
-        const a=profile[j-1],d=profile[j]
-        surface(section(a,i),section(d,i),section(d,i+1),section(a,i+1),d[3]||0xfbfafa,light)
-      }
-    }
-  }
-  loft(0,[[0,3.04,.04],[.58,3.12,.85],[1.67,3.26,1.29],[2.38,3.44,1.5],[4.5,3.62,1.85],
-    [6.8,3.63,1.88],[24,3.63,1.88],[26.5,3.71,1.8],[29,3.93,1.47,navy],[31.8,4.27,.91,navy],[34.6,4.44,.2,navy]])
-  for(const s of [-1,1]){
-    const profile=(a,b,c,d,h,k=1,v=1)=>surface(...[a,b,c,d].map(([x,y,z])=>[x,y*s,z]),h,k,v)
-    profile([1.62,.12,3.99],[1.93,1.18,3.94],[2.45,1.28,4.4],[2.26,.12,4.59],0x293d53)
-    profile([2.02,1.26,3.94],[3.46,1.62,4.03],[3.36,1.49,4.55],[2.53,1.32,4.41],0x283544)
-    for(let j=0;j<29;j++){
-      const f=6.2+j*.657
-      profile([f,1.92,4.04],[f+.26,1.92,4.04],[f+.27,1.82,4.38],[f,1.82,4.38],0x283953)
-    }
-    for(const f of [4.78,24.98]){
-      profile([f,1.87,3.02],[f+.89,1.87,3.02],[f+.88,1.67,4.69],[f,1.67,4.69],0x90979d)
-      profile([f+.06,1.92,3.08],[f+.82,1.92,3.08],[f+.82,1.72,4.62],[f+.06,1.72,4.62],0xc6c7cb)
-    }
-    // Wing, fence, pylon, engine, tailplane and fin.
-    profile([11,1,2.52],[18.54,1,2.67],[21.4,16,3.66],[20.1,16,3.76],0x98a6bb,1.28,.53)
-    profile([11,1,2.48],[20.1,16,3.74],[20.19,16,3.89],[11.27,1,2.91],0xb8c3ce)
-    profile([20.15,16,3.63],[21.42,16,3.58],[21.44,16.3,4.82],[20.95,16.3,4.85],navy)
-    profile([10.95,5.91,2.44],[14.5,5.91,2.49],[14.6,5.91,3.29],[11.47,5.91,3.04],0x656e77)
-    loft(5.94*s,[[10.61,1.66,0],[10.23,1.66,.97,0x141d2a],[10.33,1.66,1.15,0xc0c5c6],
-      [10.81,1.66,1.22],[12.68,1.69,1.18],[13.62,1.72,.96],[13.59,1.68,.7,0x272c36],[14.93,1.71,.56,0x646371],[15.34,1.71,.02,0x36333b]],12)
-    profile([27.42,.8,4.54],[31.7,.64,4.57],[33.4,6.1,5.84],[32.2,6.1,5.86],0xa6acb8)
-    profile([24.62,.34,4.67],[31.7,.24,4.69],[32.99,.09,11.46],[31.11,.09,11.4],navy,1.24,.77)
-    profile([27.5,.36,7.53],[32.21,.27,7.87],[32.35,.24,8.35],[28.2,.29,8.16],0xb7c5d5)
-  }
-  for(const [u,v] of [[4.8,0],[15,3.2],[15,-3.2]]){
-    const [a,d]=local(u,v,0)
-    m.wheels(a,d,.42,.78)
-    m.box(a,d,.71,.24,.25,1.97,0x505664)
-    m.box(a,d,1.82,.38,.27,.87,0x7d8593)
+    const a=x+1.26
+    quad([a,y+1.05,7.77],[a,y+2.95,7.77],[a,y+2.95,8.94],[a,y+1.05,8.94],
+      0xffffff,2.03,1,tile(907+gate*122,696,1021+gate*122,784),1.3)
   }
 }
 
 function pole(m,glow,x,y,h){
-  m.drum(x,y,0,.17,h,.074,0x596573,6)
-  m.box(x,y,h-.44,.38,2.52,.47,0x404551)
+  m.drum(x,y,0,.16,h,.079,0x596573,8)
+  m.drum(x,y,0,.49,.5,.456,0x72787f,8)
+  m.box(x+.15,y,.64,.34,.491,.72,0x77828d)
+  m.box(x,y,h-.44,.32,2.59,.48,0x404551)
   for(const a of [-.98,-.31,.31,.98]){
-    m.box(x+.2,y+a,h-.38,.044,.52,.33,0xe8c790,4.2)
-    glow(x+.26,y+a,h-.23,.73,0xffcb85)
+    m.box(x+.222,y+a,h-.38,.086,.525,.33,0xe8c790,4.2)
+    glow(x+.34,y+a,h-.23,.73,0xffcb85)
   }
+  for(const s of [-1,1])m.rod([x,y,h-1.33],[x,y+s*1.17,h-.19],.06,0x445265)
   glow(x,y,h+.12,.51,0xed492d,1)
 }
 
-// Low approach lights and red-and-white equipment huts seen through the
-// two side windows. Keep the centre clear of bright or distracting colour.
+// The side windows look past the tanker to the fuel farm. Keep its
+// ladders and walkways readable even when the cockpit is zoomed in.
 function perimeter(m,glow){
-  const {box,drum}=m
+  const {box,drum,rod,quad}=m
   for(const s of [-1,1]){
     for(let i=0;i<18;i++){
+      if(i===1)continue // keep the service lane open
       const x=-53+i*6,y=s*109
       box(x,y,0,.32,.32,.31,0x353942)
       glow(x,y,.37,.77,0x468fff)
     }
-    const x=s*13,y=s*121
+    const x=s*13,y=s*121,farm=s<0?-56:-23
     box(x,y,0,8.52,4.07,2.77,0xd1c2b9)
     box(x,y,2.79,8.81,4.19,.25,0x6a7280)
-    for(let i=0;i<6;i++)box(x+(i-2.5)*1.42,y,i%2*1.39,1.42,4.16,1.385,0x8c342e)
+    for(let i=0;i<6;i++)box(x+(i-2.5)*1.42,y,i%2*1.39,1.42,4.42,1.385,0x8c342e)
     for(let i=0;i<5;i++)drum(x+3,y,3+i*1.83,.24,1.84,.22,i%2?0xc1bab1:0x822f2b,6)
     glow(x+3,y,12.35,.83,0xff4630,1)
-    box(x-36,y+6*s,0,16.3,4.39,2.3,0x737f87)
+    // Cargo sheds and a perimeter road behind the service compound.
+    for(const i of [-65,-34,3,33]){
+      const z=4.8+1.93*Math.sin(i),w=26
+      const u=s*136
+      box(i,u,0,w,10,z,0x838991)
+      box(i,u,z,w+1,11,.3,0x555f6a)
+      box(i-5,u,z+.3,3.8,2.9,.55,0x767a81)
+      const v=u-s*5.26
+      quad([i-w*.46,v,.1],[i+w*.46,v,.1],[i+w*.46,v,z-.31],[i-w*.46,v,z-.31],
+        0xe7eeff,1.31,.61,tile(839,560,1246,665),1.2)
+      for(let j=-1;j<2;j++)glow(i+8.29*j,v-.13*s,z-.59,.66,0xe6b479)
+    }
+    for(const i of [-71,-51,-18,6,29]){
+      box(i,s*112,0,.131,.131,6.17,0x374559)
+      box(i,s*112,6.09,1.31,.31,.23,0x5d6570)
+      glow(i,s*111.75,6.08,.91,0xf6b76d)
+    }
     for(let i=-1;i<=1;i++){
-      const a=x-36+i*5.2
-      drum(a,y,0,2.3,4.12,2.3,0xb7bdc0)
-      drum(a,y,4.12,2.3,.22,.11,0xd1d4d7)
+      const a=farm+i*6.37,h=[4.62,6.23,5.51][i+1],r=i===0?2.91:2.57
+      drum(a,y,0,r+.18,.44,r+.18,0x555d67)
+      drum(a,y,.44,r,h-.44,r,0x9ca5ab,20)
+      drum(a,y,h,r+.08,.27,.11,0xc0c6c6,20)
+      drum(a,y,h+.27,.35,.29,.28,0x6e7681,8)
+      for(const z of [.61,h*.44,h-.28])drum(a,y,z,r+.045,.082,r+.045,0x666d6b,20)
+      for(let j=0;j<12;j++){
+        const edge=(q,z)=>[a+Math.cos(q*tau/12)*r*.96,y+Math.sin(q*tau/12)*r*.96,z]
+        rod(edge(j,h),edge(j,h+.73),.061,0x535e66)
+        rod(edge(j,h+.73),edge(j+1,h+.73),.081,0x535e66)
+      }
+      const u=y-s*(r+.18)
+      for(const d of [-1,1])box(a+d*.27,u,.35,.09,.09,h+.45,0x484e51)
+      for(let j=.49;j<h+.77;j+=.371)box(a,u,j,.53,.071,.085,0x5d6665)
+      box(a,y-s*(r+.31),.69,.184,.731,h*.59,0x616d77)
+      glow(a,y,h+.66,.52,0xc8341c,1)
+    }
+    for(const z of [.63,1.21])box(farm,y-3.85*s,z,20.86,.19,.16,0x57616a)
+    for(let i=-4;i<=4;i++)box(farm+i*2.52,y-3.91*s,0,.068,.25,1.51,0x666c74)
+    for(const a of [-79,-68,-56,-36,-13,1]){
+      const b=s*98
+      box(a,b,0,.16,.17,.99,0x394147)
+      box(a,b,.41,2.23,.27,.811,0x272a29)
+      const face=b-s*.265,k=a%2?0:1
+      quad([a-1.092*s,face,.466],[a+1.092*s,face,.466],[a+1.092*s,face,1.204],[a-1.092*s,face,1.204],
+        0xffffff,1.21,.86,tile(337+91*k,816,424+91*k,846),1.3)
     }
   }
-}
-
-function carts(m,x,y){
-  const {box}=m
-  for(let i=0;i<3;i++){
-    const a=y-i*2.83
-    for(const s of [-1,1])m.wheels(x,a+s*.72,.227,1.48)
-    box(x,a,.36,1.56,2.51,.18,0x252731)
-    box(x,a+1.4,.36,.078,.49,.09,0x303445)
-    box(x,a,.54,1.49,2.21,1.39,0xc5c8ca)
-    box(x+.75,a,.61,.06,2.08,1.26,0x464e5f)
-    for(const t of [-1,0,1])box(x+.8,a+t*.58,.64,.03,.045,1.19,0x7b8896)
-    box(x+.8,a,.51,.1,2.15,.087,0xd99042)
-    box(x,a,1.94,1.54,2.28,.074,0xc4c6bf)
-  }
-}
-
-function shuttle(m,x,y){
-  const {box,wheels}=m
-  for(const a of [-3.88,4.2])wheels(x,y+a,.49,2.79)
-  box(x,y,.44,2.68,12.41,.84,0xbdc8cb)
-  box(x,y,1.28,2.69,12.43,1.58,0x263953)
-  box(x,y,2.86,2.76,12.48,.24,0xb7c4c9)
-  box(x,y-2.8,3.10,1.93,3.1,.26,0x939fa1)
-  box(x,y,.91,2.76,12.52,.25,0x294a84)
-  for(let i=-4;i<=4;i++)box(x+1.36,y+i*1.35,1.25,.04,.16,1.61,0x495462)
-  for(const h of [-5.47,0,5.47]){
-    box(x+1.39,y+h,.37,.11,1.18,2.65,0x172b3b)
-    box(x+1.47,y+h,.4,.05,.058,2.57,0x919ba7)
-  }
-  for(const s of [-1,1])box(x+s*1.07,y-6.25,.77,.27,.12,.17,0xffd695,2.84)
-}
-
-function tractor(m){
-  const x=-44.58
-  const {box}=m
-  carts(m,x,-3.18)
-  for(const s of [-1,1])m.wheels(x,s,.33,1.69)
-  box(x,0,.37,1.5,3.57,.79,0xdbd6c9)
-  box(x,.49,1.11,1.42,1.66,1.04,0x28384b)
-  box(x,.5,2.14,1.58,1.81,.12,0xe2ddd1)
-  for(const i of [-1,1]){
-    box(x,.5+i*.78,1.1,1.47,.081,1.13,0xeee9d9)
-    box(x+i*.58,1.78,.74,.19,.09,.16,0xffdb9e,6)
-  }
-  box(x+.78,-1.49,.62,.042,.4,.27,0xd57819)
-  box(x+.78,.41,.8,.046,1.27,.11,0x184477)
-  box(x,.12,2.24,.23,.23,.18,0xff8c18,3)
 }
 
 // A lens halo has a finite size in the image even if the lamp is far
@@ -535,25 +507,20 @@ export function airfield(){
   let seed=381
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   const uniforms={lamp:{value:0},warning:{value:0},seconds:{value:0},traffic:{value:0},nav:{value:0}}
-  const floor=concrete(random,uniforms)
-  const material=new T.ShaderMaterial({
-    vertexColors:true,side:T.DoubleSide,
-    vertexShader:haze+`
-      varying vec3 tint;
-      void main(){
-        vec4 p=modelMatrix*vec4(position,1.);
-        tint=air(color*vec3(.57,.66,.82),p.xyz);
-        gl_Position=projectionMatrix*vec4((viewMatrix*p).xyz*${depthScale},1.);
-      }`,
-    fragmentShader:`
-      varying vec3 tint;
-      void main(){
-        gl_FragColor=vec4(tint,1.);
-      `+end+`}`
-  })
-  const staticField=scenery(material),motor=scenery(material)
+  const values=new Uint8Array(128*128)
+  for(let i=0;i<values.length;i++)values[i]=random()*256
+  const grain=new T.DataTexture(values,128,128,T.RedFormat)
+  grain.generateMipmaps=true
+  grain.wrapS=grain.wrapT=T.RepeatWrapping
+  grain.magFilter=T.LinearFilter
+  grain.minFilter=T.LinearMipmapLinearFilter
+  grain.needsUpdate=true
+  uniforms.grain={value:grain}
+  uniforms.signs={value:apronArt(random)}
+  const material=paint(uniforms)
+  const staticField=scenery(material,25600),motor=scenery(material,1100)
   const {glow,finish}=lights()
-  skyline(staticField,random)
+  skyline(staticField,random,glow)
   tower(staticField,glow)
   pier(staticField,glow,random)
   perimeter(staticField,glow)
@@ -561,10 +528,14 @@ export function airfield(){
   for(const [x,y] of stacks)carts(staticField,x,y)
   shuttle(staticField,...bus)
   for(const pose of aircraft)airliner(staticField,...pose)
-  tractor(motor)
+  turnaround(staticField,glow)
+  tractor(motor,-44.58,0)
   glow(-44.58,.12,2.5,1.08,0xff8b10,2)
   const tug=motor.mesh('Baggage tug')
-  group.add(floor,staticField.mesh('Terminal, tower and wooded ridge'),tug,finish(uniforms))
+  const buildings=staticField.mesh('Terminal, tower and wooded ridge')
+  uniforms.shade={value:shelter(buildings)}
+  uniforms.convoy={value:shelter(tug,train)}
+  group.add(concrete(uniforms),buildings,tug,finish(uniforms))
   function update(s){
     const t=s.time
     uniforms.seconds.value=t
@@ -576,8 +547,10 @@ export function airfield(){
   }
   function dispose(){
     group.removeFromParent()
-    floor.material.uniforms.grain.value.dispose()
-    floor.material.uniforms.shade.value.dispose()
+    grain.dispose()
+    uniforms.signs.value.dispose()
+    uniforms.shade.value.dispose()
+    uniforms.convoy.value.dispose()
     for(const m of new Set(group.children.map(o=>o.material)))m.dispose()
     for(const child of group.children)child.geometry.dispose()
     group.clear()

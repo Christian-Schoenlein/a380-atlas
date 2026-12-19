@@ -73,7 +73,7 @@ function adaptPlane(js){
   js=patch(js,'const busy=this.initial||pending.size>4','const busy=this.initial||pending.size>4&&!movingCabin(this)')
   js="import {assignShapes} from './skyway/stream/shape-attributes.js'\n"+js
   js=patch(js,/      if\(d\.targets\.length\)\{[\s\S]*?d\.targets\.reduce\(\(n,t\)=>n\+t\.delta\.byteLength\+t\.normal\.byteLength,0\)/,
-    '      if((mesh[level][i][8]?.length||0)!==(d.field?.layers||0))throw Error(\'Pose count mismatch\')\n      const weight=d.index.byteLength+assignShapes(g,d.field)')
+    '      if((mesh[level][i][8]?.length||0)!==(d.field?.layers||0))throw Error(\'Pose count mismatch\')\n      const weight=g.index.array.byteLength+assignShapes(g,d.field)')
   js=patch(js,'  load(key) {','  load(key,list) {')
   js=patch(js,'this.data=new Map()', 'this.data=new Map();this.inFlight=new Map()')
   js=patch(js,/if\(!this\.data\.has\(key\)\)\{[\s\S]*?return this\.data\.get\(key\)/,

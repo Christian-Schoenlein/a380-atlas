@@ -73,7 +73,16 @@ export class Finish {
         vec3 dx=dFdx(p),dy=dFdy(p);
         vec3 core=cross(dx,dy);
         float attenuation=1.;
-        if(dot(core,core)>1.e-28 && image.a>.94 && texture2D(depth,st).x<.9999989){
+        // A 24-bit perspective depth step grows quadratically with range.
+        // Through a close-focus windshield it can exceed the slope across
+        // a pixel. At that point the reconstructed normal follows the depth
+        // staircase and casts moving stripes on the apron. Fade only that
+        // unreliable contact term. Orthographic cameras have ip[2].w=0.
+        float range=abs(p.z*ip[2].w);
+        float pitch=max(1.e-8,min(abs(ip[0].x)*pixels.x,abs(ip[1].y)*pixels.y));
+        float quant=range*(1./16777216.)/pitch;
+        float contact=1.-smoothstep(.42,1.,max(quant/.12,range/740.));
+        if(contact>.001 && dot(core,core)>1.e-28 && image.a>.94 && texture2D(depth,st).x<.9999989){
           vec3 n=normalize(core);
           float angle=6.2831853*fract(random(floor(gl_FragCoord.xy*.5))+stratum*.754877666);
           vec2 dir=vec2(cos(angle),sin(angle));
@@ -96,7 +105,7 @@ export class Finish {
             occ+=shade*(1.-smoothstep(.20,1.,d/radius));
             dir=rotor*dir;
           }
-          attenuation=clamp(1.-strength*occ/float(count),.34,1.);
+          attenuation=mix(1.,clamp(1.-strength*occ/float(count),.34,1.),contact);
         }
         image.rgb*=attenuation;
         #endif

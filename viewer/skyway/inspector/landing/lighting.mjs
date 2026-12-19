@@ -71,7 +71,7 @@ export function landingLighting(js,patch){
       .replace('CabinSample room;','CabinSample room;vec4 sourceLight=landingLight(vSurface,worldN);')
       .replace('room=interiorAt(vSurface+','room=interiorAt(sourceLight.xyz+')
     shader.fragmentShader=contactDecl`)
-  js=patch(js,'nearIrradiance(vSurface,worldN,lamps,lampPage);',
-    'nearIrradiance(sourceLight.xyz,worldN,lamps,lampPage);detailed.a*=sourceLight.w;')
+  js=patch(js,'nearIrradiance(vSurface,worldN,e/max(.001,cabinGain),lamps,lampPage);',
+    'nearIrradiance(sourceLight.xyz,worldN,e/max(.001,cabinGain),lamps,lampPage);detailed.a*=sourceLight.w;')
   return js
 }

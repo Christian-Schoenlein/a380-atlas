@@ -3,9 +3,24 @@
 export function cabinMovement(js,patch){
   js=patch(js,'  obj.box=new T.Box3',`  const kind=landingPart(obj.name)
   if(kind)mesh.landing=kind
+  const part=fitting(obj.name)
+  if(part)mesh.fitting=part
   obj.box=new T.Box3`)
   js=patch(js,"      g.setAttribute('position',",`      if(mesh.landing)refit(mesh.landing,g,d)
       g.setAttribute('position',`)
+  js=patch(js,'      pos+=n',`      if(mesh.fitting)finishFitting(mesh.fitting,d,ao)
+      pos+=n`)
+  js=patch(js,'      g.setIndex(new T.BufferAttribute(d.index,1))',`      g.setIndex(new T.BufferAttribute(d.index,1))
+      if(mesh.fitting==='beverage')carafes(g,d,ao)`)
+  // A 16.7 mm light sample spans several bevels of a moulded window
+  // reveal. Use the continuous room field there and keep screen contacts.
+  // The key separates materials, but they share the same GPU program.
+  js=patch(js,'braid,pane},weight}',"braid,pane,lining:mesh.fitting==='reveal'||mesh.fitting==='windshield'?mesh.fitting:''},weight}")
+  js=patch(js,"+'@'+features+'#'+block","+'@'+features+(d.lining||'')+'#'+block")
+  js=patch(js,'light.cabin.install(shader,true,d.alpha===2,partition)',`{
+        light.cabin.install(shader,true,d.alpha===2,partition,d.lining==='reveal')
+        if(d.lining)shader.uniforms.nearParameters={value:new T.Vector4()}
+      }`)
   // Rows 95–99 reuse the centre-bank upholstery from the main cabin.
   // The deck belongs to a physical seat instance, not its shared mesh.
   js=patch(js,'  obj.cabinLevel=g===9',`  obj.cabinLevel=(g===9||g===10)&&obj.props?.seat_id
@@ -32,6 +47,8 @@ export function cabinMovement(js,patch){
   js=patch(js,'const batchKey=key+sign+',`const chunk=walking&&!p.plate&&(p.group===9||p.group===10)
         ?Math.floor(p.mid.x/(window.LIGHT_TUNE?.sectionLength||6)):null
       const batchKey=key+sign+(chunk===null?'':'row'+chunk+'_')+`)
-  return "import {landingPart,refit,fitLanding} from './skyway/inspector/landing/geometry.js'\n"+
+  return "import {carafes} from './skyway/inspector/carafes.js'\n"+
+    "import {fitting,finishFitting} from './skyway/inspector/fittings.js'\n"+
+    "import {landingPart,refit,fitLanding} from './skyway/inspector/landing/geometry.js'\n"+
     "import {passageWall,fitJambs} from './skyway/stream/cabin-shell.js'\n"+js
 }
