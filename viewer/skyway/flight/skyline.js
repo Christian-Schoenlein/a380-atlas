@@ -38,11 +38,11 @@ export async function skyline({base,signal,uniforms,link,scene,renderer,camera,t
     varying vec2 parcelXY;
     varying vec3 glazing;
     varying vec4 signature;
-    varying vec2 bounds;
+    varying vec2 bounds,castRoof;
     varying vec3 screen;
   `
   const vertexShader=varyings+parcel+`
-    uniform vec2 pixelHeight;
+    uniform vec2 pixelHeight,castShift;
     uniform vec4 chart;
     uniform vec3 survey;
     void main(){
@@ -60,6 +60,7 @@ export async function skyline({base,signal,uniforms,link,scene,renderer,camera,t
       face=normalize(vec3(bearing*building*normal.xy,normal.z+slope/(section.y-section.x)));
       glazing=vec3(wall,part.z*1000.);
       bounds=.5*parcel.zw;
+      castRoof=castShift*building;
       // Unroll rooms around the perimeter. Adjacent walls must not
       // mirror the same occupants or form a seam through the corner.
       float u=wall.x+bounds.x,v=wall.y+bounds.y;

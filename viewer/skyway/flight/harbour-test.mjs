@@ -100,6 +100,11 @@ await test(async({page})=>{
       return n
     }
     const stable=changed(),river=removed(water),span=removed(bridges)
+    const field=water.material.uniforms.roofHeight
+    const plan=field.value
+    field.value=null
+    const roofShade=changed()
+    field.value=plan
     const value=boats.material.uniforms.passage
     const t=value.value
     value.value+=18
@@ -108,12 +113,13 @@ await test(async({page})=>{
     const reset=changed()
     for(const o of foreground)o.visible=true
     stage.draw(player.view,0,{held:true})
-    return {stable,river,span,moved,reset,error:gl.getError()}
+    return {stable,river,span,roofShade,moved,reset,error:gl.getError()}
   })
   function verify(result){
     console.log(result)
     assert.equal(result.stable+result.reset,0,'Paused water or a restored pose changed')
     assert.ok(result.river>300&&result.moved>5&&result.span>30,'Missing harbour detail')
+    assert.ok(result.roofShade>100,'Empty or disconnected roof survey')
     assert.equal(result.error,0)
   }
   verify(await pixels())

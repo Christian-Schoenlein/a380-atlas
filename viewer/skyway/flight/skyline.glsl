@@ -21,6 +21,33 @@ float stripLight(float coord,float fill){
   return mix(band,fill,smoothstep(.35,1.24,w));
 }
 
+// Trace the reflected sightline across neighbouring blocks. Each step
+// widens the cone as reflections spread across a bank of office glass.
+float opposite(vec3 reflected,float height,float pixel){
+  vec2 slope=mat2(chart.z,chart.w,-chart.w,chart.z)*reflected.xy;
+  float clear=1.,contact=0.;
+  float run=18.;
+  for(int j=0;j<7;j++){
+    float z=height+run*reflected.z;
+    float level=roofAt(parcelXY+.001*run*slope,clamp(.0043*run+.037*pixel,0.,2.8));
+    float blur=7.+pixel*.9+.051*run;
+    float hit=smoothstep(-blur,blur,level-z)*smoothstep(-2.,12.,z)*smoothstep(2.,21.,level);
+    contact+=clear*hit/(1.+.0022*run);
+    clear*=1.-hit;
+    run=1.44*run+4.;
+  }
+  return contact;
+}
+
+// Filter service huts and roof plant in metres. From the aircraft the
+// long and short edges of a unit can project to very different sizes.
+float coverage(vec2 p,vec2 span,vec2 filterWidth){
+  vec2 low=max(-span,p-.5*filterWidth);
+  vec2 high=min(span,p+.5*filterWidth);
+  vec2 w=clamp((high-low)/filterWidth,0.,1.);
+  return w.x*w.y;
+}
+
 void main(){
   vec3 d=normalize(ray);
   float opacity=approachWeight(parcelXY,d)*climate.x*structures.x;
@@ -91,16 +118,57 @@ void main(){
   vec3 top=vec3(.651,.659,.641)*(.53+.33*slab+.24*lip+.134*core);
   // Pale parapets around inset shafts, dark service bays and vents.
   // Fade them with projected size before individual fixtures crawl.
-  float roofDetail=stripLight(.112*glazing.x+slab,.69)*stripLight(.158*glazing.y+tint,.42);
-  top*=.91+.29*lip-.27*core+.28*roofDetail;
+  float seams=stripLight(.092*glazing.x+slab,.92)*stripLight(.158*glazing.y+tint,.89);
+  float roofDetail=0.;
+  vec2 aa=max(vec2(.31),fwidth(glazing.xy));
+  if(roof>.5){
+    vec2 large=min(bounds*vec2(.293,.228),vec2(10.2,6.35));
+    vec2 ladder=min(bounds*vec2(.162,.16),vec2(6.6,3.54));
+    vec2 p=glazing.xy-bounds*vec2(.472-.88*hue,.274-.57*slab);
+    vec2 offset=vec2(1.74*ladder.x,large.y+1.39*ladder.y);
+    p.y*=slab<.5?-1.:1.;
+    vec2 shadowStep=castRoof*vec2(1.,slab<.5?-1.:1.);
+    float cabin=coverage(p,large,aa);
+    float duct=coverage(vec2(abs(p.x)-offset.x,p.y-offset.y),ladder,aa);
+    vec2 q=p-shadowStep*4.5;
+    float occlusion=coverage(q,large+1.45,aa);
+    q=p-shadowStep*1.65;
+    occlusion+=coverage(vec2(abs(q.x)-offset.x,q.y-offset.y),ladder+.71,aa);
+    float grille=coverage(vec2(abs(p.x)-offset.x,p.y-offset.y),.56*ladder,aa);
+    float mask=1.-smoothstep(5.,14.,footprint);
+    roofDetail=mask*(.46*cabin+.69*duct-.74*grille-.57*min(1.,occlusion)*(1.-max(cabin,duct)));
+  }
+  top*=max(.16,.716+.31*lip-.26*core+.193*seams+roofDetail);
   glass+=station.y*(.055+.16*mirror)*vec3(.633,.779,.986);
   glass*=.82+.24*mirror;
-  glass=mix(glass,top,roof);
-  glass*=.871+.129*open;
-  glass+=open*(sunlit*vec3(.39,.331,.274)+sparkle*vec3(.95,.83,.62)*(.43+.61*windows));
+  // Warm masonry, deep bronze and cool mirrored curtain walls. Use the
+  // same palette on every setback belonging to one building.
+  float clearcoat=high*(.56+.44*tint)*(1.-masonry);
+  float rust=smoothstep(.55,.95,hue)*masonry;
+  glass*=mix(vec3(1.),vec3(1.156,.819,.713),rust);
+  glass*=mix(vec3(1.),mix(vec3(.82,1.071,1.01),vec3(.88,.794,.713),smoothstep(.66,.78,hue)),.7*clearcoat);
+  float enclosure=0.;
+  if(night<1.&&daylight>.01){
+    float block=roofAt(parcelXY,2.63);
+    enclosure=smoothstep(-12.,72.,block-.53*h);
+    if(footprint<29.&&clearcoat>.01&&roof<.5){
+      float obscured=opposite(reflected,h,footprint);
+      float fidelity=1.-smoothstep(11.,29.,footprint);
+      float facing=1.-abs(dot(d,normal));
+      vec3 silver=vec3(.475,.677,.837)*(.6+.51*mirror);
+      vec3 facade=mix(silver,vec3(.096,.127,.162),obscured);
+      glass=mix(glass,facade,clearcoat*fidelity*(.28+.32*facing)*(.45+.64*windows));
+    }
+  }
+  top*=.692+.495*hue;
+  float raked=footprint/max(.06,-d.z);
+  float broad=smoothstep(.57,2.4,raked/max(2.,min(bounds.x,bounds.y)));
+  glass=mix(glass,top,roof*(1.-.41*broad));
+  glass*=.708+.292*open;
+  glass+=open*(sunlit*vec3(.39,.331,.274)*(1.-.49*roof*broad)+sparkle*vec3(.95,.83,.62)*(.43+.61*windows));
   glass*=mix(vec3(1.),vec3(1.,.61,.62),warm)*(.52+.48*daylight);
-  glass*=.56+.41*shaft;
-  glass=mix(glass,groundHaze(),fog*.577);
+  glass*=(.465+.528*shaft)*(1.-.27*enclosure);
+  glass=mix(glass,groundHaze(),fog*(.486-.134*enclosure));
 
   // A floor or a group of rooms can be off. Filter their coverage before
   // reducing them to the few pixels of a distant Manhattan block.

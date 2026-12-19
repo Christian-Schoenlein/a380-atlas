@@ -45,7 +45,8 @@ void main(){
   float fog=groundFog(length(ray));
   float window=1.-smoothstep(-.052,.096,sun.z);
   float blocked=shelter(km,0.);
-  float enclosure=textureLod(cityLight,uv,2.4).g;
+  float close=roofAt(km,1.15),around=roofAt(km,2.48);
+  float enclosure=.54*smoothstep(1.,26.,close)+.46*smoothstep(3.,46.,around);
   float shade=cumulus(normalize(d+vec3(sun.xy,.0)*.195)).g;
   float shadow=blocked*(1.-shade)*smoothstep(.015,.202,sun.z);
   vec3 haze=groundHaze();
@@ -54,16 +55,16 @@ void main(){
   vec3 color=mix(stone,vec3(.199,.31,.14),grass)+.89*(photo.g-.479);
   color=max(vec3(.03),color);
   color*=mix(vec3(1.),vec3(1.09,.61,.547),warm)*(.62+.38*day);
-  color*=1.-.34*shade-.385*shadow;
-  color*=1.-.33*smoothstep(.009,.17,enclosure);
-  color=mix(color,haze,fog*.837);
+  color*=1.-.28*shade-.505*shadow;
+  color*=1.-.46*enclosure;
+  color=mix(color,haze,fog*(.714-.259*enclosure));
   // Preserve the main street light map. Contact shadows and the fine
   // survey should not brighten unlit neighbourhoods at twilight.
   float amount=quayMix*(1.-window)*.918;
   if(window>.001&&localMaps.x>.001&&sea<.998){
     // Retain the wide glow of the street chart. At close range, break
     // it up with roof contrast and darken the foot of each building.
-    float falloff=smoothstep(.007,.154,textureLod(cityLight,uv,1.51).r);
+    float falloff=enclosure;
     float lamp=textureGrad(streets,map,.67*dx,.67*dy).r;
     float gold=textureLod(streets,map,2.4).r;
     float reflectance=clamp(.24+1.6*photo.g-.54*grass,.19,1.27);

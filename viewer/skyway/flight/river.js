@@ -15,7 +15,13 @@ const plan=`
 `
 export const shadow=plan+`
   uniform vec2 castShift;
-  uniform sampler2D cityLight;
+  uniform sampler2D cityLight,roofHeight;
+  // Metres above the quay, from the undistorted parcel plan.
+  float roofAt(vec2 xy,float lod){
+    vec2 uv=waterfront(xy);
+    vec2 edge=min(uv,1.-uv);
+    return 560.*textureLod(roofHeight,uv,lod).r*smoothstep(.0,.017,min(edge.x,edge.y));
+  }
   float shelter(vec2 xy,float height){
     vec2 uv=waterfront(xy+height*castShift);
     float border=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
@@ -58,8 +64,14 @@ export function river({renderer,touch,camera,geometry,uniforms}){
     depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
   })
   const castShift={value:new T.Vector2()},reflectionEye={value:new T.Vector2()}
-  const maps={...uniforms,cityLight:{value:chart.texture},castShift}
+  // A single-channel roof survey for contact shade and reflections in
+  // the glass. It is independent of the sun and needs just one draw.
+  const roofs=new T.WebGLRenderTarget(n*1.5,n*2.25,{
+    format:T.RedFormat,depthBuffer:false,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter
+  })
+  const maps={...uniforms,cityLight:{value:chart.texture},roofHeight:{value:roofs.texture},castShift}
   const stamps=new T.Scene()
+  let reflection
   for(const light of [false,true]){
     const source=new T.Mesh(geometry,new T.ShaderMaterial({
       uniforms:{castShift,reflectionEye},
@@ -70,6 +82,7 @@ export function river({renderer,touch,camera,geometry,uniforms}){
       fragmentShader:'varying vec4 light; void main(){gl_FragColor=light;}'
     }))
     source.frustumCulled=false
+    if(!light)reflection=source
     stamps.add(source)
   }
   // Restrict the extra work to this stretch of the coast. Subdivisions
@@ -117,13 +130,19 @@ export function river({renderer,touch,camera,geometry,uniforms}){
     const delta=Math.hypot(at.x-reflectionEye.value.x,at.y-reflectionEye.value.y)
     if(!dirty&&castShift.value.distanceToSquared(direction)<1e-6&&delta<.054)return
     reflectionEye.value.set(at.x,at.y)
-    castShift.value.copy(direction)
     const previous=renderer.getRenderTarget()
     const alpha=renderer.getClearAlpha()
     renderer.getClearColor(tint)
     try{
-      renderer.setRenderTarget(chart)
       renderer.setClearColor(0,0)
+      if(dirty){
+        castShift.value.set(0,0)
+        renderer.setRenderTarget(roofs)
+        reflection.visible=false
+        try{renderer.render(stamps,camera)}finally{reflection.visible=true}
+      }
+      castShift.value.copy(direction)
+      renderer.setRenderTarget(chart)
       renderer.render(stamps,camera)
       dirty=false
     }finally{
@@ -136,6 +155,7 @@ export function river({renderer,touch,camera,geometry,uniforms}){
     mesh.geometry.dispose()
     mesh.material.dispose()
     for(const o of stamps.children)o.material.dispose()
+    roofs.dispose()
     chart.dispose()
   }
   return {mesh,maps,stamps,update,dispose,restore(){dirty=true}}
