@@ -3,6 +3,7 @@
 import {MeshoptDecoder} from 'meshoptimizer/meshopt_decoder.module.js'
 import {Vector3,Matrix4,PerspectiveCamera,Quaternion,Triangle,MathUtils} from 'three'
 import {readFile} from 'node:fs/promises'
+import {shotFile} from './assemble.mjs'
 import {inflateSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {engineFrame,pose,localCamera} from './poses.js'
@@ -21,7 +22,7 @@ const groups=128*3
 await MeshoptDecoder.ready
 
 async function load(name){
-  const packed=inflateSync(await readFile(base+name+'.mesh'))
+  const packed=inflateSync(await readFile(await shotFile(base,name)))
   const n=packed.readUInt32LE(0)
   const {parts}=JSON.parse(packed.toString('utf8',4,n+4))
   let p=n+4

@@ -229,9 +229,9 @@ const fragmentShader=`
    #endif
    gl_FragColor=vec4(c,opacity);
  }`
-function decode(name,base,signal){
+function decode(name,base,signal,hasSurface){
  return new Promise((resolve,reject)=>{
-  const worker=new Worker(base+'decoder.js?v=2')
+  const worker=new Worker(base+'decoder.js?v='+(globalThis.__A380_DECODER__||'3'))
   function finish(data,error){
    signal?.removeEventListener('abort',cancel)
    worker.terminate()
@@ -241,7 +241,7 @@ function decode(name,base,signal){
   worker.onmessage=({data})=>finish(data,data.error?new Error(data.error):null)
   worker.onerror=e=>finish(null,new Error(e.message||'Detail decoder failed'))
   signal?.addEventListener('abort',cancel,{once:true})
-  worker.postMessage({name,base,cabinDetails:true})
+  worker.postMessage({name,base,cabinDetails:true,hasSurface})
  })
 }
 const speed={Fixed:0,LP:3*Math.PI/4,IP:5*Math.PI/4,HP:-7*Math.PI/4}
@@ -255,12 +255,12 @@ function detailGeometry(p,texture,Index=p.v>65535?Uint32Array:Uint16Array){
  g.setIndex(new T.BufferAttribute(new Index(p.index),1))
  return g
 }
-export async function loadDetail(name,{base,signal}){
+export async function loadDetail(name,{base,signal,materials}){
  signal?.throwIfAborted()
  // Fetch the instruments alongside the much larger cockpit mesh. A
  // stalled import must not block the rest of the tour or the other labels.
  const instruments=name==='cockpit'?import('./flight-deck.js').catch(()=>null):null
- const {parts,textures,grain}=await decode(name,base,signal)
+ const {parts,textures,grain,surface}=await decode(name,base,signal,!!materials?.wool)
  signal?.throwIfAborted()
  let deck
  const group=new T.Group(),engine=name==='engine',motions=[],port=[]
@@ -303,7 +303,9 @@ export async function loadDetail(name,{base,signal}){
   signal?.throwIfAborted()
   if(engine)group.applyMatrix4(trent)
   const sweep={value:-2.3},uniforms={sweep,refit:{value:false},handoff:{value:1},portrait:{value:1}}
-  if(grain){
+  if((surface||grain)&&materials?.wool){
+   Object.assign(uniforms,{substrate:{value:materials.substrate},wool:{value:materials.wool}})
+  }else if(grain){
    const substrate=new T.Data3DTexture(new Uint8Array(grain,0,48**3),48,48,48)
    const wool=new T.DataTexture(new Uint8Array(grain,48**3),256,256)
    for(const tex of [substrate,wool]){
@@ -311,8 +313,9 @@ export async function loadDetail(name,{base,signal}){
     tex.wrapS=tex.wrapT=tex.wrapR=T.RepeatWrapping
     tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true
     tex.needsUpdate=true
-    resources.push(tex)
+    if(!materials)resources.push(tex)
    }
+   if(materials)Object.assign(materials,{substrate,wool})
    Object.assign(uniforms,{substrate:{value:substrate},wool:{value:wool}})
   }
   let shell

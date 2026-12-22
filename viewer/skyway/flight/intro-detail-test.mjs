@@ -63,6 +63,18 @@ await test(async({page,requests})=>{
   assert(!requests.some(r=>r.name===original))
   assert(requests.some(r=>deck.test('/'+r.name)))
   await seek(page,35.6)
+  // The aisle loads first and all six interiors use its GPU textures.
+  const surfaces=await page.evaluate(()=>{
+    const r=flightQA.player.stage.resources
+    const textures=['aisle','galley','cargo','crew','washroom','cabin']
+      .map(key=>r[key].group.children[0].material.uniforms)
+    return ['substrate','wool'].map(key=>{
+      const maps=textures.map(t=>t[key].value)
+      return [new Set(maps).size,maps[0].image.data.length]
+    })
+  })
+  assert.deepEqual(surfaces,[[1,48**3],[1,256**2*4]])
+  assert(!requests.some(r=>r.name.startsWith('details/surface-')))
   assert.equal(await page.evaluate(()=>pane().cabinView.value),null)
   release()
   // The new reflection needs several draws to settle even while paused.

@@ -1,9 +1,9 @@
-// Detailed, interactive aircraft only. Preserve the hatch, upper stair,
+// Preserve the hatch, upper stair,
 // cockpit threshold, inscriptions and row 52 bulkhead at their exact datums.
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import surround from './surround.json'
-import cabinet from './cabinet.json'
+import surround from './surround.json' with {type:'json'}
+import cabinet from './cabinet.json' with {type:'json'}
 
 export function landingPart(name){
   if(name===cabinet.name)return 'cabinet'
@@ -132,7 +132,7 @@ function entryRails(append){
   }
 }
 
-function portal(){
+export function portal(){
   const p=[],n=[],f=[],ao=[],index=[]
   for(const [x,y,z,dx,dy,dz,finish,r] of surround){
     const box=new RoundedBoxGeometry(dx,dy,dz,1,r)

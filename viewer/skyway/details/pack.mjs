@@ -1,8 +1,8 @@
 import {MeshoptEncoder as encoder,MeshoptSimplifier as simplifier} from 'meshoptimizer'
-import {build} from 'esbuild'
 import {casing} from './shell.mjs'
 import {backing,placards} from './lower.mjs'
 import {smooth} from './denoise.mjs'
+import {sourceRuns,recordSources} from './sources.mjs'
 import {readFile,writeFile} from 'node:fs/promises'
 import {deflateSync} from 'node:zlib'
 import {execFileSync} from 'node:child_process'
@@ -10,8 +10,7 @@ import {fileURLToPath} from 'node:url'
 import path from 'node:path'
 const here=path.dirname(fileURLToPath(import.meta.url))
 const root=path.resolve(here,'../../..'),src=path.join(root,'qa/skyway/details'),dst=path.join(root,'build/skyway/details')
-const license=await readFile(path.join(root,'viewer/node_modules/meshoptimizer/LICENSE.md'),'utf8')
-await Promise.all([encoder.ready,simplifier.ready,!process.env.SKIP_DECODER&&build({entryPoints:[path.join(here,'decoder.js')],target:'es2022',platform:'browser',format:'iife',bundle:true,minify:true,banner:{js:'/*! meshoptimizer\n'+license+'*/'},outfile:path.join(dst,'decoder.js')})])
+await Promise.all([encoder.ready,simplifier.ready])
 for(const name of process.argv.slice(2)){
  const {meta,tex,finishes}=JSON.parse(await readFile(path.join(src,name+'.meta')))
  const raw=await readFile(path.join(src,name+'.raw'))
@@ -128,7 +127,7 @@ for(const name of process.argv.slice(2)){
    else labels=await placards(rows,tex[texture])
   }
  }
- const parts=[],buffers=[]
+ const parts=[],buffers=[],sources=[]
  for(const {texture,spin,twice,alpha,rows} of batches.values()){
   const min=[Infinity,Infinity,Infinity,Infinity,Infinity],max=min.map(x=>-x)
   const stride=texture<0?12:16
@@ -144,6 +143,7 @@ for(const name of process.argv.slice(2)){
    row.base=v;v+=m.v
   }
   const span=max.map((x,k)=>Math.max(1e-8,x-min[k])),[remap,count]=encoder.reorderMesh(indices,true,true)
+  sources.push(sourceRuns(rows,remap,count))
   const bytes=new Uint8Array(stride*count),words=new Uint16Array(bytes.buffer)
   for(const {m,base,vertices:a} of rows){
    for(let j=0;j<m.v;j++){
@@ -179,6 +179,7 @@ for(const name of process.argv.slice(2)){
  size.writeUInt32LE(head.length)
  const data=deflateSync(Buffer.concat([size,head,...buffers]),{level:9})
  await writeFile(path.join(dst,name+'.mesh'),data)
+ await recordSources(src,name,sources,data)
  if(!process.env.SKIP_TEXTURES)execFileSync(path.join(root,'.venv/bin/python'),['scripts/skyway_details/textures.py',name],{cwd:root,input:JSON.stringify(labels)})
  console.log(name,data.length)
 }

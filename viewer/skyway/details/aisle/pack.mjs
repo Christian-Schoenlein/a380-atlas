@@ -1,5 +1,6 @@
 import {MeshoptEncoder as encoder,MeshoptSimplifier as simplifier} from 'meshoptimizer'
 import {smooth} from '../denoise.mjs'
+import {sourceRuns,recordSources} from '../sources.mjs'
 import {readFile,writeFile,mkdir} from 'node:fs/promises'
 import {deflateSync} from 'node:zlib'
 import {execFileSync} from 'node:child_process'
@@ -96,7 +97,7 @@ for(let k=0;k<8;k++){
 queue('cabin',{m:{v:8},vertices:backing,indices:[
  0,1,2,2,1,3,4,5,6,6,5,7,0,1,4,4,1,5,2,3,6,6,3,7,0,2,4,4,2,6,1,3,5,5,3,7
 ]},-1)
-const parts=[],buffers=[]
+const parts=[],buffers=[],sources=[]
 for(const [key,{texture,spin,twice,alpha,rows}] of batches.entries()){
  const min=[Infinity,Infinity,Infinity,Infinity,Infinity],max=min.map(x=>-x)
  const stride=texture<0?12:16
@@ -112,6 +113,7 @@ for(const [key,{texture,spin,twice,alpha,rows}] of batches.entries()){
   row.base=v;v+=m.v
  }
  const span=max.map((x,k)=>Math.max(1e-8,x-min[k])),[remap,count]=encoder.reorderMesh(indices,true,true)
+ sources.push(sourceRuns(rows,remap,count))
  const bytes=new Uint8Array(stride*count),words=new Uint16Array(bytes.buffer)
  for(const {m,base,vertices:a} of rows){
   for(let j=0;j<m.v;j++){
@@ -139,4 +141,5 @@ size.writeUInt32LE(head.length)
 const data=deflateSync(Buffer.concat([size,head,...buffers]),{level:9})
 if(!process.env.SKIP_TEXTURES)execFileSync(path.join(root,'.venv/bin/python'),['scripts/skyway_details/aisle/textures.py'],{cwd:root,input:JSON.stringify(tiles)})
 await writeFile(path.join(dst,name+'.mesh'),data)
+await recordSources(src,name,sources,data)
 console.log(name,data.length,parts.reduce((s,p)=>s+p.n/3,0),'triangles')

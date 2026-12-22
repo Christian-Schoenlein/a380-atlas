@@ -1,4 +1,4 @@
-// Share the geometry with the decoder worker without loading the renderer.
+// Shared by the interactive cabin and the Explore geometry build.
 const leaf=235,red=236,ruby=237
 const {cos,sin,PI}=Math,tau=2*PI
 const clamp=x=>Math.min(1,Math.max(0,x))

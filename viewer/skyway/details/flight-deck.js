@@ -1,6 +1,7 @@
 import * as T from 'three'
 import atlas from '../../../assets/cockpit/avionics.json'
-import {glare,main} from '../cockpit/layout.js'
+import {glare,main,overhead,readoutFaces} from '../cockpit/layout.js'
+import {selectorFace,labelSelector} from '../cockpit/selector.js'
 import {digits,utc} from '../cockpit/avionics-paint.js'
 import {course} from '../cockpit/avionics-flight.js'
 import {initialState} from '../cockpit/systems.js'
@@ -107,31 +108,44 @@ function gear(mesh){
 function readouts(s){
   const canvas=document.createElement('canvas')
   canvas.width=512;canvas.height=8*96
-  const ctx=canvas.getContext('2d',{alpha:false})
+  const ctx=canvas.getContext('2d')
   const xyz=[],uv=[],index=[]
-  function face(p,x,y,z,w,h,row){
+  function face([p,x,y,z,w,h],top,left=0,width=w*6,height=96){
     const base=xyz.length/3
     for(const [a,b] of [[0,0],[1,0],[1,1],[0,1]]){
       xyz.push(...p(x+w*(a-.5),y+h*(b-.5),z).toArray())
-      uv.push(a*w*6/canvas.width,(row+1-b)/8)
+      uv.push((left+a*width)/canvas.width,(top+(1-b)*height)/canvas.height)
     }
     for(const k of [0,1,2,0,2,3])index.push(base+k)
   }
-  const selectors=[[-144,38,'---'],[-68,40,'---'],[65,50,String(s.alt)],[140,50,'-----'],[-367,49,'Std'],[367,49,'Std']]
-  for(const [row,[x,w,str]] of selectors.entries()){
-    const baro=row>=4
-    face(glare,x,baro?18:15.8,baro?4.8:6.03,w,baro?17:16,row)
-    const y=row*96+48
-    ctx.fillStyle='#0a101d'
-    ctx.fillRect(0,y-48,512,96)
-    digits(ctx,w*3,y,'8'.repeat(str.length),65,false)
-    digits(ctx,w*3,y,str,65,true)
-  }
-  face(main,240,-75,9.97,71,16,6)
+  // Managed guidance and standard pressure at cruise. The transponder
+  // fits beside the annunciators on the last row of the existing sheet.
+  const values=['---','---',String(s.alt),'-----','Std','Std','2000']
+  ctx.fillStyle='#0a101d'
+  ctx.fillRect(0,0,canvas.width,canvas.height)
+  readoutFaces.forEach((plane,row)=>{
+    const str=values[row],top=row===6?7*96:row*96,left=row===6?112:0
+    face(plane,top,left)
+    const x=left+plane[4]*3,y=top+48
+    digits(ctx,x,y,'8'.repeat(str.length),65,false)
+    digits(ctx,x,y,str,65,true)
+  })
+  face([main,240,-75,9.97,71,16],6*96)
   renderDisplay(ctx,'CLOCK',s,[0,6*96,71*6,96])
   ctx.fillStyle='#5aff9d'
-  ctx.fillRect(0,7*96,512,96)
-  for(const [x,y] of [[-12,-14],[0,14],[0,-41]])face(glare,x,y+5,6.12,13,2,7)
+  ctx.fillRect(0,7*96,96,96)
+  for(const [x,y] of [[-12,-14],[0,14],[0,-41]])face([glare,x,y+5,6.12,13,2],7*96)
+  // Use the unoccupied space to the right of the FCU digits. The plate
+  // and grip are part of the overhead geometry, only the ink goes here.
+  const {x,y,z,offset,w,h}=selectorFace
+  const scale=1.75
+  ctx.save()
+  ctx.translate(310,16)
+  ctx.scale(scale,scale)
+  ctx.clearRect(-2,-2,w+4,h+4)
+  labelSelector(ctx)
+  ctx.restore()
+  face([overhead,x,y+offset,z,w,h],16,310,scale*w,scale*h)
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
@@ -140,6 +154,6 @@ function readouts(s){
   map.flipY=false
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
-  const mat=new T.MeshBasicMaterial({map,toneMapped:false})
+  const mat=new T.MeshBasicMaterial({map,alphaTest:.16,toneMapped:false})
   return new T.Mesh(g,mat)
 }

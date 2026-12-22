@@ -9,7 +9,7 @@ The longer seatback film uses a different shot order.
 The cockpit uses the interactive instruments to draw one simulated
 moment at 33,000 feet. That sheet loads during Explore. If the drawing
 module is late or unavailable, the original panel artwork takes its place.
-The cabin decoder shares its fabric and roses with the inspector. Both
+The cabin shares its fabric and fittings with the inspector. Both
 window panes use the upper-deck cabin reflection when available. The wing
 and its lights follow the playhead, including after a backward seek.
 
@@ -26,6 +26,39 @@ pressure liner, window frames and wipers travel with the port shell. Run
 decoded surfaces at 300 Hz. Run the separate `passage-test.mjs` against a
 RUSHES build to render every frame, compare the handoffs and seek out of order.
 
+## Changing a part
+
+The eight close-ups use the same aircraft export as Walk. The exterior,
+cutaway and window already use the flight stage directly. For the close-ups,
+`sources.json` maps each run of vertices in a camera bake to an Atlas item.
+The map stays in the build. It records the bake checksum and a fingerprint
+of both levels of the corresponding aircraft geometry, including transforms.
+Repacking the same meshes into different network chunks is safe.
+
+Put a cabin change in the shared [fitting hooks](../inspector/fittings.js)
+or use the flight deck's geometry constructors. The site build checks the
+map, applies the fittings in part-local coordinates and merges them into
+the existing draws. It retains the camera's lighting, artwork and moving
+groups. Where a new part exposes hidden surfaces, use the whole source
+primitive and transfer the light, as for the galley brewers in
+[assemble.mjs](assemble.mjs). No Atlas stream is opened during playback.
+
+After the initial [Flight 7 restore](../../../README.md), run from the root:
+
+```bash
+python3 scripts/flight7.py --code-only
+FOLDER=build/flight7 node viewer/skyway/details/assembly-test.mjs
+```
+
+The test decodes the final packets and compares them with fresh interactive
+parts on each camera's coordinate grid. It also checks the texture assignments,
+draw layout, indices and total download size. The original `details/NAME.mesh`
+files remain the verified inputs and support older players. Deploy the derived
+files listed in `details/shots.json` alongside them. The worker embeds those
+names so the player needs no manifest request. The aisle carries the common
+grain and weave for six shots. A standalone shot can fetch that same map
+from the separate surface file.
+
 ## Rebuilding from the Light edition
 
 Run from the root with the existing viewer dependencies, Node 26 and
@@ -33,8 +66,8 @@ Python environment. The first step opens a local fixture of the original
 viewer on Metal. It samples the flight lighting on the actual mesh vertices
 and records original UV artwork separately. The second runs the isolated
 contact solver against those same meshes on the prepared RTX machine.
-If you have the samples in qa/skyway/details already, only the last step
-is needed for repacking or refreshing the worker.
+If you already have the samples in qa/skyway/details, only the pack step
+is needed for those views. The normal site build generates the worker.
 
 ```bash
 mkdir -p qa/skyway/details build/skyway/details
@@ -44,8 +77,8 @@ node viewer/skyway/details/pack.mjs engine cabin cockpit cargo crew
 ```
 
 For just the two lower-deck shots use 01-61 and 01-59 in the first
-command and cargo and crew in the next two. SKIP_DECODER=1 on the pack command
-keeps an existing decoder. The solver uses 256 samples per vertex by default. To check a new machine first, use DETAIL_SAMPLES=4
+command and cargo and crew in the next two. The solver uses 256 samples
+per vertex by default. To check a new machine first, use DETAIL_SAMPLES=4
 on the contact command, then rerun at full quality before packing.
 The lower-deck packer also reads the original assets/holds/placards atlas
 and crops the individual labels at source resolution. The dark cavity
@@ -61,13 +94,27 @@ node viewer/skyway/details/aisle/bake.mjs
 DETAIL_SAMPLES=4 bash scripts/skyway_details/aisle/contact.sh
 DETAIL_SAMPLES=512 bash scripts/skyway_details/aisle/contact.sh
 node viewer/skyway/details/aisle/pack.mjs
-node viewer/skyway/details/aisle/clearance.mjs
-COVERAGE=112 PERF=1 node viewer/skyway/details/aisle/test.mjs
 node viewer/skyway/details/service/bake.mjs galley washroom
 DETAIL_SAMPLES=4 bash scripts/skyway_details/service/contact.sh galley
 DETAIL_SAMPLES=256 bash scripts/skyway_details/service/contact.sh galley washroom
 node viewer/skyway/details/service/pack.mjs galley washroom
 ```
+
+After a new base export, rebake any affected cameras. Each packer saves
+its source runs beside its samples. With all eight sets available and the
+matching Atlas stream under build/skyway, refresh the map and build:
+
+```bash
+node viewer/skyway/details/sources.mjs --record
+node viewer/skyway/build.mjs
+node viewer/skyway/details/assembly-test.mjs
+node viewer/skyway/details/aisle/clearance.mjs
+COVERAGE=112 PERF=1 node viewer/skyway/details/aisle/test.mjs
+```
+
+Recording reads the original export in build/web and checks it against
+the browser stream before writing the map. A stale base or edited
+camera file stops a normal build and names the view to repack.
 
 All runtime data for these close-ups lives in build/skyway/details. Serve the whole directory
 same origin with the film. The worker expects decoder.js with a JavaScript

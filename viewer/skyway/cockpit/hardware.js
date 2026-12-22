@@ -3,12 +3,39 @@ import {controls,controlValue,glare,overhead,main,pedestal,radians} from './layo
 import {ranges,dimmers} from './systems.js'
 import {windshield} from './windshield.js'
 
+// The station names and corrections apply to both the individually
+// selectable panels and their camera-visible quads in the Explore bake.
+export function fitLegends(name,pos,matrix,write){
+  const masters=name.includes('FD · Masters • engine start')
+  const standby=name.includes('FD · Independent standby instrument')
+  const checks=name.includes('FD · ECAM • system selection')
+  if(!masters&&!standby&&!checks)return
+  const local=(standby?main:pedestal).matrix.clone().invert().multiply(matrix)
+  const offset=new T.Matrix3().setFromMatrix4(local.clone().invert())
+  const pt=new T.Vector3(),normal=new T.Vector3()
+  for(let i=0;i+3<pos.count;i+=4){
+    pt.set(0,0,0)
+    for(let j=i;j<i+4;j++)pt.add(normal.fromBufferAttribute(pos,j))
+    pt.multiplyScalar(.25).applyMatrix4(local).multiplyScalar(1000)
+    const x=Math.round(pt.x),y=Math.round(pt.y)
+    if(masters&&(y===-6||y===-27)){
+      const centre=x+18
+      pt.set(centre-Math.sign(centre)*16.2-x,y===-6?30:6,2.52)
+    }else if(standby&&x===-256&&y>=70&&y<=94)pt.set(0,4+(94-y)/8,0)
+    else if(checks&&Math.abs(x)<20&&y===-86)pt.set(0,0,-1)
+    else continue
+    pt.multiplyScalar(.001).applyMatrix3(offset)
+    const out=write()
+    for(let j=i;j<i+4;j++)out.setXYZ(j,pos.getX(j)+pt.x,pos.getY(j)+pt.y,pos.getZ(j)+pt.z)
+  }
+}
+
 // The exporter batches a complete panel (including knobs) by material. Cache
 // just the moving vertices in pivot space and leave the shared source intact.
 export function hardware(stage,items,reduced){
   const originals=new Map(),moving=[],presses=new Map()
   const parts=stage.model.children.map(mesh=>({mesh,name:items[mesh.userData.ids[0]].name}))
-  const local=new T.Matrix4(),pt=new T.Vector3(),normal=new T.Vector3(),offset=new T.Matrix3()
+  const local=new T.Matrix4(),pt=new T.Vector3(),normal=new T.Vector3()
   const transform=new T.Matrix4(),rotation=new T.Matrix4(),inverse=new T.Matrix4()
   function localCopy(mesh){
     if(!originals.has(mesh)){
@@ -47,28 +74,7 @@ export function hardware(stage,items,reduced){
   for(const {mesh,name} of parts){
     const fields=mesh.geometry.attributes
     if(!fields.uv||fields.finish?.getX(0)!==95)continue
-    const masters=name.includes('FD · Masters • engine start')
-    const standby=name.includes('FD · Independent standby instrument')
-    const checks=name.includes('FD · ECAM • system selection')
-    if(!masters&&!standby&&!checks)continue
-    const pos=fields.position
-    local.copy((standby?main:pedestal).matrix).invert().multiply(mesh.matrixWorld)
-    offset.setFromMatrix4(inverse.copy(local).invert())
-    for(let i=0;i+3<pos.count;i+=4){
-      pt.set(0,0,0)
-      for(let j=i;j<i+4;j++)pt.add(normal.fromBufferAttribute(pos,j))
-      pt.multiplyScalar(.25).applyMatrix4(local).multiplyScalar(1000)
-      const x=Math.round(pt.x),y=Math.round(pt.y)
-      if(masters&&(y===-6||y===-27)){
-        const centre=x+18
-        pt.set(centre-Math.sign(centre)*16.2-x,y===-6?30:6,2.52)
-      }else if(standby&&x===-256&&y>=70&&y<=94)pt.set(0,4+(94-y)/8,0)
-      else if(checks&&Math.abs(x)<20&&y===-86)pt.set(0,0,-1)
-      else continue
-      pt.multiplyScalar(.001).applyMatrix3(offset)
-      const out=localCopy(mesh).attributes.position
-      for(let j=i;j<i+4;j++)out.setXYZ(j,pos.getX(j)+pt.x,pos.getY(j)+pt.y,pos.getZ(j)+pt.z)
-    }
+    fitLegends(name,fields.position,mesh.matrixWorld,()=>localCopy(mesh).attributes.position)
   }
   function joint(item,part,origin,select,axis,read){
     const {p,id}=item

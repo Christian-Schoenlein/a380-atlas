@@ -91,13 +91,10 @@ export function machining(material){
   return {block,turn,sweep,mesh}
 }
 
-function face(){
-  const el=document.createElement('canvas'),s=8
-  const w=112,h=96
-  el.width=w*s;el.height=h*s
-  const c=el.getContext('2d')
-  c.scale(s,s)
-  c.translate(w*.5,h*.5+8)
+export const selectorFace={x:128,y:345,w:112,h:96,offset:8,z:2.24}
+export function labelSelector(c){
+  const {w,h,offset}=selectorFace
+  c.translate(w*.5,h*.5+offset)
   c.textAlign='center'
   c.textBaseline='middle'
   c.fillStyle=c.strokeStyle='#fff4df'
@@ -120,25 +117,33 @@ function face(){
     c.fillRect(-.72,-27.5,1.44,6.8)
     c.restore()
   }
+}
+
+function face(){
+  const el=document.createElement('canvas'),s=8
+  const {w,h,offset,z}=selectorFace
+  el.width=w*s;el.height=h*s
+  const c=el.getContext('2d')
+  c.scale(s,s)
+  labelSelector(c)
   const map=new T.CanvasTexture(el)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
   const material=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false})
   const m=new T.Mesh(new T.PlaneGeometry(w*.001,h*.001),material)
-  m.position.y=.008
-  m.position.z=.00224
+  m.position.y=offset*.001
+  m.position.z=z*.001
   return m
 }
 
-export function fittings(stage,items){
-  const stock=stage.model.children.find(m=>!m.geometry.attributes.uv&&items[m.userData.ids[0]].name.includes('FD · OVHD • INT LT'))
+export function selector(material){
   const group=new T.Group(),pivot=new T.Group()
   group.name='Start selector and ECAM legends'
-  pivot.position.copy(overhead(128,345,0))
+  pivot.position.copy(overhead(selectorFace.x,selectorFace.y,0))
   pivot.quaternion.setFromRotationMatrix(overhead.matrix)
   group.add(pivot)
-  const plate=machining(stock.material)
-  const grip=machining(stock.material)
+  const plate=machining(material)
+  const grip=machining(material)
   plate.block(0,8,.01,118,102.5,.87,3.8,.4,rubber,.52)
   plate.block(0,8,.72,116.8,101.4,1.39,3.2,.91,slate,.97)
   for(const x of [-50.7,50.7])for(const y of [-35,51]){
@@ -155,10 +160,10 @@ export function fittings(stage,items){
   grip.turn(0,0,[[13.26,22.53,.85],[13,22.98,.93],[12.68,23.12]],pale,64)
   grip.block(0,0,20.85,10.43,36.4,9.53,2.18,1.41,pale)
   grip.block(0,8.83,30.28,2.42,15.46,.3,.43,.13,black)
-  const knob=grip.mesh(),fixed=plate.mesh(),legends=face()
-  pivot.add(knob,fixed,legends)
+  const knob=grip.mesh(),fixed=plate.mesh()
+  pivot.add(knob,fixed)
 
-  const keys=machining(stock.material)
+  const keys=machining(material)
   for(const x of [-15.5,15.5]){
     keys.block(x-2.23,-87.04,5.44,3.92,1.16,.22,.21,.08,ink,1,-.77)
     keys.block(x+1.23,-85.87,5.45,7.23,1.16,.22,.21,.08,ink,1,.86)
@@ -167,6 +172,23 @@ export function fittings(stage,items){
   checks.position.copy(pedestal())
   checks.quaternion.setFromRotationMatrix(pedestal.matrix)
   group.add(checks)
+  return {group,pivot,knob,fixed,checks}
+}
+
+export function domeLight(group){
+  const diffuser=new T.Mesh(new T.SphereGeometry(1,36,19),new T.MeshStandardMaterial({color:0x8293a0,roughness:.43}))
+  diffuser.position.copy(overhead(0,353,13))
+  diffuser.scale.set(.0225,.0225,.0136)
+  diffuser.quaternion.setFromRotationMatrix(overhead.matrix)
+  group.add(diffuser)
+  return diffuser
+}
+
+export function fittings(stage,items){
+  const stock=stage.model.children.find(m=>!m.geometry.attributes.uv&&items[m.userData.ids[0]].name.includes('FD · OVHD • INT LT'))
+  const {group,pivot,knob,fixed,checks}=selector(stock.material)
+  const legends=face()
+  pivot.add(legends)
   stage.scene.add(group)
   return {knob,dispose(){
     group.removeFromParent()

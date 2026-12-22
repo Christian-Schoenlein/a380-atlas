@@ -5,7 +5,9 @@ import {fileURLToPath} from 'node:url'
 import path from 'node:path'
 import fs from 'node:fs/promises'
 const here=path.dirname(fileURLToPath(import.meta.url)),root=path.resolve(here,'../../../..')
-const out=path.join(root,'qa/skyway/v4-aisle')
+const out=path.resolve(root,process.env.OUT||'qa/skyway/v4-aisle')
+const folder=path.resolve(root,process.env.FOLDER||'build/skyway')
+await fs.mkdir(out,{recursive:true})
 const script=await build({stdin:{contents:`import * as T from 'three';import {loadDetail} from '../index.js';import {atmosphere} from '../../flight/sky.js';Object.assign(window,{T,loadDetail,atmosphere})`,resolveDir:here},bundle:true,loader:{'.glsl':'text'},format:'iife',platform:'browser',write:false})
 const browser=process.env.WEBKIT?await webkit.launch({headless:true,timeout:120000}):await chromium.launch({channel:'chromium',headless:true,args:gpuFlags,timeout:120000})
 try{
@@ -19,7 +21,7 @@ page.on('console',e=>{
 })
 await page.route('https://skyway.test/**',r=>{
  const key=decodeURIComponent(new URL(r.request().url()).pathname.slice(1))
- return key?r.fulfill({path:path.join(root,'build/skyway',key)}):r.fulfill({contentType:'text/html',body:'<!doctype html><body style="margin:0"><script>'+script.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>'})
+ return key?r.fulfill({path:path.join(folder,key)}):r.fulfill({contentType:'text/html',body:'<!doctype html><body style="margin:0"><script>'+script.outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>'})
 })
 await page.goto('https://skyway.test/')
 await page.evaluate(async useSky=>{

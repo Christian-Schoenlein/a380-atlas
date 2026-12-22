@@ -126,9 +126,13 @@ await test(async({page,shot,width,height,device})=>{
   }
   await seek(978)
   await hit('#skyPlay')
-  await page.waitForFunction(()=>document.getElementById('skySlider').value==='1000',null,{timeout:4000})
+  // The range rounds to 1000 from 99.95% onwards. The share link is
+  // committed when playback actually ends, sometimes one frame later.
+  const replay=de?'Sonnenfinsternis wiederholen':'Replay eclipse'
+  await page.waitForFunction(label=>document.getElementById('skyPlay').getAttribute('aria-label')===label,
+    replay,{timeout:4000})
+  assert.equal(await value(),1000)
   assert.equal(hash(),'#flight/eclipse/p1000')
-  assert.equal(await page.locator('#skyPlay').getAttribute('aria-label'),de?'Sonnenfinsternis wiederholen':'Replay eclipse')
   await hit('#skyPlay')
   assert.equal(hash(),'#flight/eclipse')
   await page.waitForFunction(()=>Number(document.getElementById('skySlider').value)<200)

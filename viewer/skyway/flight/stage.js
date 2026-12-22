@@ -32,7 +32,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
   renderer.outputColorSpace=T.LinearSRGBColorSpace
   renderer.setClearColor(0x0a1626,1)
   const scene=new T.Scene(),camera=new T.PerspectiveCamera()
-  const b=subdir('air'),resources={},pending={}
+  const b=subdir('air'),resources={},pending={},materials={}
   let air,sky,wind,inside,section,clock
   const turned=[],core=[]
   let pieces=[],lost=false,disposed=false,factor=1
@@ -113,6 +113,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
   }
   function release(){
     for(const s of Object.values(resources))s.dispose()
+    for(const texture of Object.values(materials))texture.dispose()
     section?.dispose()
     inside?.dispose()
     clock?.dispose()
@@ -457,7 +458,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
       }
       if(section)await warm([section.scene])
     }else if(details.includes(key)){
-      const detail=key==='window'?aircraftWindow({base:b,signal,redraw}):await loadDetail(key,{base:subdir('details'),signal})
+      const detail=key==='window'?aircraftWindow({base:b,signal,redraw}):await loadDetail(key,{base:subdir('details'),signal,materials})
       if(disposed){detail.dispose();signal.throwIfAborted();return}
       resources[key]=detail
       detail.origin=detail.group.position.clone()

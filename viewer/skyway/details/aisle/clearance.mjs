@@ -3,10 +3,11 @@
 import {MeshoptDecoder} from 'meshoptimizer/meshopt_decoder.module.js'
 import {Vector3,Triangle} from 'three'
 import {readFile} from 'node:fs/promises'
+import {shotFile} from '../assemble.mjs'
 import {inflateSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {aislePose} from './poses.js'
-const base='build/skyway/details/'
+const base=(process.env.FOLDER||'build/skyway')+'/details/'
 const tri=new Triangle(),target=new Vector3()
 const groups=128*3
 await MeshoptDecoder.ready
@@ -26,7 +27,7 @@ function bounds(xyz,index){
   return boxes
 }
 async function survey(){
- const raw=await readFile('qa/skyway/v4-aisle/aisle.geo')
+ const raw=await readFile(process.env.SURVEY||'qa/skyway/v4-aisle/aisle.geo')
  const src=new Float32Array(raw.buffer,raw.byteOffset,raw.length/4)
  const ix=new Uint32Array(raw.buffer,raw.byteOffset,raw.length/4)
  const [v,n,c]=ix,xyz=new Float32Array(v*3),index=new Uint32Array(n*3)
@@ -42,7 +43,7 @@ async function survey(){
  return [{index,xyz,boxes:bounds(xyz,index)}]
 }
 async function load(name){
-  const packed=inflateSync(await readFile(base+name+'.mesh'))
+  const packed=inflateSync(await readFile(await shotFile(base,name)))
   const n=packed.readUInt32LE(0)
   const {parts}=JSON.parse(packed.toString('utf8',4,n+4))
   let p=n+4

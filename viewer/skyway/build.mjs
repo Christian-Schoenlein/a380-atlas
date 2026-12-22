@@ -1,6 +1,8 @@
 import {legal} from './legal.mjs'
 import {story} from './story/build.mjs'
 import {seatRows} from './passes/roster.mjs'
+import {assembleDetails} from './details/assemble.mjs'
+import {createHash} from 'node:crypto'
 import * as esbuild from 'esbuild'
 import {fileURLToPath} from 'node:url'
 import fs from 'node:fs/promises'
@@ -13,12 +15,11 @@ process.chdir(repo)
 const options={bundle:true,target:['safari17','chrome116','firefox121'],
   loader:{'.glsl':'text','.css':'text','.html':'text'}, legalComments:'external',
   minify:!process.env.DEBUG}
-const js=(source,name,format='esm')=>esbuild.build({...options,
+const js=(source,name,format='esm',define={})=>esbuild.build({...options,define,
   entryPoints:[path.resolve(here,source)],outfile:path.resolve(target,name),format})
 await js('flight/alps-worker.js','air/alps-worker.js','iife')
 await js('flight/print-worker.js','air/print-worker.js','iife')
 await js('flight/air-worker.js','air/air-worker.js','iife')
-if(!(process.env.PROOF||process.env.RUSHES))await js('details/decoder.js','details/decoder.js','iife')
 
 if(process.env.PROOF){
   await js('flight/proof.js','proof.js')
@@ -41,6 +42,9 @@ if(!(process.env.RUSHES||process.env.PROOF)){
   const {makeFinder}=await import('./search-build.mjs')
   const {icon}=await import('./symbols.js')
   if(target===work)await connect()
+  const shots=await assembleDetails(target)
+  await js('details/decoder.js','details/decoder.js','iife',{'globalThis.__A380_SHOTS__':JSON.stringify(shots)})
+  const decoder=createHash('sha256').update(await fs.readFile(path.join(target,'details/decoder.js'))).digest('hex').slice(0,12)
   const notices=await legal(target)
   const start = await esbuild.transform(await fs.readFile(path.join(here,'lang/start.js'),'utf8'),{format:'iife',minify:options.minify})
   const head = '<meta charset="utf-8"><script>'+start.code+'</script>'
@@ -53,6 +57,7 @@ if(!(process.env.RUSHES||process.env.PROOF)){
     esbuild.build({...options,entryPoints:{app:path.join(here,'app.js'),takes:path.join(here,'takes/app.js'),story:path.join(here,'story/app.js')},format:'esm',splitting:true,
       outdir:target,chunkNames:'code/[name]-[hash]',metafile:true,
       define:{'globalThis.__FLIGHT_DEBUG__':process.env.TEST?'true':'false',
+        'globalThis.__A380_DECODER__':JSON.stringify(decoder),
         'globalThis.__A380_ROWS__':JSON.stringify(await seatRows(target))}}),
     fs.writeFile(path.join(target,'ui.css'),css.code),
     fs.writeFile(path.join(target,'takes.css'),takesCSS.code),

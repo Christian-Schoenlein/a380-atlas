@@ -7,7 +7,7 @@ import {panel} from './layout.js'
 // bowed rubber blade. Drive all three pieces around one fixed shaft.
 const v=(...p)=>new T.Vector3(...p)
 const stroke=.28
-function centreSeal(material){
+export function centreSeal(material){
   // The left and right inner reveals end behind the removable compass
   // cover. Bridge the exposed seam down to the demister tray.
   const rail=machining(material)
@@ -21,7 +21,7 @@ function centreSeal(material){
   support.applyMatrix4(panel(2112,0,6951,-41).matrix)
   return support
 }
-function sills(material){
+export function sills(material){
   // The airfield is visible through tiny unlined sections under both
   // outboard screens and at the back of the side bins. Continue the
   // existing side-bin profile behind the window trim, in one draw.
@@ -43,7 +43,8 @@ function sills(material){
   support.name='Windshield · side sills'
   return support
 }
-function carrier(material,pivot,side){
+export function carrier(material,side){
+  const pivot=v(2.59,side*1.479,6.56544)
   const rail=machining(material)
   const black=3,enamel=6,pin=9
   for(const [x,w] of [[-409,231],[-147,294],[146,293]]){
@@ -91,9 +92,8 @@ function drive(mesh,localCopy){
   for(let i=0;i<position.count;i++)if(finish.getX(i)===3||finish.getX(i)===6)moving.push(i)
   if(!moving.length)return
   const side=Math.sign(position.getY(moving[0]))
-  const pivot=v(2.59,side*1.479,6.56544)
+  const cap=carrier(mesh.material,side),pivot=cap.position
   const axis=v(-side,.54,side*.99).normalize()
-  const cap=carrier(mesh.material,pivot,side)
   const out=localCopy(mesh).attributes
   const pt=v()
   let phase=0,previous=0,angle=0

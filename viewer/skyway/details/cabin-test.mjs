@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {inflateSync} from 'node:zlib'
-import {Group,Mesh,Vector3} from 'three'
+import {Group,Mesh,Vector3,Quaternion} from 'three'
 import {weaveMap} from '../../cabin-weave.js'
+import {arrangement} from './cabin-roses.js'
 import {serviceMirror} from './service/lighting.js'
 import {test,home,FOLDER} from '../qa.mjs'
 
@@ -27,11 +28,9 @@ await test(async({page})=>{
  await page.goto(home+'fixture')
  for(const [name,weave] of [['washroom',true],['aisle',true],['cabin',true],['galley',true],['cabin',false]]){
   const bytes=inflateSync(await readFile(FOLDER+'/details/'+name+'.mesh'))
-  const header=JSON.parse(bytes.subarray(4,4+bytes.readUInt32LE(0)))
   const scan=bytes.subarray(-(256**2))
   const expected=!weave||name==='galley'?scan:weaveMap(scan,1)
-  const original=header.parts.find(p=>p.texture===-1)
-  const facts=await page.evaluate(({name,count,weave})=>new Promise((resolve,reject)=>{
+  const facts=await page.evaluate(({name,weave})=>new Promise((resolve,reject)=>{
    const w=new Worker('details/decoder.js'+(weave?'?v=2':''))
    w.onerror=e=>reject(Error(e.message))
    w.onmessage=({data})=>{
@@ -40,26 +39,27 @@ await test(async({page})=>{
     const p=data.parts.find(p=>p.texture===-1)
     const ix=new (p.v>65535?Uint32Array:Uint16Array)(p.index)
     const xyz=new Uint16Array(p.vertices),tags=new Uint8Array(p.attributes)
-    let petals=0,stale=0,closest=Infinity
+    let petals=0,leaves=0,closest=Infinity
     if(name==='washroom')for(const i of ix){
      const id=tags[i*6+5]
      if(id<235||id>237)continue
-     if(i<count)stale++
      if(id!==235)petals++
+     else leaves++
      closest=Math.min(closest,p.min[1]+p.span[1]*xyz[3*i+1]/65535)
     }
     const map=new Uint8Array(data.grain,48**3)
     let hash=0
     for(const byte of map)hash=Math.imul(hash^byte,16777619)
-    resolve({length:map.length,hash,petals,stale,closest,valid:ix.length===p.n&&ix.every(i=>i<p.v)})
+    resolve({length:map.length,hash,petals,leaves,closest,valid:ix.length===p.n&&ix.every(i=>i<p.v)})
    }
    w.postMessage({name,base:'./',cabinDetails:weave||undefined})
-  }),{name,count:original.v,weave})
+  }),{name,weave})
   assert.equal(facts.length,expected.length)
   assert.equal(facts.hash,expected.reduce((h,b)=>Math.imul(h^b,16777619),0))
   assert.ok(facts.valid)
   if(name==='washroom'){
-   assert.equal(facts.stale,0)
+   const shape=arrangement(true,true,Vector3,Quaternion)
+   assert.equal(facts.petals+facts.leaves,shape.index.length,'Unexpected geometry left in bouquet')
    assert.ok(facts.petals>20000*3)
    assert.ok(facts.closest>.9835,'Bouquet crosses the glass')
   }

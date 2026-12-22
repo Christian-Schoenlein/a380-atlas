@@ -55,7 +55,7 @@ export const serviceLighting=`
       float lamp=bulb+strips+rail*.72;
     #else
       bool chrome=id==192.;
-      bool brushed=id==183.||id==184.||id==203.;
+      bool brushed=id==183.||id==184.||id==203.||id==209.;
       bool timber=id==204.;
       bool soft=id==200.;
       vec2 roof=point.xy+r.xy*(9.972-point.z)/max(r.z,.001);
@@ -73,6 +73,9 @@ export const serviceLighting=`
     vec3 ivory=vec3(1.,.927,.823),ice=vec3(.816,.901,1.);
     if(chrome||brushed){
       float polish=chrome?1.:.34;
+      #ifdef GALLEY
+        if(id==209.)polish=.70;
+      #endif
       float brush=noiseAt(point*vec3(10.,10.,291.));
       float side=r.x+.316*r.y-.083*r.z+.073*sin(3.*point.x);
       float shadow=band(side-.583,.042)+.62*band(side+.867,.011);

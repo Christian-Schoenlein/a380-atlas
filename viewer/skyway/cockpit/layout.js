@@ -16,6 +16,13 @@ export function panel(x,y,z,theta,yaw=0){
 export const overhead=panel(3188,0,7490,-74),pedestal=panel(3071,0,6305,90)
 export const main=panel(2434,0,6540,10),lower=panel(2614,0,6348,70)
 export const glare=panel(2480,0,6775,5)
+// Work plane, centre and dimensions of each recessed digital strip (mm).
+export const readoutFaces=[
+  [glare,-144,15.8,6.03,38,16],[glare,-68,15.8,6.03,40,16],
+  [glare,65,15.8,6.03,50,16],[glare,140,15.8,6.03,50,16],
+  [glare,-367,18,4.8,49,17],[glare,367,18,4.8,49,17],
+  [pedestal,0,-304,6.72,63,18]
+]
 export const EFB=[-1,1].map(side=>panel(2582,1004*side,6511,13,42*side))
 export const controls=[]
 function control(id,view,kind,p,x,y,z,size,other={}){

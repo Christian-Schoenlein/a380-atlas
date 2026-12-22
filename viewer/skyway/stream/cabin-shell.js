@@ -23,7 +23,7 @@ const profiles=[
   [7.16,2.266,2.355],[7.40,2.157,2.250],[7.64,2.035,2.132],
   [7.88,1.899,2.001],[8.04,1.798,1.905]
 ]
-function buildReturn(){
+export function buildReturn(){
   const pos=[],normal=[],finish=[],access=[],index=[]
   const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3()
   function quad(p,q,r,s,side,coat,ao){

@@ -2,16 +2,17 @@
 import {MeshoptDecoder} from 'meshoptimizer/meshopt_decoder.module.js'
 import {Vector3,Triangle} from 'three'
 import {readFile} from 'node:fs/promises'
+import {shotFile} from '../assemble.mjs'
 import {inflateSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {servicePose} from './poses.js'
-const base='build/skyway/details/'
+const base=(process.env.FOLDER||'build/skyway')+'/details/'
 const point=new Vector3(),target=new Vector3(),tri=new Triangle()
 const groups=128*3
 await MeshoptDecoder.ready
 
 async function load(name){
-  const packed=inflateSync(await readFile(base+name+'.mesh'))
+  const packed=inflateSync(await readFile(await shotFile(base,name)))
   const n=packed.readUInt32LE(0)
   const {parts}=JSON.parse(packed.toString('utf8',4,n+4))
   let p=n+4

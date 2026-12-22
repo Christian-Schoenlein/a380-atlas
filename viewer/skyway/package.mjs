@@ -40,6 +40,9 @@ for(const [folder,photos,prints] of [['landing',16,4],['landing-6',26,7]]){
 }
 const copy=async(src,name)=>{
   if(ignored.has(name)||path.basename(name).startsWith('.'))return
+  // The destination build derives these from its own verified Atlas
+  // stream. Never copy a previous revision from the working cache.
+  if(/^details\/(?:shots\.json|[a-z]+-[0-9a-f]{12}\.(?:mesh|bin))$/.test(name))return
   const to=path.join(destination,name)
   if(revised.has(name)){src=revised.get(name);revised.delete(name)}
   const stat=await fs.lstat(src)
@@ -70,6 +73,10 @@ const required=new Set(['index.html','app.js','ui.css','model.html','model.js','
   'details/galley.mesh','details/galley-0.webp','details/washroom.mesh','details/washroom-0.webp',
   'details/cargo.mesh','details/crew.mesh','details/cargo-0.webp','details/crew-0.webp',
   'dawn/rooms.bin','dawn/route.bin','dawn/corridor/plan.bin','dawn/aisle.bin','dawn/freewalk.bin','dawn/carriage.bin','dawn/wing-pose.bin','dawn/wing-finish.bin','touch.png','Notices.txt','References.txt','Atlas/stream/catalogue.bin','pdf/A380 Atlas.pdf'])
+const shots=JSON.parse(await fs.readFile(path.join(destination,'details/shots.json')))
+required.add('details/shots.json')
+for(const name of Object.values(shots))required.add('details/'+name)
+const meshCount=8+Object.values(shots).filter(name=>name.endsWith('.mesh')).length
 for(const name of ['takes.html','takes.js','takes.css'])required.add(name)
 for(const name of ['behind-the-build.html','story.js','story.css','trailer-rotation-en.vtt','trailer-rotation-de.vtt',
   'story/launch-rotation.mp4','story/vertical-rotation.mp4','story/rotation-opening.m4a','story/rotation.m4a','story/wire.bin','story/hero.webp','story/station.webp'])required.add(name)
@@ -143,7 +150,7 @@ for(const entry of all){
   digest.push(hash.digest('hex')+'  '+rel)
 }
 if(required.size)throw Error('Incomplete output: '+[...required])
-if(counts['.mp4']!==11+takes.length||counts['.vtt']!==2||counts['.m4a']!==5||counts['.flac']!==1||counts['.pdf']!==2||counts['.mesh']!==8||counts['.jet']!==4||counts['.dem']!==1)throw Error('Missing media')
+if(counts['.mp4']!==11+takes.length||counts['.vtt']!==2||counts['.m4a']!==5||counts['.flac']!==1||counts['.pdf']!==2||counts['.mesh']!==meshCount||counts['.jet']!==4||counts['.dem']!==1)throw Error('Missing media')
 const manifest=digest.sort().join('\n')+'\n'
 await fs.writeFile(destination+'.sha256',manifest)
 console.log(JSON.stringify({total,counts,files:digest.length,hash:createHash('sha256').update(manifest).digest('hex')},null,2))

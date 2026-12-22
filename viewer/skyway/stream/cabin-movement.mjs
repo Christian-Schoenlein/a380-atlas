@@ -17,9 +17,7 @@ export function cabinMovement(js,patch){
   js=patch(js,'      pos+=n',`      if(mesh.fitting)finishFitting(mesh.fitting,d,ao)
       pos+=n`)
   js=patch(js,'      g.setIndex(new T.BufferAttribute(d.index,1))',`      g.setIndex(new T.BufferAttribute(d.index,1))
-      if(mesh.fitting==='beverage')carafes(g,d,ao)
-      if(mesh.fitting==='stairHeader')fitStairReturn(g,d)
-      if(mesh.fitting?.rose)roses(g,d,mesh.fitting.rose)`)
+      if(mesh.fitting)fitHardware(mesh.fitting,g,d,ao)`)
   js=patch(js,'      coat(shader,this,d.alpha,d.braid)',`      coat(shader,this,d.alpha,d.braid)
       if(cabin&&!d.alpha&&this.surfaceUniforms)shader.vertexShader=shader.vertexShader.replace(
         '#include <project_vertex>',roseTone+'\\n#include <project_vertex>')`)
@@ -58,10 +56,8 @@ export function cabinMovement(js,patch){
   js=patch(js,'const batchKey=key+sign+',`const chunk=walking&&!p.plate&&(p.group===9||p.group===10)
         ?Math.floor(p.mid.x/(window.LIGHT_TUNE?.sectionLength||6)):null
       const batchKey=key+sign+(chunk===null?'':'row'+chunk+'_')+`)
-  return "import {roses,roseTone} from './skyway/inspector/cabin-detail-roses.js'\n"+
-    "import {fitStairReturn} from './skyway/inspector/aft-stair.js'\n"+
-    "import {carafes} from './skyway/inspector/carafes.js'\n"+
-    "import {fitting,finishFitting} from './skyway/inspector/fittings.js'\n"+
+  return "import {roseTone} from './skyway/inspector/cabin-detail-roses.js'\n"+
+    "import {fitting,finishFitting,fitHardware} from './skyway/inspector/fittings.js'\n"+
     "import {landingPart,refit,fitLanding} from './skyway/inspector/landing/geometry.js'\n"+
     "import {passageWall,fitJambs} from './skyway/stream/cabin-shell.js'\n"+js
 }

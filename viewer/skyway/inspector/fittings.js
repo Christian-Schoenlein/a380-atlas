@@ -1,7 +1,10 @@
-import {seatAftPortal,aftLintel} from './aft-stair.js'
+import {seatAftPortal,aftLintel,fitStairReturn} from './aft-stair.js'
+import {roses} from './cabin-detail-roses.js'
+import {carafes} from './carafes.js'
 
 // Mesh-local corrections shared by Orbit, Walk, the flight deck and
-// fixed eyes. The source stream, part IDs and animation channels stay intact.
+// fixed eyes and the Explore build. The source stream, part IDs and
+// animation channels stay intact.
 export function fitting(name){
   if(name==='WC M5C • Portal')return 'aftPortal'
   if(name==='WC M5C • Side panels')return 'stairHeader'
@@ -13,6 +16,14 @@ export function fitting(name){
   if(name.endsWith('Forward pressure shell return'))return 'windshield'
   if(/^[MU] • Window reveals/.test(name))return 'reveal'
   if(/^C[12] • (forward|aft) freight door/.test(name))return 'cargo'
+}
+
+// Run topology changes after installing the original attributes and index.
+// Explore uses this same hook in the item's local frame during packing.
+export function fitHardware(kind,g,data,ao){
+  if(kind==='beverage')carafes(g,data,ao)
+  if(kind==='stairHeader')fitStairReturn(g,data)
+  if(kind?.rose)roses(g,data,kind.rose)
 }
 
 // The slender vertical door ribs are narrower than a triangle on the

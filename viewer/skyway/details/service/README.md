@@ -22,9 +22,15 @@ The extraction pass uses the original lighting on Metal, captures a union
 of visible primitives with overscan, and keeps unseen geometry as shadow
 casters. The Vulkan pass samples four ambient ranges and six finite light
 sources. The final pass packs the lit geometry and the required placards
-into the existing detail format. The final bouquet is subdivided from the
-original petal grids for the close approach. All intermediate files live
-under qa/skyway/v4-service on each machine.
+into the existing detail format. This produces the lighting input and
+per-item source runs. Follow the [shared build steps](../README.md#rebuilding-from-the-light-edition)
+to refresh the map and generate the playback files.
+
+The site build replaces the old petal grids with Walk's bouquet and
+assembles both coffee stations from their complete Atlas primitives.
+The galley gets the close-up carafes and baked contact shadows. The aisle
+uses the far-view profiles from the same generator. All intermediate
+service files live under qa/skyway/v4-service on each machine.
 
 The main mirror uses two material groups shared with a reflected instance
 of the room. Three windows in the glass are cut in the shader. The linked

@@ -1,5 +1,6 @@
 import {MeshoptEncoder as encoder,MeshoptSimplifier as simplifier} from 'meshoptimizer'
 import {smooth} from '../denoise.mjs'
+import {sourceRuns,recordSources} from '../sources.mjs'
 import {roses} from './roses.mjs'
 import {readFile,writeFile} from 'node:fs/promises'
 import {deflateSync} from 'node:zlib'
@@ -89,11 +90,11 @@ for(const name of process.argv.slice(2)){
   if(!indices.length)continue
   if(!batches.has(texture))batches.set(texture,{texture,spin:'Fixed',twice:false,alpha:0,rows:[]})
   batches.get(texture).rows.push({m,vertices,indices})
-  if(petals)batches.get(texture).rows.push(petals)
+  if(petals)batches.get(texture).rows.push({...petals,m:{...petals.m,id:m.id}})
  }
  const labels=placards(batches.get(0).rows,name)
  batches.get(-1).rows.push(cavity(wc))
- const parts=[],buffers=[]
+ const parts=[],buffers=[],sources=[]
  for(const {texture,spin,twice,alpha,rows} of batches.values()){
   const min=[Infinity,Infinity,Infinity,Infinity,Infinity],max=min.map(x=>-x)
   const stride=texture<0?12:16
@@ -109,6 +110,7 @@ for(const name of process.argv.slice(2)){
    row.base=v;v+=m.v
   }
   const span=max.map((x,k)=>Math.max(1e-8,x-min[k])),[remap,count]=encoder.reorderMesh(indices,true,true)
+  sources.push(sourceRuns(rows,remap,count))
   const bytes=new Uint8Array(stride*count),words=new Uint16Array(bytes.buffer)
   for(const {m,base,vertices:a} of rows){
    for(let j=0;j<m.v;j++){
@@ -137,6 +139,7 @@ for(const name of process.argv.slice(2)){
  size.writeUInt32LE(head.length)
  const data=deflateSync(Buffer.concat([size,head,...buffers]),{level:9})
  await writeFile(path.join(dst,name+'.mesh'),data)
+ await recordSources(src,name,sources,data)
  if(!process.env.SKIP_TEXTURES)execFileSync(path.join(root,'.venv/bin/python'),['scripts/skyway_details/service/textures.py',name],{cwd:root,input:JSON.stringify(labels)})
  console.log(name,data.length)
 }

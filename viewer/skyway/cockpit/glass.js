@@ -1,10 +1,10 @@
 import * as T from 'three'
 import atlas from '../../../assets/cockpit/avionics.json'
-import {fittings} from './selector.js'
+import {fittings,domeLight} from './selector.js'
 import {cover,retainedFaces} from './cover.js'
 import {digits} from './avionics-paint.js'
 import {renderDisplay} from './displays.js'
-import {overhead,glare,pedestal,main,controls,controlValue} from './layout.js'
+import {readoutFaces,glare,main,controls,controlValue} from './layout.js'
 
 // Keep the actual LCD quads and UV orientation exported from Blender, including
 // the two standby instruments sharing a part. Give each a small independent
@@ -148,15 +148,6 @@ function buttons(stage,group){
   return {material,update,map,move}
 }
 
-function domeLight(group){
-  const diffuser=new T.Mesh(new T.SphereGeometry(1,36,19),new T.MeshStandardMaterial({color:0x8293a0,roughness:.43}))
-  diffuser.position.copy(overhead(0,353,13))
-  diffuser.scale.set(.0225,.0225,.0136)
-  diffuser.quaternion.setFromRotationMatrix(overhead.matrix)
-  group.add(diffuser)
-  return diffuser
-}
-
 export function glassware(stage,items,group){
   const lcd=new Map(),pending=new Set(),faces=retainedFaces(stage)
   function get(kind){
@@ -175,9 +166,9 @@ export function glassware(stage,items,group){
   const restore=patchLCDs(stage,items,get)
   plane(group,main,240,-75,9.97,71,16,get('CLOCK').material)
   const readouts=[]
-  function numbers(p,x,y,w,h,write){
+  function numbers([p,x,y,z,w,h],write){
     const {ctx,map,material}=glass(w*6,h*6,stage,'digits')
-    plane(group,p,x,y,(p===glare?(y===18?4.8:6.03):6.72),w,h,material)
+    plane(group,p,x,y,z,w,h,material)
     let last
     readouts.push({material,map,update(s){
       const v=write(s),str=!s.power?'':s.lampTest?'8'.repeat(v.length):v
@@ -191,12 +182,10 @@ export function glassware(stage,items,group){
     }})
   }
   const pad=(n,l)=>String(Math.abs(n)).padStart(l,'0')
-  numbers(glare,-144,15.8,38,16,s=>pad(s.spd,3))
-  numbers(glare,-68,15.8,40,16,s=>pad(s.hdg,3))
-  numbers(glare,65,15.8,50,16,s=>pad(s.alt,5))
-  numbers(glare,140,15.8,50,16,s=>(s.vs<0?'-':'+')+pad(s.vs,4))
-  for(const side of [-1,1])numbers(glare,side*367,18,49,17,s=>pad(s.qnh,4))
-  numbers(pedestal,0,-304,63,18,()=>'2000')
+  const baro=s=>pad(s.qnh,4)
+  const values=[s=>pad(s.spd,3),s=>pad(s.hdg,3),s=>pad(s.alt,5),
+    s=>(s.vs<0?'-':'+')+pad(s.vs,4),baro,baro,()=>'2000']
+  readoutFaces.forEach((face,i)=>numbers(face,values[i]))
   const keys=buttons(stage,group),rotary=fittings(stage,items),diffuser=domeLight(group)
   let second=-1,ready=false,apuReady=false,waking=false,remaining=-1
   function update(s,force=false){
