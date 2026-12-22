@@ -7,13 +7,16 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import {test,home,out,WEBKIT,MOBILE} from './qa.mjs'
 import assert from 'node:assert/strict'
-const {RATE,RTT,CPU,THINK,STOP,FAST,PASS=1,SECS=70,SWITCH,ENTER,TAKE}=process.env
+const {RATE,RTT,CPU,THINK,STOP,FAST,PASS=1,SECS=70,SWITCH,ENTER,TAKE,REVEAL_MS}=process.env
 const entry=new URL(home)
 if(TAKE!==undefined){
   assert.notEqual(parseTake(TAKE),null,'Use 0 for Original or an opening number from 1 to 10')
   entry.searchParams.set('take',TAKE)
 }
 if(ENTER)entry.hash=ENTER
+const direct=entry.hash==='#tour'
+const fullTour=!STOP&&(!ENTER||direct)
+const view=fullTour?'tour':entry.hash.slice(1).split('/')[0]||'home'
 await test(async({page,shot,width,height,device,errors})=>{
   if((RATE||CPU)&&!WEBKIT){
     const cdp=await page.context().newCDPSession(page)
@@ -73,10 +76,12 @@ await test(async({page,shot,width,height,device,errors})=>{
       await page.waitForFunction(()=>!!__stamps.ready)
       if(!ENTER)gfx=await device()
       console.log('Displayed after',await page.evaluate(()=>__stamps.ready),'ms')
-      if(ENTER||STOP)await page.waitForTimeout(+STOP||2900)
+      if(!fullTour)await page.waitForTimeout(+STOP||2900)
       else{
-        await page.waitForTimeout(+THINK||580)
-        await page.locator('#explore').click()
+        if(!direct){
+          await page.waitForTimeout(+THINK||580)
+          await page.locator('#explore').click()
+        }
         await page.waitForFunction(()=>__stamps.done,null,{timeout:+SECS*1000})
         await page.waitForTimeout(1100)
         if(SWITCH){
@@ -86,32 +91,48 @@ await test(async({page,shot,width,height,device,errors})=>{
             await page.waitForTimeout(2050)
           }
         }
-        if(i<+PASS){await page.locator('#back').click();await page.waitForFunction(()=>document.body.dataset.ready==='home')}
+        if(i<+PASS){
+          if(direct)await page.evaluate(()=>history.replaceState(null,'','#tour'))
+          else{await page.locator('#back').click();await page.waitForFunction(()=>document.body.dataset.ready==='home')}
+        }
       }
     }finally{
       const data={...await debug(),width,height,mobile:!!MOBILE,webKit:!!WEBKIT,mbps:RATE,rtt:RTT,cpu:CPU,gfx}
       await fs.writeFile(path.join(out,label+'.json'),JSON.stringify(data))
-      const q=data.samples.filter(s=>s[3]===(ENTER||STOP?'home':'tour')&&s[0]>=data.ready)
+      const q=data.samples.filter(s=>s[3]===view&&s[0]>=data.ready)
       const delta=q.slice(1).map((a,i)=>a[0]-q[i][0])
       delta.sort((a,b)=>a-b)
       const stat=q=>Math.round(delta[Math.floor(q*delta.length)]*10)/10
       const fps=1000*(q.length-1)/(q.at(-1)?.[0]-q[0]?.[0])
-      if(!STOP&&!ENTER){
+      if(fullTour){
         const at=t=>q.find(sample=>sample[4]>=t)?.[0]
         const span=(a,b)=>Math.round(at(b)-at(a))
-        const from=cue(first),to=cue(first+length)
-        const opening=q.filter(s=>s[4]>=from&&s[4]<=to)
-        const gaps=opening.slice(1).map((s,i)=>s[0]-opening[i][0]).sort((a,b)=>a-b)
-        if(gaps.length)console.log('Opening',TAKE??'default',{
-          frames:opening.length,fps:(1000*gaps.length/(opening.at(-1)[0]-opening[0][0])).toFixed(2),
-          p95:gaps[Math.floor(gaps.length*.95)].toFixed(1),worst:gaps.at(-1).toFixed(1)
-        })
+        // The decks first appear before the selectable separation. Include
+        // the interval that crosses each boundary, even if a frame was late.
+        function measure(label,from,to,budget){
+          const gaps=[]
+          for(let i=1;i<q.length;i++){
+            if(q[i][4]<from||q[i-1][4]>to)continue
+            gaps.push({ms:q[i][0]-q[i-1][0],at:q[i-1][4]})
+          }
+          if(!gaps.length){assert(!budget,'Missing '+label+' samples');return}
+          gaps.sort((a,b)=>a.ms-b.ms)
+          const worst=gaps.at(-1)
+          console.log(label,TAKE??'default',{
+            frames:gaps.length+1,fps:(1000*gaps.length/gaps.reduce((sum,g)=>sum+g.ms,0)).toFixed(2),
+            p95:gaps[Math.floor(gaps.length*.95)].ms.toFixed(1),worst:worst.ms.toFixed(1),at:worst.at
+          })
+          if(budget)assert(worst.ms<=+budget,`${label} took ${worst.ms.toFixed(1)} ms at ${worst.at} s`)
+        }
+        measure('Deck reveal',cue(1.84),cue(5.53),REVEAL_MS)
+        measure('Opening',cue(first),cue(first+length))
         assert(!data.metrics.some(r=>r[0].endsWith('.mp4')),'Live tour fetched a film')
         console.log('Elapsed ms', {separation:span(cue(5.84),cue(9.4)),fan:span(cuts.engine,cuts.pull),
           pull:span(cuts.pull,cuts.wide),dive:span(cuts.wide,cuts.cockpit),
           scan:span(cuts.section,cuts.aisle),cabin:span(cuts.aisle,cuts.exit)})
       }
-      console.log({label,duration:data.done-data.transition,open:data.open,fps:fps.toFixed(2),p50:stat(.5),p95:stat(.95),p99:stat(.99),max:Math.round(delta.at(-1)),long:delta.filter(x=>x>50).length,waits:data.activity,res:[...new Set(q.map(a=>a.slice(1,3).join('×')))],wall:Date.now()-started})
+      const duration=fullTour?data.done-Math.max(data.transition,data.ready):undefined
+      console.log({label,duration,open:data.open,fps:fps.toFixed(2),p50:stat(.5),p95:stat(.95),p99:stat(.99),max:Math.round(delta.at(-1)),long:delta.filter(x=>x>50).length,waits:data.activity,res:[...new Set(q.map(a=>a.slice(1,3).join('×')))],wall:Date.now()-started})
       await shot(label)
       assert(!errors.length&&!data.metrics.some(r=>r[0].includes('share.jpg')))
     }

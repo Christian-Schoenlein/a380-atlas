@@ -1,15 +1,22 @@
 import * as T from 'three'
 import {pose} from './director.js'
 import {outlines} from './outlines.js'
+import {flippedArtwork} from './print.js'
 
 const {lerp:mix,smoothstep:step,smootherstep:ease}=T.MathUtils
 const station=28.88
+
+async function plateImage(signal){
+  const response=await fetch('story/station.webp',{signal})
+  if(!response.ok)throw Error('Station image unavailable')
+  return flippedArtwork(await response.blob(),signal)
+}
 
 // A camera move through the actual cross sections. The cut at the seat
 // includes the texture of the corresponding slice of the Blender model.
 export async function section(signal){
   const [lines,map]=await Promise.all([
-    outlines(signal),new T.TextureLoader().loadAsync('story/station.webp')
+    outlines(signal),plateImage(signal)
   ])
   map.anisotropy=4
   const scene=new T.Scene(),camera=new T.PerspectiveCamera()

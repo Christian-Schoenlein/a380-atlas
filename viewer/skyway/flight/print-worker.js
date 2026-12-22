@@ -1,6 +1,11 @@
 // Preparing byte arrays in the worker keeps ImageBitmap conversion and
 // channel extraction out of the frame that submits a texture to WebGL.
-async function prepare({blob,channel,resizeWidth}){
+async function prepare({blob,channel,resizeWidth,bitmap}){
+  if(bitmap){
+    const image=await createImageBitmap(blob,bitmap)
+    postMessage({image},[image])
+    return
+  }
   // Canvas 2D composites premultiplied pixels. Passing straight-alpha
   // WebP here clips the chart's RGB in WebKit. getImageData below returns
   // the straight bytes required by the shader, including elevation in A.

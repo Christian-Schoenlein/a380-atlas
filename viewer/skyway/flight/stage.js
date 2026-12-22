@@ -20,6 +20,31 @@ const {smoothstep:step}=T.MathUtils
 const tick=()=>new Promise(r=>requestAnimationFrame(r))
 const subdir=dir=>new URL('./'+dir+'/',location.href).href
 
+// On smaller WebKit canvases the first frame with both decks can stall
+// while the graphics process grows its working set. Compiling programs
+// on a tiny offscreen target doesn't exercise the display buffer. Reuse
+// the 128k-triangle opening mesh to prime it behind the loading screen.
+function primeReveal(renderer,root,camera){
+  const {width,height}=renderer.domElement
+  const pixels=width*height
+  if(navigator.vendor!=='Apple Computer, Inc.'||pixels>=2_000_000)return
+  const box=renderer.getScissor(new T.Vector4())
+  const clipped=renderer.getScissorTest(),clear=renderer.autoClear
+  try{
+    renderer.setScissor(0,0,1,1)
+    renderer.setScissorTest(true)
+    renderer.autoClear=false
+    // Keep fragment work to one pixel. With the visible draw, this
+    // approximates the wide reveal or, on small buffers, the fly-through.
+    const passes=pixels<1_000_000?13:7
+    for(let i=0;i<passes;i++)renderer.render(root,camera)
+  }finally{
+    renderer.autoClear=clear
+    renderer.setScissor(box)
+    renderer.setScissorTest(clipped)
+  }
+}
+
 // The flight and the entire prologue share a WebGL context, a depth buffer
 // and the same camera. Geometry decompression takes place in short-lived workers.
 export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRestore=()=>{},redraw=()=>{},onSky,qa=false}){
@@ -35,7 +60,7 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
   const b=subdir('air'),resources={},pending={},materials={}
   let air,sky,wind,inside,section,clock
   const turned=[],core=[]
-  let pieces=[],lost=false,disposed=false,factor=1
+  let pieces=[],lost=false,disposed=false,factor=1,firstView=true
   const master=new T.Group(),transition=splice(renderer)
   const lightMap=touch?2048:3072
   const restore=()=>{
@@ -345,6 +370,12 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     if(atGlass&&!state.seat)closeUp.rollSky(sky,progress)
     clock.capture(time,glow,-26*openness-64*spread,view?.heading??view?.yaw,state.seat,
       atGlass&&closeUp.sightline)
+    if(firstView){
+      firstView=false
+      // A direct #tour link also starts on the lightweight aircraft,
+      // without going through the home preview.
+      if(!turned.length)primeReveal(renderer,air.root,camera)
+    }
     renderer.render(scene,camera)
     if(atGlass&&state.seat)closeUp.rain(renderer,camera,time,clock.shower,wind.cloud)
     return renderer.info.render

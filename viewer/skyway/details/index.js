@@ -253,6 +253,10 @@ function detailGeometry(p,texture,Index=p.v>65535?Uint32Array:Uint16Array){
  attr('position',words,3,0);attr('oct',bytes,2,0);attr('grain',bytes,4,2)
  if(texture)attr('uv',words,2,3)
  g.setIndex(new T.BufferAttribute(new Index(p.index),1))
+ // XYZ is normalized to the unit cube before the shader expands it.
+ // Without this bound Three scans every vertex twice for draw sorting,
+ // even with culling disabled. The cockpit alone has 486k vertices.
+ g.boundingSphere=new T.Sphere(new T.Vector3(.5,.5,.5),Math.sqrt(.75))
  return g
 }
 export async function loadDetail(name,{base,signal,materials}){
@@ -294,7 +298,10 @@ export async function loadDetail(name,{base,signal,materials}){
    const response=await fetch(base+name+'-'+t.i+'.webp',{signal})
    if(!response.ok)throw Error('Missing '+name+' artwork')
    const blob=await response.blob()
-   const map=t.map=await artwork(blob,signal,t.index===17?3:-1,name==='cockpit')
+   // Decode the large sheets off the animation thread. Only the engine
+   // probe and the seat close-ups use exclusively small maps (≤512 px).
+   const large=name!=='engine'&&name!=='cabin'
+   const map=t.map=await artwork(blob,signal,t.index===17?3:-1,large)
    if(signal?.aborted||disposed){map.dispose();signal?.throwIfAborted();return}
    resources.push(map)
    map.anisotropy=4

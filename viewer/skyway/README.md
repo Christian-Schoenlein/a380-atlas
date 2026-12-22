@@ -309,3 +309,5 @@ OUT=slow MOBILE=1 SIZE=440x796 DPR=3 CPU=4 RATE=5 RTT=100 THINK=480 node viewer/
 ```
 
 The last command applies Chromium's 4× CPU throttle, 5 Mbps download and 100 ms latency. It does not emulate a phone GPU. [device-meter.mjs](device-meter.mjs) can prepare a temporary timing page in a separate QA copy for Safari. [capture.mjs](capture.mjs) steps through the live scene at a fixed frame interval to generate review films. Use the timing data to assess speed, since the capture step can take longer than playback.
+
+The deck reveal and the later separation have separate frame timings. On an idle 60 Hz display, set `REVEAL_MS=34` to fail a run if any frame interval during the cutaway exceeds 34 ms. Run once through Explore and again with `ENTER=tour` for direct links. Use a fresh browser for each run. To reproduce a cold 6 Mbps connection in WebKit, limit the network outside the browser.
