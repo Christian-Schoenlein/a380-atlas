@@ -380,7 +380,9 @@ export function climate({base,sky,air,scene,renderer,camera,link,signal,touch,re
     const alpha=flying?mixIn:0
     if(!alpha&&!dirty)return
     dirty=alpha>0
-    weather.set(alpha,storm,0,0)
+    // Keep the visitor's storm for Flight, but never send it to the
+    // scripted window shot. Both the glass and wing read this directly.
+    weather.set(alpha,alpha?storm:0,0,0)
     sky.sky.material=alpha?material:ambient
     skin.atmosphere.value=earth
     if(!alpha){

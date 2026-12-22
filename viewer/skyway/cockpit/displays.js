@@ -16,25 +16,27 @@ function fms(p,side){
   }
 }
 const taxi=.7,trip=91.2
-const arrivalFuel=s=>Math.max(0,fuel(s)/1000-taxi-trip)
+// The planned trip includes the fuel already burned in the cruise insert.
+const arrivalFuel=s=>Math.max(0,(s.cruise?.blockFuel??fuel(s))/1000-taxi-trip)
 function plan(p,s){
   const {label,line,box}=p
   fms(p,1)
   label(10,69,'FROM',12,white,'left')
   for(const [x,t] of [[101,'UTC'],[198,'SPD / ALT'],[301,'DIST'],[352,'TRK']])label(x,69,t,12)
-  for(let i=0;i<12;i++){
-    const [,distance,name,time,speed,alt,track]=course[i]
+  const start=s.cruise?.from??0
+  for(let i=0;i<Math.min(12,course.length-start);i++){
+    const [,distance,name,time,speed,alt,track]=course[start+i]
     const y=95+i*25,color=i?green:white
     label(10,y,name,14,color,'left')
     label(101,y,time,12,color)
     label(198,y,speed+' / '+pad(alt,5),12,color)
     line(green,1.3,265,y-12,265,y+13)
     line(green,1.3,261,y,269,y)
-    label(301,y,Math.round(distance),12,color)
+    label(301,y,Math.round(Math.max(0,distance-(s.cruise?.along??0))),12,color)
     label(352,y,track+'°',12,color)
   }
   line(white,1.4,6,391,378,391)
-  for(const [x,name,v] of [[29,'DEST','KLAX'],[101,'UTC','17:45'],[198,'EFOB',arrivalFuel(s).toFixed(1)],[316,'DIST','5040 NM']]){
+  for(const [x,name,v] of [[29,'DEST','KLAX'],[101,'UTC','17:45'],[198,'EFOB',arrivalFuel(s).toFixed(1)],[316,'DIST',Math.round(5040-(s.cruise?.along??0))+' NM']]){
     label(x,410,name,12)
     label(x,431,v,15,green)
   }
@@ -99,7 +101,7 @@ function flight(p,s){
   label(222,145,'11 H 35',13,pale)
   line(slate,1,12,175,432,175)
   for(const [i,[title,val]] of [
-    ['AIRCRAFT','A380-841'],['STAND','C'],['DEPARTURE','25C'],
+    ['AIRCRAFT','A380-841'],s.cruise?['PHASE','CRUISE']:['STAND','C'],s.cruise?['LEVEL','FL 330']:['DEPARTURE','25C'],
     ['GROSS WT',(gross(s)/1000).toFixed(1)+' T'],['FUEL',(fuel(s)/1000).toFixed(1)+' T'],['DEST FUEL',arrivalFuel(s).toFixed(1)+' T']
   ].entries()){
     const x=10+i%3*143,y=184+43*Math.floor(i/3)
@@ -260,12 +262,18 @@ function selfTest(p,kind,progress,w,h){
   c.restore()
 }
 
-export function renderDisplay(ctx,kind,s){
+export function renderDisplay(ctx,kind,s,tile){
   const [w,h]=faces[kind]||[384,492]
   const p=brush(ctx)
   ctx.save()
   try{
-    ctx.setTransform(ctx.canvas.width/w,0,0,ctx.canvas.height/h,0,0)
+    if(tile){
+      const [x,y,width,height]=tile
+      ctx.setTransform(width/w,0,0,height/h,x,y)
+      ctx.beginPath()
+      ctx.rect(0,0,w,h)
+      ctx.clip()
+    }else ctx.setTransform(ctx.canvas.width/w,0,0,ctx.canvas.height/h,0,0)
     ctx.textBaseline='middle'
     ctx.lineJoin='round'
     p.box(0,0,w,h,black)

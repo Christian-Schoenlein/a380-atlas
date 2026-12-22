@@ -120,7 +120,10 @@ export function launch(stage,t,time,x,y,epoch){
   if(t<cuts.aisle)return {detail:'section',progress:t-cuts.section}
   for(let i=0;i<cabins.length;i++){
     const [start,detail,from,to]=cabins[i],end=cabins[i+1]?.[0]??cuts.exit
-    if(t<end)return {detail,progress:mix(from,to,(t-start)/(end-start)),dusk:detail==='window'?0:.05}
+    if(t<end){
+      const progress=mix(from,to,(t-start)/(end-start))
+      return detail==='window'?{detail,progress,dusk:0,windowTime:t}:{detail,progress,dusk:.05}
+    }
   }
   return {view:flyout(aspect,t),dusk:.04*(1-step(t,38.52,duration))}
 }

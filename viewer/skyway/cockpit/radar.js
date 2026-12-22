@@ -70,6 +70,7 @@ export function paintRadar(p,s,x,y,r,rotation){
   c.save()
   c.translate(x,y)
   c.rotate(rotation)
+  if(s.cruise)c.globalAlpha=.42
   c.imageSmoothingEnabled=false
   c.drawImage(raster(s.range,s.layers.WX),-r,-r,r*2,r*2)
   c.restore()

@@ -23,12 +23,12 @@ export function ewd(p,s){
   const {label,line,arc,box,tick}=p
   label(10,12,s.autoThrust?'A/THR':'MAN',12,s.autoThrust?cyan:white,'left')
   label(192,12,s.mode==='IGN'?'IGN / START':'NORM',12,s.mode==='IGN'?cyan:white)
-  label(374,12,'TOGA  96.2 %',12,cyan,'right')
+  label(374,12,s.cruise?'CLB  91.0 %':'TOGA  96.2 %',12,cyan,'right')
   for(const [i,e] of s.engines.entries()){
     const x=positions[i],lit=lighted(e)
     const color=e.phase==='run'?green:starting(e)?cyan:e.phase==='stop'?amber:pale
-    if(lit||starting(e))box(x-32,24,64,18,null,color,1.4)
-    label(x,33,(i+1)+' '+mode[e.phase],13,color)
+    if(!s.cruise&&(lit||starting(e)))box(x-32,24,64,18,null,color,1.4)
+    label(x,33,s.cruise?String(i+1):(i+1)+' '+mode[e.phase],13,s.cruise?white:color)
     const thrust=lit?clamp((e.n1/91)**2):0
     arc(x,70,21,-62,62,white,1.8)
     if(thrust>0)arc(x,70,18,-62,-62+124*thrust,green,3)
@@ -55,7 +55,10 @@ export function ewd(p,s){
   line(white,1.4,11,294,hot>=0?87:ready?70:44,294)
   let y=310
   const memo=(v,color=green)=>{label(11,y,v,14,color,'left');y+=21}
-  if(hot>=0||ready){
+  if(s.cruise){
+    memo('F.USED  '+(s.cruise.blockFuel-fuel(s))+' KG')
+    memo('FF   '+(totalFlow(s)/1000).toFixed(2)+' T/H')
+  }else if(hot>=0||ready){
     for(const [i,e] of s.engines.entries())if(e.phase!=='off'){
       const phase=e.phase==='crank'?'CRANK':e.phase==='light'?'IGNITION':e.phase==='run'?'AVAIL':'STOP'
       memo('ENG '+(i+1)+'   '+phase,starting(e)?cyan:e.phase==='stop'?amber:green)
@@ -446,7 +449,7 @@ export function systems(p,s){
   for(const x of [108,240])line(pale,1.25,x,373,x,439)
   for(const [i,t] of ['TAT','SAT'].entries()){
     label(11,394+i*25,t,12,white,'left')
-    label(60,394+i*25,'+16',13,green)
+    label(60,394+i*25,s.cruise?(i?'-51':'-19'):'+16',13,green)
     label(88,394+i*25,'°C',11,cyan)
   }
   label(174,392,'UTC',12)

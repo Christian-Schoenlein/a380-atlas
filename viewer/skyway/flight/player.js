@@ -163,6 +163,7 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
         await request(key)
         await tick()
       }
+      if(view==='tour'&&act===view&&!signal.aborted)stage.resources.window.prepareGlass()
       if(priority&&view!=='home'&&view===act&&canSpend()&&!signal.aborted)
         stage.fillSky({fade:()=>!paused&&!still(),draw:wake})
     }catch(error){
@@ -453,6 +454,9 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
     }
     if(userMode()&&!blocked&&!returning)next=turn(next)
     if(advance||dirty||blocked||start){
+      // A late texture can request another draw during this one, even if
+      // the visitor has paused on a window before the reflection fades in.
+      dirty=false
       stage.draw(next,time,{held:!advance||blocked,stamp:act==='tour'?playhead:undefined,
         preview:act==='home'&&!start&&!next.spread&&!next.openness})
       selected=next
@@ -474,7 +478,6 @@ export async function play(canvas,{signal,ready,onEnd,onTime,onBuffer,onError,on
         }
       }
       prevEnd=age
-      dirty=false
     }
     if((!paused||start||blocked||moving||momentum||adjusting||resizePending||stage.clock.moving)&&!loadError)wake()
     else last=0

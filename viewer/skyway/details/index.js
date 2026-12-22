@@ -109,7 +109,14 @@ const fragmentShader=`
       // Emissive lettering behind the instrument cover. Keep the line
       // itself sharp, and add only a little radiance from its neighbours.
       vec3 halo=textureLod(artwork,detailUV,3.8).rgb;
-      c=art.rgb*1.22+halo*.185+vec3(.009,.013,.028);
+      #ifdef COCKPIT
+       // Broad windscreen reflection on the laminated instrument covers.
+       float stripe=band(r.y+.35*r.z+.22,.014);
+       c=art.rgb*1.32+halo*.22+vec3(.004,.012,.021);
+       c+=vec3(.69,.85,1.)*(stripe*.042+graze*.13);
+      #else
+       c=art.rgb*1.22+halo*.185+vec3(.009,.013,.028);
+      #endif
       c+=band(r.z-.27,.021)*vec3(.052,.049,.043);
      }
      else if(ink==17.){opacity=smoothstep(.03,.58,singleChannel?art.r:art.a);c=vec3(.97,.983,1.);}
@@ -156,22 +163,37 @@ const fragmentShader=`
     #elif defined(GALLEY) || defined(WASHROOM)
      ${serviceLighting}
     #elif defined(CABIN)
-     // Native material IDs from the flight deck and upholstery library.
-     // Use their scan and grain volumes in aircraft space so fibres stay
-     // anchored as the camera travels by the window.
+     // Use the surface footprint before branching by finish. The twill
+     // follows the cushion over its waterfall edge and fades below one pixel.
+     vec3 dx=dFdx(world),dy=dFdy(world);
+     float pixel=max(length(dx),length(dy));
      if(id==152.){
       vec3 cell=world*vec3(13.3,3.8,133.);
       cell.z+=noiseAt(world*2.9)*4.;
       float veneer=noiseAt(cell)+noiseAt(cell*vec3(.31,.47,.68))*.68;
+      mat3x2 grain=mat3x2(2.4,.15,1.89,.5,0.,4.7);
+      float streak=textureGrad(wool,grain*world,grain*dx,grain*dy).a-.5;
+      veneer+=streak*1.14*(1.-smoothstep(.002,.013,pixel));
       c*=vec3(1.,1.019,1.012)+veneer*vec3(.235,.29,.369);
-     }else if(id==150.||id==142.||id==126.||id==140.||id==151.){
-      vec3 cell=world*(id==140.?426.:298.);
-      vec3 weights=pow(abs(n),vec3(4.));
-      weights/=max(dot(weights,vec3(1.)),.001);
-      float yarn=dot(weights,vec3(texture2D(wool,world.zy*15.).r,texture2D(wool,world.xz*15.).r,texture2D(wool,world.xy*15.).r))-.5;
-      float pattern=noiseAt(cell)+noiseAt(cell*.46)*.48;
-      if(id==140.)c*=1.+pattern*.326;
-      else c*=1.+pattern*.266+yarn*.21;
+     }else if(id==123.||id==150.||id==142.||id==126.||id==140.||id==151.){
+      bool leather=id==140.;
+      bool cloth=id==123.||id==150.;
+      vec3 scale=leather?vec3(57.,54.,82.):vec3(20.,15.,23.);
+      float nap=textureGrad(substrate,world*scale,dx*scale,dy*scale).r-.5;
+      float fleck=nap*(leather?.34:.21);
+      if(!leather&&pixel<.005){
+       vec2 pitch=cloth?vec2(6.4,6.8):vec2(8.7,9.3);
+       vec2 turn=vec2(.15,-.82);
+       vec2 uv=world.yz+turn*world.x;
+       vec2 du=(dx.yz+turn*dx.x)*pitch,dv=(dy.yz+turn*dy.x)*pitch;
+       float width=max(length(du),length(dv))*64.;
+       float yarn=textureGrad(wool,uv*pitch,du*1.14,dv*1.14).b-.5;
+       fleck+=.63*yarn*(1.-smoothstep(.36,1.28,width));
+      }
+      c*=1.+fleck*(cloth||leather?1.:id==151.?.56:.69)*(1.-smoothstep(.004,.014,pixel));
+      // Cool light from the two windows grazes the seat and cushion.
+      float windowSide=1.-smoothstep(-2.36,-1.77,world.y);
+      c+=vec3(.68,.81,1.)*max(-n.y,0.)*(.013+.028*windowSide);
       c+=vec3(.13,.116,.099)*graze;
      }
      c+=vec3(1.,.82,.64)*band(r.z-.78,.013)*.048;
@@ -190,6 +212,13 @@ const fragmentShader=`
       float sun=pow(max(0.,dot(r,normalize(vec3(-1.,-.24,.136)))),14.);
       c=pow(c,vec3(1.298))*vec3(.724,.803,.912);
       c+=vec3(1.,.67,.43)*(shoulder*.067+rim*.093+sun*.129);
+      #ifdef COCKPIT
+       // Amber integral lighting under the coaming, fading across the
+       // pedestal. The overhead retains the cool reflected sky.
+       float panel=band(world.x-2.46,.092)*band(world.z-6.64,.046);
+       float consoleLight=band(world.x-2.98,.20)*band(world.z-6.34,.011)*band(world.y,.121);
+       c+=vec3(1.,.573,.262)*(.142*panel+.087*consoleLight)*smoothstep(.025,.35,c.b);
+      #endif
       // The windows are still off the port side. Direct skylight falls
       // across the captain's chair and the newly visible console returns.
       float ambient=(1.-portrait)*smoothstep(.2,1.9,1.34-world.y);
@@ -202,7 +231,7 @@ const fragmentShader=`
  }`
 function decode(name,base,signal){
  return new Promise((resolve,reject)=>{
-  const worker=new Worker(base+'decoder.js')
+  const worker=new Worker(base+'decoder.js?v=2')
   function finish(data,error){
    signal?.removeEventListener('abort',cancel)
    worker.terminate()
@@ -212,7 +241,7 @@ function decode(name,base,signal){
   worker.onmessage=({data})=>finish(data,data.error?new Error(data.error):null)
   worker.onerror=e=>finish(null,new Error(e.message||'Detail decoder failed'))
   signal?.addEventListener('abort',cancel,{once:true})
-  worker.postMessage({name,base})
+  worker.postMessage({name,base,cabinDetails:true})
  })
 }
 const speed={Fixed:0,LP:3*Math.PI/4,IP:5*Math.PI/4,HP:-7*Math.PI/4}
@@ -228,13 +257,40 @@ function detailGeometry(p,texture,Index=p.v>65535?Uint32Array:Uint16Array){
 }
 export async function loadDetail(name,{base,signal}){
  signal?.throwIfAborted()
+ // Fetch the instruments alongside the much larger cockpit mesh. A
+ // stalled import must not block the rest of the tour or the other labels.
+ const instruments=name==='cockpit'?import('./flight-deck.js').catch(()=>null):null
  const {parts,textures,grain}=await decode(name,base,signal)
+ signal?.throwIfAborted()
+ let deck
  const group=new T.Group(),engine=name==='engine',motions=[],port=[]
  const resources=[]
  let disposed=false
  function dispose(){disposed=true;for(const resource of resources)resource.dispose();resources.length=0}
  try{
   await Promise.all(textures.map(async t=>{
+   if(instruments&&t.index===16){
+    let timer
+    try{
+     // After the 3 MB mesh arrives, keep the grace period within the
+     // slow-link margin for downloading the original display sheet.
+     const fallback=new Promise(resolve=>{timer=setTimeout(resolve,250)})
+     const flight=await Promise.race([instruments,fallback])
+     signal?.throwIfAborted()
+     if(disposed)return
+     if(flight){
+      deck=await flight.flightDeck(signal)
+      if(signal?.aborted||disposed){deck.dispose();signal?.throwIfAborted();return}
+      resources.push(deck)
+      t.map=deck.map
+      return
+     }
+    }catch(error){
+     signal?.throwIfAborted()
+     if(disposed)return
+     console.warn('Using the original instrument artwork',error)
+    }finally{clearTimeout(timer)}
+   }
    const response=await fetch(base+name+'-'+t.i+'.webp',{signal})
    if(!response.ok)throw Error('Missing '+name+' artwork')
    const blob=await response.blob()
@@ -251,7 +307,8 @@ export async function loadDetail(name,{base,signal}){
    const substrate=new T.Data3DTexture(new Uint8Array(grain,0,48**3),48,48,48)
    const wool=new T.DataTexture(new Uint8Array(grain,48**3),256,256)
    for(const tex of [substrate,wool]){
-    tex.format=T.RedFormat;tex.wrapS=tex.wrapT=tex.wrapR=T.RepeatWrapping
+    tex.format=tex===wool&&tex.image.data.length===256**2*4?T.RGBAFormat:T.RedFormat
+    tex.wrapS=tex.wrapT=tex.wrapR=T.RepeatWrapping
     tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true
     tex.needsUpdate=true
     resources.push(tex)
@@ -279,6 +336,7 @@ export async function loadDetail(name,{base,signal}){
     if(speed[p.spin])motions.push({mesh,angle:j*Math.PI,velocity:speed[p.spin]})
    }
   }
+  deck?.mount(group)
   if(name==='washroom')serviceMirror(group)
   function update(camera,t,time=0,offset,fanAngle,handoff=1,portrait=1,pass){
    localCamera(camera,pose(name,camera.aspect,t,offset?.x,offset?.y))

@@ -1,11 +1,22 @@
 # Skyway close-ups
 
-The camera moves around engine 2, sweeps into the flight deck, then visits
-Economy, the upper galley, the First Class washroom and seat 1A. A window
-view over the wing leads into the forward freight hold and cabin crew rest. The engine is
-mounted in aircraft coordinates using the number two engine axis. Only the presentation shells are cut by the
-moving section plane. The three shafts retain the study's slow display
-rates. All interiors keep a small margin around the camera path for
+The 40-second Explore intro moves around engine 2, enters the flight deck
+and cuts to a section through the aircraft. From there it visits Economy,
+the upper galley, the forward freight hold and crew rest, then the First
+Class washroom and seat 1A. A view over the port wing leads back outside.
+The longer seatback film uses a different shot order.
+
+The cockpit uses the interactive instruments to draw one simulated
+moment at 33,000 feet. That sheet loads during Explore. If the drawing
+module is late or unavailable, the original panel artwork takes its place.
+The cabin decoder shares its fabric and roses with the inspector. Both
+window panes use the upper-deck cabin reflection when available. The wing
+and its lights follow the playhead, including after a backward seek.
+
+The engine is mounted in aircraft coordinates using the number two engine
+axis. The moving section plane cuts only the presentation shells. The
+three shafts retain the study's slow display rates. All interiors keep a
+small margin around the camera path for
 parallax and different screen shapes. They are intended for these paths
 and the optional pointer offsets only.
 

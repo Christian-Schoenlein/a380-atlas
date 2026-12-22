@@ -235,8 +235,9 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     const switchover=pass?1-pass.rejoin:transfer
     const boarding=lock>0&&switchover>0
     const closeUp=detail&&resources[detail]
+    const atGlass=detail==='window'&&!!closeUp
     clock.vantage(state.seat,state.lens)
-    if(state.seat&&closeUp)closeUp.look(camera,state.seat,clock.light)
+    if(atGlass)closeUp.look(camera,state.seat,clock.light,progress)
     else if(closeUp)closeUp.update(camera,progress,state.shaftTime??time,offset,rotorAngle,switchover||1,
       pass?detail==='cockpit'?step(pass.t,22.72,23.88):1-step(pass.t,18.05,18.75):1,pass)
     else if(pass)localCamera(camera,pass)
@@ -263,13 +264,12 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
       camera.updateProjectionMatrix()
       passBy=1-step(pass.t,15.85,17.41)
     }
-    const atGlass=detail==='window'&&!!closeUp
     // The flight-only load has no deck layout to reset these flags on
     // the first frame back outside.
-    if(air.surface.byWindow.value&&!state.seat){
+    if(air.surface.byWindow.value&&!atGlass){
       for(const group of Object.values(air.groups))group.visible=true
     }
-    air.surface.byWindow.value=state.seat?1:0
+    air.surface.byWindow.value=atGlass?1:0
     master.visible=pass?pass.t>=15.85:atGlass||!closeUp&&lock<.98
     if(master.visible){
       for(const item of turned)item.visible=!preview
@@ -331,10 +331,13 @@ export async function makeStage(canvas,{signal,onStep=()=>{},onLoss=()=>{},onRes
     const atmosphere=air.surface.climate.value
     const night=clock.custom*Math.max(atmosphere.z,atmosphere.y*.61)
     wind.update(time,glow*clock.views.trail*(1-.49*night),clock.haze,clock.custom)
-    const wing=state.seat&&!reduced.matches?Math.sign(state.seat.y):0
-    gust(air.surface.gust.value,time,wing,atmosphere.y,air.surface.bank.value.z,clock.shower)
-    const wingLight=wing?clock.custom*(.26+.73*night):0
-    bulbs.update(time,wingLight+glow*(1+night*1.12),canvas.height,air)
+    // Both the tip and its strobe follow the score on replay and seek.
+    // Interactive seats follow the flight clock on the selected side.
+    const wing=atGlass&&!reduced.matches?Math.sign(state.seat?.y??-1):0
+    const motion=state.windowTime??time
+    gust(air.surface.gust.value,motion,wing,atmosphere.y,air.surface.bank.value.z,clock.shower)
+    const wingLight=wing?(state.seat?clock.custom:1)*(.26+.73*night):0
+    bulbs.update(motion,wingLight+glow*(1+night*1.12),canvas.height,air)
     sky.uniforms.density.value=pass?.23+.77*step(pass.t,16.91,18.85)*(1-step(pass.t,20.72,23.41)):
       closeUp&&!atGlass?.23:1-.77*step(lock,.827,1)
     sky.update(camera,time,dusk*(1-.56*clock.custom))

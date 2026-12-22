@@ -2,6 +2,7 @@ import * as T from 'three'
 import atlas from '../../../assets/cockpit/avionics.json'
 import {fittings} from './selector.js'
 import {cover,retainedFaces} from './cover.js'
+import {digits} from './avionics-paint.js'
 import {renderDisplay} from './displays.js'
 import {overhead,glare,pedestal,main,controls,controlValue} from './layout.js'
 
@@ -65,33 +66,6 @@ function plane(group,p,x,y,z,width,height,material){
   m.quaternion.setFromRotationMatrix(p.matrix)
   group.add(m)
   return m
-}
-
-const segments={'0':'abcdef','1':'bc','2':'abdeg','3':'abcdg','4':'bcfg','5':'acdfg','6':'acdefg','7':'abc','8':'abcdefg','9':'abcdfg','-':'g','+':'gh'}
-function digits(ctx,x,y,str,h,lit){
-  const cell=.859*h
-  ctx.fillStyle=lit?'#ffbf68':'#232122'
-  ctx.shadowColor=lit?'#ff8b3180':'transparent'
-  ctx.shadowBlur=lit?4:0
-  for(let i=0;i<str.length;i++){
-    ctx.save()
-    ctx.translate(x+(i-(str.length-1)/2)*cell,y)
-    ctx.scale(h,h)
-    for(const [k,a,b,vertical] of [['a',0,-.47],['b',.293,-.235,1],['c',.293,.235,1],['d',0,.47],['e',-.293,.235,1],['f',-.293,-.235,1],['g',0,0],['h',0,0,1]]){
-      if(!segments[str[i]]?.includes(k))continue
-      ctx.save()
-      ctx.translate(a,b)
-      if(vertical)ctx.rotate(Math.PI*.5)
-      const r=vertical?.205:.27
-      ctx.beginPath()
-      for(const [u,v] of [[-r,0],[-r+.054,-.057],[r-.054,-.057],[r,0],[r-.054,.057],[-r+.054,.057]])ctx.lineTo(u,v)
-      ctx.fill()
-      ctx.restore()
-    }
-    ctx.restore()
-  }
-  ctx.shadowBlur=0
-  ctx.shadowColor='transparent'
 }
 
 const annunciators=controls.filter(c=>c.led||c.id.startsWith('sd:'))

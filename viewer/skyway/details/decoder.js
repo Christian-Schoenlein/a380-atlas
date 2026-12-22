@@ -1,7 +1,9 @@
+import {weaveMap} from '../../cabin-weave.js'
+import {fitBouquet} from './cabin-bouquet.js'
 import {MeshoptDecoder} from 'meshoptimizer/meshopt_decoder.module.js'
 self.onmessage=async e=>{
  try{
-  const {name,base}=e.data
+  const {name,base,cabinDetails}=e.data
   const stream=await fetch(base+name+'.mesh')
   if(!stream.ok)throw Error('Missing '+name+' payload')
   const [buffer]=await Promise.all([new Response(stream.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(),MeshoptDecoder.ready])
@@ -23,9 +25,17 @@ self.onmessage=async e=>{
     if(step===8){xyz[k++]=all[i+6];xyz[k++]=all[i+7]}
    }
    p.vertices=xyz.buffer;p.attributes=attr.buffer;p.index=ix.buffer
-   transfers.push(xyz.buffer,attr.buffer,ix.buffer)
+   if(cabinDetails&&name==='washroom')fitBouquet(p)
+   transfers.push(p.vertices,p.attributes,p.index)
   }
-  const grain=buffer.byteLength>off?buffer.slice(off):null
+  let grain=buffer.byteLength>off?buffer.slice(off):null
+  // Tabs opened before this update still request the original red-only map.
+  if(cabinDetails&&(name==='cabin'||name==='aisle'||name==='washroom')&&grain?.byteLength===48**3+256**2){
+   const volume=48**3,packed=new Uint8Array(volume+256**2*4)
+   packed.set(new Uint8Array(grain,0,volume))
+   packed.set(weaveMap(new Uint8Array(grain,volume),1),volume)
+   grain=packed.buffer
+  }
   if(grain)transfers.push(grain)
   self.postMessage({parts,textures,grain},transfers)
  }catch(e){self.postMessage({error:e.message})}

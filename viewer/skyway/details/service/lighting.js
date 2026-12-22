@@ -1,25 +1,45 @@
+import {Sphere,Vector3} from 'three'
+
 // The glass is part of the survey model. Reflect the original pair of
 // material groups through the glass and clip the reflection at its edges.
 // The linked copies reuse the same VAOs, textures and draw programs.
 export function serviceMirror(group){
   for(const original of group.children.slice()){
-    const m=original.clone()
-    m.position.y=1.967
-    m.scale.y=-1
-    group.add(m)
+    for(const y of [.9835,1.136]){
+      const m=original.clone()
+      m.position.y=2*y
+      m.scale.y=-1
+      if(y===1.136){
+        // The small mirror is entirely outside most portrait framings.
+        // Cull at its aperture, not at the bounds of the reflected room.
+        m.frustumCulled=true
+        m.boundingSphere=new Sphere(new Vector3(10.829,y,9.45),.105)
+      }
+      group.add(m)
+    }
   }
 }
 
 export const mirrorClip=`
+      // Intersect the ray with the closer disc before testing the doors.
+      // Keep the bevel intact. The metal trim is in front of the glass.
       bool replica=abs(world.y-point.y)>.0001;
-      if(replica||world.y<.98365){
-        vec2 at=cameraPosition.xz+(world.xz-cameraPosition.xz)*((.9835-cameraPosition.y)/min(-.0001,world.y-cameraPosition.y));
-        bool inside=at.x>9.551&&at.x<11.134&&at.y>8.996&&at.y<9.880&&abs(at.x-9.843)>.004&&abs(at.x-10.805)>.004;
-        if(replica!=inside||(replica&&point.y<.9838))discard;
+      if(replica||world.y<1.1361){
+        bool roundCopy=replica&&world.y+point.y>2.12;
+        vec2 ray=(world.xz-cameraPosition.xz)/min(-.0001,world.y-cameraPosition.y);
+        vec2 disc=cameraPosition.xz+ray*(1.136-cameraPosition.y)-vec2(10.829,9.45);
+        bool inDisc=dot(disc,disc)<.1038*.1038;
+        if(roundCopy!=inDisc||(roundCopy&&point.y<1.1365))discard;
+        if(!roundCopy&&(replica||world.y<.98365)){
+          vec2 at=cameraPosition.xz+ray*(.9835-cameraPosition.y);
+          bool inside=at.x>9.551&&at.x<11.134&&at.y>8.996&&at.y<9.880&&abs(at.x-9.843)>.004&&abs(at.x-10.805)>.004;
+          if(replica!=inside||(replica&&point.y<.9838))discard;
+        }
       }
 `
 export const serviceLighting=`
     #ifdef WASHROOM
+      vec3 du=dFdx(point),dv=dFdy(point);
       ${mirrorClip}
       // Evaluate the room lighting in the unmirrored coordinate frame.
       if(replica){r.y=-r.y;n.y=-n.y;}
@@ -27,7 +47,7 @@ export const serviceLighting=`
       bool brushed=id==213.;
       bool timber=id==232.;
       bool soft=id==219.||id==233.;
-      vec2 wall=point.xz+r.xz*(.997-point.y)/min(r.y,-.001);
+      vec2 wall=point.xz+r.xz*(.9925-point.y)/min(r.y,-.001);
       float strips=band(abs(wall.x-10.4795)-.5945,.00044)*band(max(0.,abs(wall.y-9.45)-.373),.001)*smoothstep(.0,.13,-r.y);
       vec2 roof=point.xy+r.xy*(9.715-point.z)/max(r.z,.001);
       float bulb=band(abs(roof.x-10.19)-.749,.009)*band(roof.y-1.257,.031)*smoothstep(.0,.12,r.z);
@@ -80,17 +100,39 @@ export const serviceLighting=`
       c+=ivory*(.048*lamp+.061*edge);
     }
     #ifdef WASHROOM
-      if(id==229.){
+      if(id==232.){
+        mat3x2 grain=mat3x2(.05,5.83,.07,5.,2.15,.12);
+        float streak=textureGrad(wool,grain*point,grain*du,grain*dv).a-.5;
+        c*=1.+vec3(.29,.34,.42)*streak;
+      }
+      if(soft){
+        mat3x2 weave=mat3x2(7.,0.,0.,7.,1.4,-7.);
+        float yarn=textureGrad(wool,weave*point,weave*du,weave*dv).b-.5;
+        c*=1.+.42*yarn;
+      }
+      if(id==231.){
+        c=vec3(1.,.98,.917)+.036*edge;
+      }else if(id==229.){
         c*=.897+.175*speckle;
         c+=ivory*(.18*lamp+.092*edge);
       }else if(id==236.||id==237.){
         // A little transmitted light at the edges of the rose petals.
-        float velvet=.074*noiseAt(point*443.)+.082*dot(n,normalize(vec3(.217,.576,.93)));
+        float velvet=.074*noiseAt(point*443.)+.24*dot(n,normalize(vec3(.217,.576,.93)));
         c=vec3(c.r*1.049,c.g*.74,c.b*.851)*(1.+velvet);
-        c+=vec3(.159,.033,.039)*(.119+edge);
+        c+=vec3(.185,.067,.053)*(.119+edge);
       }else if(id==235.)c*=vec3(.85,1.219,.83);
       else if(id==222.)c+=ivory*.124*lamp+ice*.053*edge;
       else if(id==227.)c+=ivory*(.068*band(r.z-.27,.022)+.114*edge);
+      // Finite strips set into the left and right sides of the vanity.
+      // Let the nearest end cap own the falloff above and below the tube.
+      float spill=0.;
+      for(int i=0;i<2;i++){
+        vec3 toLamp=vec3(i==0?9.885:11.074,.9925,clamp(point.z,9.072,9.828))-point;
+        float d2=dot(toLamp,toLamp);
+        float facing=max(0.,dot(n,toLamp))*inversesqrt(d2+.0001);
+        spill+=(.32+.68*facing)/(.017+d2);
+      }
+      c+=ivory*.0038*spill*min(1.,tone*2.);
       c=pow(max(c,vec3(0.)),vec3(1.11))*vec3(1.009,1.022,1.055);
       if(replica)c=mix(c*vec3(.931,.965,.977),vec3(.712,.773,.821),.045);
     #else

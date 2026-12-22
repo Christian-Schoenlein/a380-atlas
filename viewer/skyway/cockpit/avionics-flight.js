@@ -39,21 +39,21 @@ function horizon(p,x,y,r){
 
 function tape(p,s){
   const {label,line,clip,c,box,shape}=p
-  const alt=altitude(s)
+  const alt=s.cruise?s.alt:altitude(s)
   box(6,89,44,189,slate)
   line(white,1.5,6,89,50,89,50,278,6,278)
   clip(7,90,44,186)
-  for(let i=0;i<6;i++){
+  for(let i=s.cruise?-5:0;i<6;i++){
     const y=184-i*18
     line(white,1.8,43,y,50,y)
-    if(i%2===1)label(38,y,30+i*10,13,white,'right')
+    if(Math.abs(i)%2===1)label(38,y,(s.cruise?s.spd:30)+i*10,13,white,'right')
   }
   c.restore()
-  for(let i=0;i<6;i++)box(50,189+15*i,4,8,red)
+  if(!s.cruise)for(let i=0;i<6;i++)box(50,189+15*i,4,8,red)
   line(yellow,2.4,1,184,57,184)
   shape(yellow,45,184,59,179,59,189)
   label(32,78,pad(s.spd,3),15,cyan)
-  label(8,299,'V1 149',11,cyan,'left')
+  label(8,299,s.cruise?'.850':'V1 149',11,s.cruise?green:cyan,'left')
   box(280,89,53,189,slate)
   line(white,1.5,333,89,280,89,280,278,333,278)
   clip(279,88,54,190)
@@ -67,8 +67,11 @@ function tape(p,s){
   label(311,184,alt<0?String(alt):pad(alt,5),18,green,'center',60)
   shape(yellow,265,179,277,184,265,189)
   label(308,78,pad(s.alt,5),15,cyan)
-  label(296,299,'QNH',12)
-  label(337,299,s.qnh,14,cyan)
+  if(s.cruise)label(311,299,'STD',14,cyan)
+  else{
+    label(296,299,'QNH',12)
+    label(337,299,s.qnh,14,cyan)
+  }
   shape(slate,350,85,365,110,378,184,365,258,350,283)
   for(let i=-3;i<=3;i++){
     const y=184+i*25
@@ -117,7 +120,7 @@ function controls(p,s){
   line(green,2,68,410,62-u*12,411+u*8)
   shape(green,65-u*12,411+u*8,56-u*12,406+u*8,56-u*12,416+u*8)
   label(90,466,'S / F',11,white)
-  label(242,389,'T.O  THS',13)
+  label(242,389,s.cruise?'THS':'T.O  THS',13)
   label(242,416,'33.4 %',17,cyan)
   label(242,445,'UP  1.2',13,green)
   box(298,363,47,114,slate,white)
@@ -136,7 +139,12 @@ function controls(p,s){
 export function pfd(p,s){
   const {label,box,line}=p
   for(const x of [76,155,232,303])line(pale,1.2,x,6,x,48)
-  if(s.fd){
+  if(s.cruise){
+    label(38,17,'MACH',14,green)
+    label(115,17,'ALT CRZ',13,green)
+    label(194,17,'NAV',14,green)
+    label(342,16,'AP 1',13)
+  }else if(s.fd){
     label(115,17,'SRS',13,cyan)
     label(194,17,'RWY',13,cyan)
     label(194,36,'NAV',12,cyan)
@@ -161,7 +169,7 @@ export function pfd(p,s){
     p.shape(magenta,264,184,270,176,276,184,270,192)
     p.shape(magenta,159,286,167,281,175,286,167,291)
   }
-  label(167,271,'0',18,green)
+  if(!s.cruise)label(167,271,'0',18,green)
   headingTape(p,s)
   controls(p,s)
 }
@@ -299,6 +307,7 @@ function rose(p,s,x,y,r,plan){
 }
 function navigation(p,s,mode,x,y,r){
   const {line,c,arc,label,box,shape}=p
+  const route=s.cruise?.legs??course
   const plan=mode==='PLAN',rotation=plan?heading*rad:0
   const scale=r/s.range,du=Math.cos(rotation)*scale,dv=Math.sin(rotation)*scale
   const project=(u,v)=>[x+du*u+dv*v,y+dv*u-du*v]
@@ -346,7 +355,7 @@ function navigation(p,s,mode,x,y,r){
     line(color,3,0,-27,0,27)
     c.restore()
   }else{
-    line(green,2.2,...course.flatMap(([u,v])=>project(u,v)))
+    line(green,2.2,...route.flatMap(([u,v])=>project(u,v)))
   }
 
   // Draw constraints and then optional aids, in that order. Keep the
@@ -386,7 +395,7 @@ function navigation(p,s,mode,x,y,r){
     label(sx+8*dx,sy-7,name,11,color,align)
     if(constraint)label(sx+8*dx,sy+6,ft>=10000?'FL'+ft/100:ft,11,magenta,align)
   }
-  if(mode!=='LS'&&mode!=='VOR')for(const leg of course)mark(leg,true)
+  if(mode!=='LS'&&mode!=='VOR')for(const leg of route)mark(leg,true)
   for(const [key,points] of Object.entries(symbols)){
     if(s.layers[key])for(const point of points)mark(point,false,key)
   }
@@ -418,10 +427,10 @@ export function nd(p,s){
   const x=192,y=arc?73+r:(VV?194:244)
   clip(0,0,384,bottom)
   navigation(p,s,mode,x,y,r)
-  label(8,15,'GS  0  TAS  ---',12,white,'left')
-  label(8,33,'250° / 08',13,green,'left')
+  label(8,15,s.cruise?'GS 467  TAS 494':'GS  0  TAS  ---',12,white,'left')
+  label(8,33,s.cruise?'250° / 27':'250° / 08',13,green,'left')
   if(!arc)label(192,15,mode,13,cyan)
-  label(376,15,mode==='LS'?'ILS 25C':mode==='VOR'?'FFM':'EDDF  25C',13,green,'right')
+  label(376,15,s.cruise?s.cruise.legs[1][2]:mode==='LS'?'ILS 25C':mode==='VOR'?'FFM':'EDDF  25C',13,green,'right')
   label(376,33,s.range+' NM',13,cyan,'right')
   if(WX||TERR)label(8,56,WX?'WX':'TERR',12,cyan,'left')
   if(TRAF)label(8,75,'TRAF',11,cyan,'left')
@@ -529,15 +538,15 @@ export function airport(p,s){
 export function standby(p,s){
   const {label,box,line}=p
   horizon(p,80,74,68)
-  const alt=altitude(s)
-  for(const [x,t] of [[21,'030'],[138,alt<0?String(alt):pad(alt,4)]]){
+  const alt=s.cruise?s.alt:altitude(s)
+  for(const [x,t] of [[21,s.cruise?s.spd:'030'],[138,alt<0?String(alt):pad(alt,4)]]){
     box(x-20,65,40,18,black,yellow)
     label(x,75,t,13,green,'center',36)
   }
   for(const dir of [-1,1])for(let i=-3;i<=3;i++){
     if(i)line(white,1.3,80+dir*56,74+i*14,80+dir*63,74+i*14)
   }
-  label(80,151,s.qnh,13,cyan)
+  label(80,151,s.cruise?'STD':s.qnh,13,cyan)
 }
 export function ddr(p){
   p.label(80,13,'HDG  '+heading+'°',14,green)

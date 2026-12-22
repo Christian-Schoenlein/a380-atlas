@@ -60,6 +60,9 @@ WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3 node viewer/skyway/flight/celestial-test.mj
 node viewer/skyway/flight/storm-test.mjs
 WEBKIT=1 MOBILE=1 SIZE=430x716 DPR=3 node viewer/skyway/flight/storm-test.mjs
 node viewer/skyway/flight/arrival-test.mjs
+FOLDER=build/skyway node viewer/skyway/details/cabin-test.mjs
+FOLDER=build/skyway node viewer/skyway/flight/intro-detail-test.mjs
+FOLDER=build/skyway WEBKIT=1 MOBILE=1 SIZE=390x844 DPR=2 node viewer/skyway/flight/intro-detail-test.mjs
 node viewer/skyway/flight/course-test.mjs
 node viewer/skyway/flight/terrain-test.mjs
 node viewer/skyway/flight/alps-test.mjs

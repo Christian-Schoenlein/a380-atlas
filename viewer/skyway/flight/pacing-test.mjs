@@ -110,6 +110,23 @@ for(const [name,trace] of Object.entries(traces))for(const hz of [30,60,120]){
   if(name==='loaded'||name==='warm replay')assert(Math.abs(values.elapsed-duration)<2/hz)
 }
 
+// The display module overlaps the mesh. On success it saves about
+// 0.36 MB. A stalled module may add 250 ms before the old atlas and
+// another 100 ms of setup. Neither path should interrupt the dive.
+for(const name of ['3 Mbps','5 Mbps','10 Mbps','3 Mbps scored','5 Mbps scored','10 Mbps scored']){
+  const trace=traces[name],mbps=parseInt(name)
+  const base=trace.score?trace.queue:reorder(trace.queue,mbps)
+  const cockpit=sequence.indexOf('cockpit')
+  for(const delta of [-.36*8/mbps,.35]){
+    const queue=base.map((t,i)=>i<cockpit?t:t+delta)
+    for(const hz of [30,60,120]){
+      const {stalled,dive}=simulate({...trace,queue},hz)
+      assert.equal(stalled,0,'Cockpit artwork blocked '+name)
+      assert(dive<2.85,'The cockpit approach slowed at '+name)
+    }
+  }
+}
+
 for(const hz of [24,30,50,59.94,60,90,120]){
   for(const name of ['3 Mbps slow decoder','5 Mbps slow decoder','10 Mbps scored','late cockpit']){
     const test=traces[name]

@@ -5,10 +5,11 @@ import acrylic from './acrylic.glsl'
 import {picture} from './air.js'
 import {wetGlass} from './raindrops.js'
 import {localCamera} from '../details/poses.js'
+import {wingSeat} from './views.js'
 
 const {smootherstep:ease,smoothstep:step,lerp,clamp}=T.MathUtils
 const X=26.4899,Y=-2.973221,Z=8.951
-const port=new T.Vector3(X,Y,Z)
+const port={x:X,y:Y,z:Z,index:wingSeat}
 export const inWindow=(code,side=-1)=>side>0?
   /^(wingR|capR|(engine|pylon|cowl)[34])$/.test(code):/^(wingL|capL|(engine|pylon|cowl)[12])$/.test(code)
 
@@ -195,26 +196,36 @@ export function aircraftWindow({base,signal,redraw}){
     sunlight:{value:new T.Vector3()},cabin:{value:0},cabinRow:{value:-1},cabinLight:{value:0},cabinView:{value:null}}
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   let loading=false,attempt,disposed=false,start=0
-  function reflect(seat){
+  // Start the optional reflection as the tour finishes loading. Never hold
+  // the music or the first frame of an interactive seat for the texture.
+  function prepareGlass(seat=port){
+    if(uniforms.cabinView.value||disposed||loading)return
+    loading=true
+    attempt=seat.index
+    const limit=AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(10000)]):signal
+    picture(base+'cabin-glass.webp',limit,true).then(texture=>{
+      if(disposed||signal.aborted||texture.image.width!==384||texture.image.height!==768){
+        texture.dispose()
+        return
+      }
+      start=performance.now()
+      texture.wrapS=T.RepeatWrapping
+      texture.generateMipmaps=false
+      texture.minFilter=T.LinearFilter
+      uniforms.cabinView.value=texture
+      redraw()
+    }).catch(()=>{}).finally(()=>{loading=false})
+  }
+  function illuminate(seat,light){
+    uniforms.cabin.value=1
+    uniforms.weather.value=light.weather
+    uniforms.phenomena.value=light.phenomena
+    uniforms.sunlight.value=light.sun
+    uniforms.skies.value=light.skies
+    uniforms.ages.value=light.ages
     if(!uniforms.cabinView.value){
-      if(disposed||loading||attempt===seat.index)return
-      loading=true
-      attempt=seat.index
-      // Optional. Keep the tour and first view independent of this
-      // request, including if the light field is offline or corrupt.
-      const limit=AbortSignal.any?AbortSignal.any([signal,AbortSignal.timeout(10000)]):signal
-      picture(base+'cabin-glass.webp',limit,true).then(texture=>{
-        if(disposed||signal.aborted||texture.image.width!==384||texture.image.height!==768){
-          texture.dispose()
-          return
-        }
-        start=performance.now()
-        texture.wrapS=T.RepeatWrapping
-        texture.generateMipmaps=false
-        texture.minFilter=T.LinearFilter
-        uniforms.cabinView.value=texture
-        redraw()
-      }).catch(()=>{}).finally(()=>{loading=false})
+      // One attempt per seat. Starting a new tour can retry a failed load.
+      if(attempt!==seat.index)prepareGlass(seat)
       return
     }
     uniforms.cabinLight.value=reduced.matches?1:step(performance.now()-start,0,320)
@@ -230,15 +241,15 @@ export function aircraftWindow({base,signal,redraw}){
   lining.rotation.x=Math.PI/2
   lining.position.set(0,-.157,-2.814)
   group.add(lining)
-  function update(camera,t){
-    if(uniforms.cabin.value){
-      uniforms.cabin.value=0
+  function look(camera,seat,light,t){
+    illuminate(seat??port,light)
+    if(!seat){
+      // The scripted glide uses the same pressure panes as the seat but
+      // retains its own camera, including the wider portrait field of view.
       group.matrixAutoUpdate=true
       group.position.copy(port)
+      return localCamera(camera,portView(camera.aspect,t))
     }
-    localCamera(camera,portView(camera.aspect,t))
-  }
-  function look(camera,seat,light){
     const {x,y,z,yaw=0,pitch=0}=seat
     const progress=clamp(seat.progress??.57,0,1)
     const mirror=y<0?1:-1,upper=z>7.5
@@ -252,14 +263,6 @@ export function aircraftWindow({base,signal,redraw}){
     group.position.set(x,y,z)
     group.matrix.set(1,0,0,x, mirror*taper,mirror,mirror*(lean*height-.521),y, 0,0,height,z, 0,0,0,1)
     group.matrixWorldNeedsUpdate=true
-    uniforms.cabin.value=1
-    reflect(seat)
-    uniforms.weather.value=light.weather
-    uniforms.phenomena.value=light.phenomena
-    uniforms.sunlight.value=light.sun
-    uniforms.skies.value=light.skies
-    uniforms.ages.value=light.ages
-
     const pose=portView(camera.aspect,progress)
     const {eye,target}=pose
     const dx=target[0]-eye[0],dy=eye[1]-target[1],dz=target[2]-eye[2]
@@ -335,5 +338,5 @@ export function aircraftWindow({base,signal,redraw}){
       obj.material.dispose()
     }
   }
-  return {group,update,look,sightline,rollSky,rain,clearRain,dispose}
+  return {group,prepareGlass,look,sightline,rollSky,rain,clearRain,dispose}
 }
